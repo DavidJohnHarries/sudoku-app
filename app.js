@@ -1337,7 +1337,7 @@ function progress(p){let f=0,g=0;for(let i=0;i<81;i++){if(p.givens[i])g++;else i
 let curScreen='game',navDepth=0;
 function showScreen(s){if(s==='game'&&!DB[curId])s='home';endCeleb();closeMenu();if(typeof closeVisuals==='function')closeVisuals();if(curScreen==='game'&&s!=='game')saveNow();curScreen=s;
  for(const x of ['game','home','list','add'])$('#'+x).classList.toggle('hidden',x!==s);
- if(s==='home')renderHome();else if(s==='list')renderList();else if(s==='game')render();window.scrollTo(0,0)}
+ if(s==='home')renderHome();else if(s==='list'){renderList();syncCatalog()}else if(s==='game')render();window.scrollTo(0,0)}
 function go(s){if(s===curScreen)return showScreen(s);showScreen(s);try{history.pushState({s},'');navDepth++}catch(e){}}
 function back(){if(navDepth>0)history.back();else go('home')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModal();showScreen((e.state&&e.state.s)||'home')});
@@ -1347,7 +1347,7 @@ function renderHome(){const p=DB[curId],cont=p&&!p.solved;$('#hCont').classList.
  if(cont)$('#hContSub').textContent=`${p.name} · ${fmtT(p.time)} · ${progress(p)}% filled`;
  const ps=Object.values(DB),n=ps.length,sv=ps.filter(x=>x.solved).length;$('#hSelSub').textContent=`${n} puzzle${n===1?'':'s'} · ${sv} solved`}
 function renderList(){const ps=Object.values(DB).sort((a,b)=>b.updated-a.updated);
- $('#items').innerHTML=ps.map(p=>{const st=statusOf(p);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(p.name)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',p.thermos],['arrow',p.arrows],['whisper',p.whispers],['renban',p.renbans],['dot',p.kropki]].filter(([,x],k)=>!k||(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(p.name)}">⋯</button></div>`}).join('')}
+ $('#items').innerHTML=ps.map(p=>{const st=statusOf(p);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(p.name)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',p.thermos],['arrow',p.arrows],['whisper',p.whispers],['renban',p.renbans],['rsl',p.rsls],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(p.name)}">⋯</button></div>`}).join('')}
 $('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;
  if(b.dataset.a==='open')openPuzzle(id);else puzzleSheet(id)});
 // ⋯ sheet: everything the old ☰ list row had (Copy, Rename, Restart, Delete) plus Edit.
@@ -1361,7 +1361,7 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
   if(a==='copy'){closeModal();exportDialog(p);return}
   if(a==='ren'){const n=prompt('Puzzle name',p.name);if(n&&n.trim()){p.name=n.trim();saveNow();closeModal();renderList()}return}
   if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);p.groups={};p.lineSums={};if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
-  if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
+  if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){if(p.catalog){const h=LS('sdk_catalog_hidden')||[];if(!h.includes(p.catalog)){h.push(p.catalog);SV('sdk_catalog_hidden',h)}}delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
 $('#hCont').onclick=()=>go('game');$('#hSel').onclick=()=>go('list');$('#hAdd').onclick=()=>go('add');$('#hHelp').onclick=showHelp;
 $('#lBack').onclick=back;$('#aBack').onclick=back;
 // ---------- ☰ menu (v42): Tips, Help, Main menu, Visuals (same button style) ----------
@@ -1441,7 +1441,7 @@ const HELP_CONTROLS=[
  {id:'colour',title:'Colours and letters',body:`<p>In Colour mode each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it.</p><p>Long-press a key, or use ◎ Select colour, to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>. Double-tap a cell that is one solid colour does the same for its colour.</p><p>Tap the <b>Colour</b> button again (while Colour is already selected) to switch to <b>Letter</b> mode; tap it once more to go back. The keys become <b>a b c d e f g ★ ◆</b>. Tap a letter to add or remove it on the selected cells (up to <b>4</b> per cell, the same cap as colours). Letters are drawn in alphabetical order (then the star and diamond) on deep-magenta tiles centred on the four diagonals from the cell centre to the corners: first top-left, then top-right, bottom-left, bottom-right. ☰ → Visuals has a Letters size slider (50–150%, 100% is the default). Use ◎ Select letter, or long-press a key, to select every cell that has that letter. Letters are saved with the puzzle, work with undo, and are cleared when you clear the cell.</p>`},
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
- {id:'other',title:'Timer, edit, menus',body:`<p>Tap the timer to pause. ✎ opens the editor for cages, thermos, arrows, whispers, renbans, region-sum lines, dots, odd/even and givens. In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time (Prev/Next); it is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The <b>main menu</b> has Continue (your current unsolved puzzle), Select puzzle (tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and Add puzzle (paste a code or start a blank one). The app opens straight into your puzzle if it isn't solved yet.</p>`},
+ {id:'other',title:'Timer, edit, menus',body:`<p>Tap the timer to pause. ✎ opens the editor for cages, thermos, arrows, whispers, renbans, region-sum lines, dots, odd/even and givens. In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time (Prev/Next); it is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The <b>main menu</b> has Continue (your current unsolved puzzle), Select puzzle (puzzles that come with the app, newest first, plus any you've added; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and Add puzzle (paste a code or start a blank one). The app opens straight into your puzzle if it isn't solved yet.</p>`},
 ];
 function showHelp(){
  const sec=h=>`<details class="hs" id="help-${h.id}"><summary>${esc(h.title)}</summary><div class="hb2">${h.body}</div></details>`;
@@ -1457,6 +1457,37 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
  const m={z:'v',x:'c',c:'m',v:'k'}[e.key];if(m&&!editing){mode=m;if(m!=='k')setPick(false);renderControls();renderSel();return}
  const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;sel=new Set([i]);renderSel()}});
 
+
+// ---------- Built-in catalog (v53) ----------
+// puzzles/index.json lists the puzzles that ship with the app, newest first. They show up in
+// Select puzzle automatically. A puzzle the player already pasted under the same name is reused
+// (progress is kept). Deleting one remembers its slug so it is not added again.
+const CAT_FILE=f=>new URL('puzzles/'+f,document.baseURI||location.href).href;
+let _catJob=null;
+async function syncCatalog(){if(_catJob)return _catJob;_catJob=_syncCatalog().finally(()=>{_catJob=null});return _catJob}
+async function _syncCatalog(){
+ let idx;
+ try{const r=await fetch(CAT_FILE('index.json'),{cache:'no-cache'});if(!r.ok)return;idx=await r.json()}catch(e){return}
+ if(!Array.isArray(idx))return;
+ const hidden=new Set(LS('sdk_catalog_hidden')||[]);
+ const byName={};for(const q of Object.values(DB)){const k=(q.name||'').trim().toLowerCase();if(k&&!byName[k])byName[k]=q}
+ const now=Date.now();let changed=false;
+ for(let i=0;i<idx.length;i++){
+  const ent=idx[i]||{},file=String(ent.file||'').trim();if(!file||file.includes('/')||file.includes('\\')||!file.endsWith('.txt'))continue;
+  const slug=file.slice(0,-4),cid='cat:'+slug;
+  if(hidden.has(slug))continue;
+  const named=((ent.name||'').trim().toLowerCase());
+  const existing=DB[cid]||Object.values(DB).find(q=>q.catalog===slug)||(named&&byName[named]);
+  if(existing){if(existing.catalog!==slug){existing.catalog=slug;changed=true}continue}
+  let text;
+  try{const r=await fetch(CAT_FILE(file),{cache:'no-cache'});if(!r.ok)continue;text=await r.text()}catch(e){continue}
+  const {p}=parsePuzzle(text);if(!p)continue;
+  p.id=cid;p.catalog=slug;p.updated=now-i;
+  DB[p.id]=p;byName[(p.name||'').trim().toLowerCase()]=p;changed=true;
+ }
+ if(changed){saveNow();if(curScreen==='list')renderList();if(curScreen==='home')renderHome()}
+}
+
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'});
 // Launch: straight into the current puzzle if it is unsolved, otherwise the main menu.
-{const s0=DB[curId]&&!DB[curId].solved?'game':'home';try{history.replaceState({s:s0},'')}catch(e){}showScreen(s0)}
+{const s0=DB[curId]&&!DB[curId].solved?'game':'home';try{history.replaceState({s:s0},'')}catch(e){}showScreen(s0);syncCatalog()}

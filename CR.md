@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Built-in catalog in Select puzzle (Nov 28) — done in v53: puzzles/index.json (newest first) is fetched network-first and each listed file is added to the Select puzzle list. Intertwined, Walk around the cages, Paired Constraint, A Square Odd & Even Ring and Middling ship with this release. A paste of the same name is reused rather than duplicated; deleting a catalog puzzle is remembered. Paste/Add is unchanged.
 - Top bar vs iOS blur (Nov 28) — done in v52: meta tags (status-bar-style, theme-color, viewport-fit=cover) are already set and iOS 26+ ignores them for the blur, so a fixed full-width solid #f3f4f6 strip (#topstrip, max(safe-area-inset-top,10px) tall) now covers the top edge and body padding is max(inset,10px)+8px so the header clears it. Not verifiable off-device; if the blur persists on David's phone, tell me.
 - Σ help cut back (Nov 28) — done in v52: only a circle value already placed elsewhere in the circle's own box is crossed out automatically (arrows); no sum sets are ever auto-crossed or greyed (cages, lines, groups, region sums, XV); kropki/renban grey only from digits on their own cells; row/column digits outside the box are never used. Manual crossing unchanged.
 - Σ descriptions (Nov 28) — done in v52: one brief line per pane with a More… toggle for the detail; arrow help text shortened.
@@ -39,4 +40,4 @@
 
 ## Open
 
-## Next release (v53)
+## Next release (v54)
