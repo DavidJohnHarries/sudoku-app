@@ -827,10 +827,10 @@ function pressDigit(d,el){
   if(mode==='v'){const all=cs.every(i=>P.v[i]===d);
    if(!all)lastPlace=cs[cs.length-1];
    for(const i of cs){if(all)P.v[i]=0;else{P.v[i]=d;for(const j of peers(i)){P.cn[j]=P.cn[j].replace(String(d),'');P.mn[j]=P.mn[j].replace(String(d),'')}}}
-   if(!multi)numSel=0;tapSeq.cell=-1} // placing does not enter number-highlight mode; break any pending double-tap
+   if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1} // placing does not enter number-highlight mode; break any pending double-tap
   else if(mode==='c'||mode==='m'){const A=mode==='c'?P.cn:P.mn,t=cs.filter(i=>!P.v[i]);if(!t.length)return;const all=t.every(i=>A[i].includes(d));
    for(const i of t){const s=new Set(A[i]);all?s.delete(String(d)):s.add(String(d));A[i]=[...s].sort().join('')}
-   tapSeq.cell=-1}
+   tapSeq.cell=-1;dtCycle.cell=-1}
  })}
 // Colour pad: '+' adds a new colour (unboosted) or boosts one already in the cell (moving any existing boost).
 // '+' on an already-boosted colour does nothing. '−' un-boosts a boosted colour, or removes an unboosted one.
@@ -962,7 +962,7 @@ function tapGroups(i){const L=[];for(const k of cagesOf[i])L.push(P.cages[k].cel
  for(const k of rslsOf[i])L.push(P.rsls[k].cells);
  if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length));
  L.push(BOXCELLS(i));const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
-let gp=null,multi=false,tapSeq={cell:-1,t:0,n:0,base:null};
+let gp=null,multi=false,tapSeq={cell:-1,t:0,n:0,base:null},dtCycle={cell:-1,idx:0,len:0}; // dtCycle: which group the last double-tap picked on a cell
 const BOXCELLS=i=>HOUSES[BOX(i)*3+2];
 function cellAt(x,y){const r=grid.getBoundingClientRect();const c=Math.floor((x-r.left)/r.width*9),w=Math.floor((y-r.top)/r.height*9);return c<0||c>8||w<0||w>8?-1:w*9+c}
 // Kropki editor: the nearest interior edge to the tap point (outer border ignored).
@@ -984,6 +984,7 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
  if(editing&&(etab==='thermo'||etab==='arrow'||etab==='whisper'||etab==='renban'||etab==='rsl')){gp={id:e.pointerId,start:i,last:i,moved:false,thermo:true,fresh:!sel.size,added:false};try{grid.setPointerCapture(e.pointerId)}catch(_){}
   if(!sel.size){editLine=-1;sel=new Set([i])}else if(!sel.has(i)){sel.add(i);gp.added=true}
   renderSel();renderControls();return}
+ if(i!==dtCycle.cell)dtCycle.cell=-1; // pressing another cell restarts the double-tap cycle
  const add=multi||e.shiftKey||e.metaKey||e.ctrlKey;const now=Date.now();
  const rep=!editing&&tapSeq.cell===i&&now-tapSeq.t<TAP_MS;
  // Tap an already-selected single cell (not Multi, not editing):
@@ -1002,7 +1003,7 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
 // Thermo drawing only takes a cell when the finger is near its centre, so a diagonal drag doesn't clip the corner cells.
 function nearCentre(x,y){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.width*9,fy=(y-r.top)/r.height*9;return Math.hypot(fx-Math.floor(fx)-.5,fy-Math.floor(fy)-.5)<.36}
 grid.addEventListener('pointermove',e=>{if(!gp||e.pointerId!==gp.id)return;const i=cellAt(e.clientX,e.clientY);
- if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;tapSeq.cell=-1}if(!sel.has(i)){sel.add(i);renderSel()}});
+ if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;tapSeq.cell=-1;dtCycle.cell=-1}if(!sel.has(i)){sel.add(i);renderSel()}});
 function endGP(e){if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
  if(g.thermo){const i=g.start;
   if(!g.moved){
@@ -1014,7 +1015,12 @@ function endGP(e){if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;con
  if(g.rep){tapSeq.n++;tapSeq.t=Date.now();const i=g.start,ks=cagesOf[i];let grp;
   const full=(mode==='k'&&tapSeq.n===1)?fullColour(i):0;
   if(full){grp=cellsOfFullColour(full);colHl=full}
-  else{colHl=0;const L=tapGroups(i);grp=(!multi&&L.length)?L[(tapSeq.n-1)%L.length]:L[Math.min(tapSeq.n-1,Math.max(0,L.length-1))]}
+  else{colHl=0;const L=tapGroups(i);
+   // Non-multi: the cycle position survives the pause between separate double-taps on the same cell
+   // (the first tap of each new double-tap resets the selection to that one cell, so it can't be read from sel).
+   if(!multi&&L.length){if(tapSeq.n===1)tapSeq.i0=(dtCycle.cell===i&&dtCycle.len===L.length)?(dtCycle.idx+1)%L.length:0;
+    const ix=((tapSeq.i0||0)+tapSeq.n-1)%L.length;dtCycle={cell:i,idx:ix,len:L.length};grp=L[ix]}
+   else grp=L[Math.min(tapSeq.n-1,Math.max(0,L.length-1))]}
   // Use tapSeq.base (selection before the first tap): the first tap of a double-tap may already have toggled/deselected the cell.
   if(multi&&tapSeq.n===1&&tapSeq.base.has(i)){sel=new Set(tapSeq.base);for(const j of grp)sel.delete(j)}
   else sel=new Set([...(multi?tapSeq.base:[]),...grp]);
@@ -1116,22 +1122,20 @@ givPad.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)ret
  act(()=>{const all=d&&[...sel].every(i=>P.givens[i]===d);for(const i of sel){P.givens[i]=all?0:d;P.v[i]=0}P.solved=false})});
 
 // ---------- Cage-sum calculator ----------
+// Σ panes: one brief line, with deeper explanation behind a "More…" toggle (collapsed every time a pane opens).
+function mechHTML(brief,more){return `<p class="mech">${brief}${more?' <button type="button" class="moreb" aria-expanded="false">More…</button>':''}</p>${more?`<div class="mechmore hidden">${more}</div>`:''}`}
+$('#mbox').addEventListener('click',e=>{const b=e.target.closest('.moreb');if(!b)return;const m=$('#mbox').querySelector('.mechmore');if(!m)return;
+ const open=m.classList.toggle('hidden')===false;b.textContent=open?'Less':'More…';b.setAttribute('aria-expanded',open?'true':'false')});
+// A total / circle value is crossed out automatically only when that digit is already placed elsewhere in the SAME BOX as the
+// relevant cell. Row and column digits outside the box are never used, and sum sets are never crossed out automatically.
+function boxHas(i,d){for(const j of BOXCELLS(i))if(j!==i&&valAt(j)===d)return true;return false}
 function combos(n,sum){const out=[];(function rec(start,left,acc,s){if(left===0){if(s===sum)out.push(acc.join(''));return}for(let d=start;d<=9;d++){if(s+d>sum)break;rec(d+1,left-1,[...acc,d],s+d)}})(1,n,[],0);return out}
-// A subset combo fits its parent cage if some remaining cage combo contains those digits
-// and the leftover digits can hold any digits already placed in the rest of the cage.
-function subsetFitsCage(cage,cells,combo){
- if(!cage)return true;
- const need=[...combo],rest=cage.cells.filter(i=>!cells.includes(i)).map(valAt).filter(Boolean).map(String);
- const list=combos(cage.cells.length,cage.sum).filter(x=>!(cage.elim||[]).includes(x));
- return list.some(c=>need.every(d=>c.includes(d))&&rest.every(d=>[...c].filter(x=>!need.includes(x)).includes(d)))
-}
 // spec: {cells, sum (null = unknown), editable, elim(), toggle(x), setSum(n), allow?(combo)}
 function openCalc(spec){
- const placed=[...new Set(spec.cells.map(valAt).filter(Boolean))],n=spec.cells.length;
- const ok=x=>placed.every(d=>x.includes(String(d)))&&(!spec.allow||spec.allow(x));
- const grey=spec.allow?" Grey = can't contain the digits already placed, or doesn't fit the cage.":" Grey = can't contain the digits already placed.";
- $('#mbox').innerHTML=`<h2 class="ch">SUM: ${spec.editable?`<input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?">`:spec.sum}</h2>${spec.blurb?`<p class="mech">${spec.blurb}</p>`:''}<div class="muted" id="cMeta"></div><div id="cList"></div>
- <p class="muted cnote">Tap to rule out (tap again to restore).${grey}${spec.note||''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ const n=spec.cells.length;
+ const ok=()=>true; // sum sets are never crossed out automatically; the player crosses them out
+ $('#mbox').innerHTML=`<h2 class="ch">SUM: ${spec.editable?`<input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?">`:spec.sum}</h2>${mechHTML(spec.blurb||'',spec.more||'')}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a combination to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  const draw=()=>{const sum=spec.sum,list=sum?combos(n,sum):[],el=spec.elim();
   const live=list.filter(x=>!el.includes(x)&&ok(x)).length;
   $('#cMeta').textContent=`${n} cell${n>1?'s':''}`+(sum?` · ${list.length} combination${list.length===1?'':'s'}${list.length?` · ${live} still possible`:''}`:'');
@@ -1143,17 +1147,16 @@ function openCalc(spec){
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();spec.toggle(b.dataset.x);undoS.push(before);redoS=[];save();draw();renderControls()}}
 function openCalculator(k){const c=P.cages[k];if(!c)return;
  if(c.sum==null){openParityLike('CAGE',`Digits in this cage <b>don't repeat</b>. No total is given.`,c.cells.map(RC).join(' · '));return}
- openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.'})}
+ openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.',more:'Every set of different digits that makes the total is listed. Tap a set to cross it out (tap again to restore); crossings are saved with the puzzle. Nothing is crossed out for you.'})}
 function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derived,
- blurb:G.derived?'Every row, column and box sums to <b>45</b>. These leftover cells make 45 minus the cages that stay inside the box.':'These leftover cells in the box. A cage crosses the box, so the sum can\'t be worked out automatically.',
- note:G.derived?'':' Type the sum above — a cage crosses this box, so it can\'t be worked out.',
+ blurb:G.derived?'The box\'s leftover cells make 45 minus the cages inside it.':'The box\'s leftover cells. Type their sum above.',
+ more:G.derived?'Every row, column and box sums to <b>45</b>. These cells are what is left of the box after the cages that stay inside it, so their sum is 45 minus those cage totals.':'A cage crosses this box, so the sum of these leftover cells can\'t be worked out for you. Type it above to list the combinations; tap one to cross it out.',
  elim:()=>{const g=P.groups[G.key];return g&&g.cells===G.ck&&g.dsum===G.dsum?g.elim:[]},
  toggle:x=>{const g=ensureGroup(P,G);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
  setSum:nv=>{const g=ensureGroup(P,G);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
 function openLineCalc(L){const spec={cells:L.cells,sum:L.sum,editable:!L.derived,
- blurb:L.derived?'A whole row, column or box sums to <b>45</b>.':L.cage?'These cells are part of a cage. Type their sum to list combinations.':'Type a sum for these cells to list the combinations.',
- note:L.derived?'':(L.cage?' Type the sum for these cells of the cage — used in Total only when you select this exact set again.':' Type the sum for these cells — it is used in Total only when you select this exact set again.'),
- allow:L.cage?x=>subsetFitsCage(L.cage,L.cells,x):null,
+ blurb:L.derived?'A whole row, column or box sums to <b>45</b>.':'Type a sum for these cells to list the combinations.',
+ more:L.derived?'':(L.cage?'These cells are part of a cage. The sum you type is used as the Total only when you select this exact set again.':'The sum you type is used as the Total only when you select this exact set again.'),
  elim:()=>{const g=P.lineSums&&P.lineSums[L.ck];return (g&&g.elim)||[]},
  toggle:x=>{const g=ensureLine(L);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
  setSum:nv=>{const g=ensureLine(L);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
@@ -1166,16 +1169,16 @@ function thermoRanges(t){const cs=t.cells,n=cs.length,lo=[],hi=[];
  return cs.map((i,k)=>({i,lo:lo[k],hi:hi[k],v:valAt(i)}))}
 function openThermoCalc(k){const t=P.thermos[k];if(!t)return;const rs=thermoRanges(t),bad=rs.some(r=>r.lo>r.hi);
  const row=(r,k)=>`<div class="trow${r.lo>r.hi?' tbad':''}"><span class="tpos">${k===0?'Bulb':k===rs.length-1?'Tip':'Cell '+(k+1)}</span><span class="tcell">${RC(r.i)}</span><span class="trng">${r.v?`<b>${r.v}</b> placed`:r.lo>r.hi?'no digit fits':r.lo===r.hi?`must be <b>${r.lo}</b>`:`<b>${r.lo}–${r.hi}</b>`}</span></div>`;
- $('#mbox').innerHTML=`<h2>THERMO</h2><p class="mech">Digits <b>strictly increase</b> from the bulb to the tip.</p><div class="muted">${rs.length} cells · digits increase from the bulb</div><div class="tlist">${rs.map(row).join('')}</div>
- <p class="muted cnote">Ranges come from the thermo's length and the digits already placed on it.${bad?' <b style="color:#b91c1c">Placed digits break the thermo.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2>THERMO</h2>${mechHTML('Digits <b>strictly increase</b> from the bulb to the tip.','Each cell\'s range comes from the thermo\'s length and the digits already placed on it. Digits that break the order turn red.')}<div class="muted">${rs.length} cells</div><div class="tlist">${rs.map(row).join('')}</div>
+ ${bad?'<p class="muted cnote"><b style="color:#b91c1c">Placed digits break the thermo.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
  showModal();$('#mClose').onclick=closeModal}
 $('#bCalc').onclick=()=>{const T=calcTarget();if(!T)return;if(T.type==='thermo'){openThermoCalc(T.k);return}if(T.type==='arrow'){openArrowCalc(T.k);return}if(T.type==='whisper'){openWhisperCalc(T.k);return}if(T.type==='renban'){openRenbanCalc(T.k);return}if(T.type==='rsl'){openRslCalc(T.k);return}if(T.type==='kropki'){openKropkiCalc(T.k);return}if(T.type==='xv'){openXvCalc(T.k);return}if(T.type==='odd'||T.type==='even'){openParityCalc(T);return}if(T.type==='cage')openCalculator(T.k);else if(T.type==='group')openGroupCalc(T.G);else openLineCalc(T.L)};
-// ARROW sheet: for each circle value still possible, the shaft digit sets that make it. Candidates
-// per cell are 1–9 minus digits already placed in its row, column, box, cage or thermo; shaft cells
-// that see each other (row/column/box/cage) must differ, others may repeat.
+// ARROW sheet: for each circle value, the shaft digit sets that make it. Every cell may hold 1–9 (placed digits and
+// row/column peers are NOT used to prune); shaft cells that see each other (row/column/box/cage) must differ, others may
+// repeat. The only automatic crossing is a circle value already placed in the circle's own box (see openArrowCalc).
 function sees(a,b){return a!==b&&(ROW(a)===ROW(b)||COL(a)===COL(b)||BOX(a)===BOX(b)||cagesOf[a].some(k=>cagesOf[b].includes(k)))}
 function arrowOptions(a){const b=a.b||1,shafts=arrowShafts(a),cs=[...a.cells.slice(0,b),...shafts.flat()],n=cs.length;
- const cand=cs.map(i=>{const v=valAt(i);if(v)return [v];const used=new Set();for(const j of peers(i)){const w=valAt(j);if(w)used.add(w)}return [1,2,3,4,5,6,7,8,9].filter(d=>!used.has(d))});
+ const cand=cs.map(()=>[1,2,3,4,5,6,7,8,9]);
  const S=cs.map((i,x)=>cs.map((j,y)=>y<x&&sees(i,j)).map((f,y)=>f?y:-1).filter(y=>y>=0));
  const ends=[];let p=b;for(const sh of shafts){p+=sh.length;ends.push(p)}
  const res=new Map(),asg=Array(n);let nodes=0,capped=false;
@@ -1191,21 +1194,24 @@ function arrowOptions(a){const b=a.b||1,shafts=arrowShafts(a),cs=[...a.cells.sli
  return {res,capped}}
 // Crossings are manual and stored per arrow in a.elim: "9" = the whole circle value 9 crossed out,
 // "9:1+2+6" = just that shaft set. Keyed by value + digits, so they survive placed digits changing the list.
+// The one automatic crossing: a circle value whose digit is already placed (in another cell) in the circle cell's own box.
 function openArrowCalc(k){const a=P.arrows[k];if(!a)return;const b=a.b||1,shN=arrowShafts(a).reduce((n,s)=>n+s.length,0),nFork=arrowShafts(a).length,{res,capped}=arrowOptions(a);
  a.elim=a.elim||[];const vals=[...res.keys()].sort((x,y)=>x-y),MAXC=8,open=new Set();
  const parts=s=>s.split('|').map(x=>x.split('+').map(Number));const lists=new Map(vals.map(v=>[v,[...res.get(v)].sort((p,q)=>{const P2=parts(p),Q=parts(q);for(let i=0;i<Math.max(P2.length,Q.length);i++){const A=P2[i]||[],B=Q[i]||[];for(let x=0;x<Math.max(A.length,B.length);x++)if((A[x]||0)!==(B[x]||0))return (A[x]||0)-(B[x]||0)}return 0})]));
  const E=()=>P.arrows[k].elim||(P.arrows[k].elim=[]);
+ const autoOff=v=>[...String(v)].some((ch,x)=>a.cells[x]!=null&&boxHas(a.cells[x],+ch));
  const comboOff=(v,c)=>E().includes(String(v))||E().includes(v+':'+c);
  const valOff=v=>E().includes(String(v))||lists.get(v).every(c=>E().includes(v+':'+c));
- const row=v=>{const L=lists.get(v),show=open.has(v)?L:L.slice(0,MAXC),off=valOff(v);
-  return `<div class="arow${off?' off':''}" data-v="${v}"><button class="av" data-v="${v}">${v}</button><span class="ac">${show.map(x=>`<button class="acb${comboOff(v,x)?' off':''}" data-v="${v}" data-c="${x}">${x}</button>`).join('')}${L.length>show.length?`<button class="more" data-more="${v}">+${L.length-show.length} more</button>`:''}</span></div>`};
- const draw=()=>{const live=vals.filter(v=>!valOff(v));$('#aList').innerHTML=vals.length?vals.map(row).join(''):'<div class="trow tbad">No circle value works with the digits placed.</div>';
+ const row=v=>{const L=lists.get(v),show=open.has(v)?L:L.slice(0,MAXC),au=autoOff(v),off=au||valOff(v);
+  return `<div class="arow${off?' off':''}${au?' auto':''}" data-v="${v}"><button class="av" data-v="${v}">${v}</button><span class="ac">${show.map(x=>`<button class="acb${comboOff(v,x)?' off':''}" data-v="${v}" data-c="${x}">${x}</button>`).join('')}${L.length>show.length?`<button class="more" data-more="${v}">+${L.length-show.length} more</button>`:''}</span></div>`};
+ const draw=()=>{const live=vals.filter(v=>!valOff(v)&&!autoOff(v));$('#aList').innerHTML=vals.length?vals.map(row).join(''):'<div class="trow tbad">No circle value is possible.</div>';
   $('#aMeta').textContent=`${b>1?`${b}-cell circle (${b}-digit number)`:'Circle'} ${a.cells.slice(0,b).map(RC).join(' ')} · ${nFork>1?`${nFork} shafts, `:''}shaft ${shN} cell${shN>1?'s':''}`+(vals.length?` · ${live.length} of ${vals.length} values left`:'')};
  const change=fn=>{const before=snap();fn(P.arrows[k]);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
- $('#mbox').innerHTML=`<h2>ARROW</h2><p class="mech">The digits on the shaft${nFork>1?'s':''} <b>sum to the number in the circle</b>${nFork>1?' (each shaft on its own)':''}.</p><div class="muted" id="aMeta"></div><div class="tlist" id="aList"></div>
- <p class="muted cnote">Circle value, then each set of shaft digits that adds up to it. On a forked arrow each shaft sums to the circle on its own (sets for each shaft are shown separated by |). Tap a value to cross out the whole row, or one set to cross out just that set; tap again to restore. Uses digits already placed on the arrow and in each cell's row, column, box and cage; shaft cells that see each other can't repeat.${capped?' <b>Too many options to list them all.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2>ARROW</h2>${mechHTML(`The shaft digits <b>add up to the circle</b>${nFork>1?', each shaft on its own':''}.`,`Each row is a circle value followed by the shaft digit sets that make it${nFork>1?' (one set per shaft, shafts separated by |)':''}. Tap a value to cross out its whole row, or one set to cross out just that set; tap again to restore.<br>A circle value is crossed out for you only when that digit is already placed in the circle's box. Nothing else is crossed out automatically.<br>Shaft digits can repeat unless the cells share a row, column, box or cage.${b>1?' A multi-cell circle is read as a number, left to right.':''}`)}<div class="muted" id="aMeta"></div><div class="tlist" id="aList"></div>
+ ${capped?'<p class="muted cnote"><b>Too many options to list them all.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
  draw();showModal();$('#mClose').onclick=closeModal;
  $('#aList').onclick=e=>{const t=e.target.closest('button,.arow');if(!t)return;
+  if(t.closest('.arow.auto'))return; // crossed out automatically (digit already in the circle's box)
   if(t.dataset.more){open.add(+t.dataset.more);draw();return}
   const v=+t.dataset.v,c=t.dataset.c,V=String(v),pre=V+':';
   if(c)change(a2=>{const el=a2.elim||(a2.elim=[]);
@@ -1221,8 +1227,8 @@ function whisperOptions(w){const cs=w.cells,n=cs.length;const D=cs.map(i=>{const
  return cs.map((i,k)=>({i,d:[...D[k]].sort((a,b)=>a-b),v:valAt(i)}))}
 function openWhisperCalc(k){const w=P.whispers[k];if(!w)return;const rs=whisperOptions(w),bad=rs.some(r=>!r.d.length);
  const row=(r,k)=>`<div class="trow wrow${r.d.length?'':' tbad'}"><span class="tpos">${k+1}</span><span class="tcell">${RC(r.i)}</span><span class="trng">${r.v?`<b>${r.v}</b> placed`:r.d.length?r.d.join(' '):'no digit fits'}</span></div>`;
- $('#mbox').innerHTML=`<h2>WHISPER</h2><p class="mech">Adjacent digits on a green German whisper <b>differ by at least 5</b>.</p><div class="muted">${rs.length} cells · neighbours on the line differ by 5 or more</div><div class="tlist">${rs.map(row).join('')}</div>
- <p class="muted cnote">Possible digits from the line alone, narrowed by digits already placed on it. 5 can never go on a whisper; 4 needs 9 next to it and 6 needs 1. Digits can repeat on the line if sudoku rules allow.${bad?' <b style="color:#b91c1c">Placed digits break the whisper.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2>WHISPER</h2>${mechHTML('Neighbouring digits on a whisper <b>differ by at least 5</b>.','Possible digits come from the line alone, narrowed by digits already placed on it. 5 can never go on a whisper; 4 needs a 9 next to it and 6 needs a 1. Digits can repeat on the line if sudoku rules allow.')}<div class="muted">${rs.length} cells</div><div class="tlist">${rs.map(row).join('')}</div>
+ ${bad?'<p class="muted cnote"><b style="color:#b91c1c">Placed digits break the whisper.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
  showModal();$('#mClose').onclick=closeModal}
 function rslFitsCombo(seg,combo){const placed=seg.map(valAt).filter(Boolean).map(String);if(placed.length>combo.length)return false;const left=[...combo];for(const d of placed){const i=left.indexOf(d);if(i<0)return false;left.splice(i,1)}return true}
 function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const segs=rslSegments(r.cells),rs=segs.map(rslRange);
@@ -1239,21 +1245,20 @@ function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.e
    if(!sum){html+='<p class="muted">Enter the common sum to see combinations.</p>';return}
    if(!list.length){html+=`<p class="rslimp">No ${n}-cell set of different digits makes ${sum} (range ${minSum(n)}–${maxSum(n)}).</p>`;return}
    const el=elimOf(String(sum)),cols=list.length<=5||n>=7?1:list.length<=10||n>=6?2:3;
-   html+=`<div class="clist c${cols}">`+list.map(x=>{const fit=rslFitsCombo(seg,x),off=el.includes(x);return `<button class="combo${off?' off':''}${fit?'':' imp'}" data-seg="${i}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
+   html+=`<div class="clist c${cols}">`+list.map(x=>{const fit=true,off=el.includes(x);return `<button class="combo${off?' off':''}${fit?'':' imp'}" data-seg="${i}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
   $('#cList').innerHTML=html};
  const change=fn=>{const before=snap();fn();if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
- $('#mbox').innerHTML=`<h2 class="ch">REGION SUM: <input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${r.total||''}" placeholder="?"></h2><p class="mech">Box borders split the line into segments; the digits on <b>each segment of a line have the same sum</b>.</p><div class="muted" id="cMeta"></div><div id="cList"></div>
- <p class="muted cnote">Type the common sum, then each segment lists the sets of different digits that make it. Tap a set to cross it out (tap again to restore); crossings are remembered per sum on this line. Grey sets clash with digits already placed on that segment. A total outside a segment's possible range is flagged.${bad?' <b style="color:#b91c1c">Placed digits break the region-sum line.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2 class="ch">REGION SUM: <input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${r.total||''}" placeholder="?"></h2>${mechHTML('Each box segment of the line has the <b>same sum</b>.','Box borders split the line into segments. Type the common sum and each segment lists the sets of different digits that make it. Tap a set to cross it out (tap again to restore); crossings are remembered per sum on this line. Nothing is crossed out automatically; a total a segment\'s cell count can\'t make is flagged.')}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a set to cross it out; tap again to restore.${bad?' <b style="color:#b91c1c">Placed digits break the region-sum line.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  draw();showModal();$('#mClose').onclick=closeModal;
  $('#cSum').addEventListener('input',()=>{const v=parseInt($('#cSum').value);const nv=v>=1&&v<=45?v:null;if(nv===r.total)return;change(()=>{r.total=nv})});
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b||b.classList.contains('imp'))return;const sum=r.total;if(!sum)return;const x=b.dataset.x,el=elimOf(String(sum));change(()=>{const ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x)})}}
 
 // RENBAN sheet (v26): every run of consecutive digits the line's length allows (length 3: 123 … 789).
-// Grey = impossible: a digit placed on the line isn't in the run, or the line's cells can't be matched one-to-one
-// to the run's digits given what their rows, columns, boxes and cages already hold. Tap a run to cross it out
-// (stored in r.elim, like the arrow sheet; tap again to restore). Never crosses anything out by itself.
+// Grey = a digit placed on the line itself isn't in the run (row/column/box digits are not used). Tap a run to
+// cross it out (stored in r.elim, like the arrow sheet; tap again to restore). Never crosses anything out by itself.
 function renbanRuns(r){const cs=r.cells,n=cs.length,out=[];if(n<1||n>9)return out;
- const cand=cs.map(i=>{const v=valAt(i);if(v)return new Set([v]);const used=new Set();for(const j of peers(i)){if(cs.includes(j))continue;const w=valAt(j);if(w)used.add(w)}return new Set([1,2,3,4,5,6,7,8,9].filter(d=>!used.has(d)))});
+ const cand=cs.map(i=>{const v=valAt(i);return new Set(v?[v]:[1,2,3,4,5,6,7,8,9])});
  const placed=cs.map(valAt).filter(Boolean);
  for(let a=1;a+n-1<=9;a++){const run=[];for(let d=a;d<a+n;d++)run.push(d);const key=run.join('');
   let ok=placed.every(d=>run.includes(d))&&new Set(placed).size===placed.length;
@@ -1263,8 +1268,8 @@ function renbanRuns(r){const cs=r.cells,n=cs.length,out=[];if(n<1||n>9)return ou
  return out}
 function openRenbanCalc(k){const r=P.renbans[k];if(!r)return;r.elim=r.elim||[];const n=r.cells.length;
  const E=()=>P.renbans[k].elim||(P.renbans[k].elim=[]);
- $('#mbox').innerHTML=`<h2>RENBAN</h2><p class="mech">Digits on a purple renban are a <b>consecutive set</b> and don't repeat, in any order.</p><div class="muted" id="cMeta"></div><div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
- <p class="muted cnote">Every run of ${n} consecutive digits. Tap a run to cross it out (tap again to restore). Grey = can't work with the digits already placed on the line or in its cells' rows, columns, boxes and cages. Digits can't repeat on a renban.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2>RENBAN</h2>${mechHTML('A renban holds a <b>consecutive set</b> of digits, in any order.','Every run of '+n+' consecutive digits is listed. Digits can\'t repeat on a renban. Tap a run to cross it out (tap again to restore). Grey = a digit already placed on the line isn\'t in that run.')}<div class="muted" id="cMeta"></div><div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
+ <p class="muted cnote">Tap a run to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  const draw=()=>{const runs=renbanRuns(P.renbans[k]),el=E(),live=runs.filter(x=>x.ok&&!el.includes(x.key));
   $('#cMeta').textContent=`${n} cells · ${runs.length} possible run${runs.length===1?'':'s'} · ${live.length} still possible`;
   const cols=runs.length<=5||n>=7?1:runs.length<=10||n>=6?2:3;$('#cList').className='clist c'+cols;
@@ -1274,15 +1279,15 @@ function openRenbanCalc(k){const r=P.renbans[k];if(!r)return;r.elim=r.elim||[];c
  draw();showModal();$('#mClose').onclick=closeModal;
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();const el=E(),x=b.dataset.x,ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()}}
 // KROPKI sheet (v27): the unordered digit pairs a dot allows. Grey = impossible with the digits placed in the two
-// cells, or no way to put the pair in either order given what each cell's row, column, box, cage, thermo and renban
-// already hold. Tap a pair to cross it out (d.elim, saved, undoable); never crosses anything out by itself.
+// cells (row/column/box digits are not used). Tap a pair to cross it out (d.elim, saved, undoable); never crosses
+// anything out by itself.
 const KPAIRS={w:['12','23','34','45','56','67','78','89'],b:['12','24','36','48']};
-function kropkiPairs(d){const cand=[d.a,d.b].map(i=>{const v=valAt(i);if(v)return new Set([v]);const used=new Set();for(const j of peers(i)){const w=valAt(j);if(w)used.add(w)}return new Set([1,2,3,4,5,6,7,8,9].filter(x=>!used.has(x)))});
+function kropkiPairs(d){const cand=[d.a,d.b].map(i=>{const v=valAt(i);return new Set(v?[v]:[1,2,3,4,5,6,7,8,9])});
  return KPAIRS[d.t].map(key=>{const x=+key[0],y=+key[1];return {key,ok:(cand[0].has(x)&&cand[1].has(y))||(cand[0].has(y)&&cand[1].has(x))}})}
 function openKropkiCalc(k){const d=P.kropki[k];if(!d)return;d.elim=d.elim||[];const E=()=>P.kropki[k].elim||(P.kropki[k].elim=[]);
  const white=d.t==='w';
- $('#mbox').innerHTML=`<h2>${white?'WHITE':'BLACK'} DOT</h2><div class="muted" id="cMeta"></div><p style="margin:6px 0 2px;font-size:16px">${white?'The two digits are <b>consecutive</b> — they differ by 1.':'One digit is <b>double</b> the other.'}</p><div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
- <p class="muted cnote">Pairs in either order. Tap a pair to cross it out (tap again to restore). Grey = can't fit the digits already placed in these cells or in their rows, columns, boxes and cages.${white?' 1–2 also fits a black dot.':' 9 never sits on a black dot; 5 and 7 can only pair on a white dot.'}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2>${white?'WHITE':'BLACK'} DOT</h2><div class="muted" id="cMeta"></div>${mechHTML(white?'The two digits are <b>consecutive</b>.':'One digit is <b>double</b> the other.',`Pairs work in either order. Tap a pair to cross it out (tap again to restore). Grey = doesn't fit the digits already placed in these two cells.${white?' 1–2 also fits a black dot.':' 9 never sits on a black dot; 5 and 7 can only pair on a white dot.'}`)}<div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
+ <p class="muted cnote">Tap a pair to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  const draw=()=>{const ps=kropkiPairs(P.kropki[k]),el=E(),live=ps.filter(x=>x.ok&&!el.includes(x.key));
   $('#cMeta').textContent=`${RC(d.a)} – ${RC(d.b)} · ${ps.length} pairs · ${live.length} still possible`;
   $('#cList').className='clist c'+(ps.length<=4?2:3);
@@ -1295,19 +1300,16 @@ function openParityLike(title,blurb,meta){
  showModal();$('#mClose').onclick=closeModal}
 function openParityCalc(T){const i=T.i,odd=T.type==='odd',v=valAt(i);
  const clash=v&&((odd&&v%2===0)||(!odd&&v%2===1));
- const blurb=odd?'This cell has a grey <b>circle</b>, so it is <b>odd</b>: 1, 3, 5, 7 or 9.':'This cell has a grey <b>square</b>, so it is <b>even</b>: 2, 4, 6 or 8.';
+ const blurb=odd?'A grey <b>circle</b>: <b>odd</b> (1, 3, 5, 7, 9).':'A grey <b>square</b>: <b>even</b> (2, 4, 6, 8).';
  openParityLike(odd?'ODD':'EVEN', blurb, RC(i)+(v?` · placed ${v}${clash?' — that breaks the parity mark':''}`:''))}
 function openXvCalc(k){const d=P.xv[k];if(!d)return;d.elim=d.elim||[];const E=()=>P.xv[k].elim||(P.xv[k].elim=[]);
  const isX=d.t==='x',pairs=xvPairsOf(d.t);
  const neg=isX?P.xvNegX:P.xvNegV, both=P.xvNegX&&P.xvNegV;
- const ok=key=>{const [p,q]=[...key].map(Number),va=valAt(d.a),vb=valAt(d.b);
-  if(va&&vb)return (va===p&&vb===q)||(va===q&&vb===p);
-  if(va&&va!==p&&va!==q)return false;if(vb&&vb!==p&&vb!==q)return false;
-  return true};
- const blurb=isX?'These cells are joined by an <b>X</b>, so they <b>sum to 10</b>.':'These cells are joined by a <b>V</b>, so they <b>sum to 5</b>.';
+ const ok=()=>true; // pairs are never crossed out automatically
+ const blurb=isX?'An <b>X</b>: the two cells <b>sum to 10</b>.':'A <b>V</b>: the two cells <b>sum to 5</b>.';
  const negNote=both?' All X and V pairs are given: two neighbours with no letter can\'t sum to 10 or 5.':P.xvNegX?' All X pairs are given: two neighbours with no X can\'t sum to 10.':P.xvNegV?' All V pairs are given: two neighbours with no V can\'t sum to 5.':'';
- $('#mbox').innerHTML=`<h2>${isX?'X PAIR':'V PAIR'}</h2><p class="mech">${blurb}${negNote}</p><div class="muted" id="cMeta"></div><div id="cList"></div>
- <p class="muted cnote">Pairs in either order, like a two-cell cage of ${isX?10:5}. Tap a pair to cross it out (tap again to restore). Grey = can't fit the digits already placed in these cells.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<h2>${isX?'X PAIR':'V PAIR'}</h2>${mechHTML(blurb,`Pairs work in either order, like a two-cell cage of ${isX?10:5}. Tap a pair to cross it out (tap again to restore).${negNote}`)}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a pair to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  const draw=()=>{const el=E(),live=pairs.filter(x=>!el.includes(x)&&ok(x));
   $('#cMeta').textContent=`${RC(d.a)} – ${RC(d.b)} · ${pairs.length} pairs · ${live.length} still possible`;
   $('#cList').className='clist c2';
@@ -1421,19 +1423,19 @@ function exportDialog(p){
 // app controls live in HELP_CONTROLS. Each body is a small HTML string.
 const HELP_ELEMENTS=[
  {id:'rules',title:'Sudoku rules',body:`<p>Place 1–9 once in every row, column and 3×3 box.</p>`},
- {id:'cage',title:'Killer cages',body:`<p>A dashed outline is a <b>cage</b>. Its digits add up to the small number in its top-left corner, and no digit repeats inside a cage.</p><p>Σ Combos lists every set of different digits that makes the sum. Tap a combo to rule it out; grey ones can't fit the digits already placed.</p>`},
+ {id:'cage',title:'Killer cages',body:`<p>A dashed outline is a <b>cage</b>. Its digits add up to the small number in its top-left corner, and no digit repeats inside a cage.</p><p>Σ Combos lists every set of different digits that makes the sum. Tap a combo to rule it out; nothing is crossed out for you.</p>`},
  {id:'45',title:'Uncaged sums and the rule of 45',body:`<p>Every row, column and box adds up to <b>45</b>. If a box's other cells are all in cages that stay inside it, the leftover cells must make 45 minus those cages. Double-tap an uncaged cell to select that leftover group and see its sum.</p><p>You can also select 2+ cells in one row, column or box (or part of a cage) and type a sum for them with Σ. The status line shows the total and how far it is from a multiple of 45.</p>`},
- {id:'kropki',title:'Kropki dots',body:`<p>A dot on the line between two cells links their digits.</p><ul><li><span class="hdots"></span> <b>White</b>: the digits are <b>consecutive</b> (differ by 1), e.g. 4 and 5.</li><li><span class="hdots b"></span> <b>Black</b>: one digit is <b>double</b> the other, e.g. 3 and 6. Possible pairs: 1–2, 2–4, 3–6, 4–8.</li><li>1 and 2 fit either colour.</li></ul><p>Usually <b>not all dots are given</b>: a missing dot tells you nothing. If a puzzle says <b>all dots are given</b>, two neighbours with no dot can be neither consecutive nor double.</p><p>Tips: 9 can't be on a black dot, and 5 or 7 only pair with 1 less or 1 more. A dot turns red when the digits beside it break its rule.</p><p>Select exactly the two cells beside a dot and press <b>Σ Pairs</b> to list its pairs (white: 12 23 34 45 56 67 78 89; black: 12 24 36 48). Grey pairs can't fit; tap a pair to cross it out.</p>`},
+ {id:'kropki',title:'Kropki dots',body:`<p>A dot on the line between two cells links their digits.</p><ul><li><span class="hdots"></span> <b>White</b>: the digits are <b>consecutive</b> (differ by 1), e.g. 4 and 5.</li><li><span class="hdots b"></span> <b>Black</b>: one digit is <b>double</b> the other, e.g. 3 and 6. Possible pairs: 1–2, 2–4, 3–6, 4–8.</li><li>1 and 2 fit either colour.</li></ul><p>Usually <b>not all dots are given</b>: a missing dot tells you nothing. If a puzzle says <b>all dots are given</b>, two neighbours with no dot can be neither consecutive nor double.</p><p>Tips: 9 can't be on a black dot, and 5 or 7 only pair with 1 less or 1 more. A dot turns red when the digits beside it break its rule.</p><p>Select exactly the two cells beside a dot and press <b>Σ Pairs</b> to list its pairs (white: 12 23 34 45 56 67 78 89; black: 12 24 36 48). Tap a pair to cross it out.</p>`},
  {id:'thermo',title:'Thermometers',body:`<p>A grey line with a round <b>bulb</b> is a thermometer. Digits must <b>strictly increase</b> from the bulb to the far end, so no digit repeats on a thermo.</p><p>On a 4-cell thermo the bulb can only be 1–6 and the tip 4–9. Select a thermo (or one uncaged cell on it) and press Σ to see each cell's possible range, narrowed by digits you've placed. Digits that break the order turn red.</p>`},
- {id:'arrow',title:'Arrows',body:`<p>A grey <b>circle</b> with a line and an arrowhead is an arrow. The digits along the line (the <b>shaft</b>) <b>add up to the digit in the circle</b>.</p><p>Some arrows <b>fork</b>: two or more shafts leave the same circle. <b>Each shaft sums to the circle on its own</b> (the shafts are not added together).</p><p>Digits <b>can repeat</b> on an arrow, as long as the repeats aren't in the same row, column, box or cage. A 2-cell oval circle is read as a 2-digit number (left to right, or top to bottom).</p><p>Tips: the circle is at least the number of shaft cells, so a 3-cell shaft means the circle is 6+ if its cells all see each other. Select an arrow (or one uncaged cell on it) and press Σ to list each possible circle value with the shaft digits that make it. Tap a value to cross out that whole row, or one set of digits to cross out just that set; tap again to restore. Digits that can't add up turn the arrow red.</p>`},
+ {id:'arrow',title:'Arrows',body:`<p>A grey <b>circle</b> with a line and an arrowhead is an arrow. The digits along the line (the <b>shaft</b>) <b>add up to the digit in the circle</b>. A forked arrow has several shafts; <b>each sums to the circle on its own</b>.</p><p>Digits can repeat on an arrow unless the cells share a row, column, box or cage. A 2-cell oval circle is read as a 2-digit number.</p><p>Select an arrow and press Σ for each circle value and the shaft sets that make it. Tap a value or a set to cross it out. A circle value is crossed out for you only if that digit is already in the circle's box.</p>`},
  {id:'whisper',title:'German whispers',body:`<p>A thick <b>green line</b> is a German whisper. Any two cells <b>next to each other on the line</b> must differ by <b>at least 5</b>.</p><ul><li><b>5</b> can never be on a whisper (nothing is 5 away from it).</li><li>So digits alternate <b>low</b> (1–4) and <b>high</b> (6–9) along the line.</li><li><b>4</b> only fits next to 9, and <b>6</b> only next to 1 — so a 4 or 6 can't sit between two cells that see each other.</li><li>Digits can repeat on a whisper if sudoku rules allow.</li></ul><p>Select a whisper (or one uncaged cell on it) and press Σ to see the digits each cell can take, given the digits already placed on the line. Neighbours that break the rule turn red.</p>`},
- {id:'renban',title:'Renban lines',body:`<p>A thick <b>pink-purple line</b> is a renban. Its digits are a set of <b>consecutive</b> digits in <b>any order</b>, with <b>no repeats</b> — e.g. a 3-cell renban could be 4 6 5, but not 4 6 7 or 3 3 4.</p><ul><li>A renban of length n spans exactly n−1: if 2 and 6 are on a 5-cell renban it must be 23456.</li><li>Long renbans must contain the middle digits: a 5-cell renban always has 5; a 6-cell one always has 4, 5 and 6.</li><li>Cells on a renban that see each other in a box often decide which end of the run goes where.</li></ul><p>Select a renban (or one uncaged cell on it) and press Σ to list every possible run. Grey runs can't fit the digits already placed; tap a run to cross it out yourself. Repeats or digits too far apart turn the line red.</p>`},
+ {id:'renban',title:'Renban lines',body:`<p>A thick <b>pink-purple line</b> is a renban. Its digits are a set of <b>consecutive</b> digits in <b>any order</b>, with <b>no repeats</b> — e.g. a 3-cell renban could be 4 6 5, but not 4 6 7 or 3 3 4.</p><ul><li>A renban of length n spans exactly n−1: if 2 and 6 are on a 5-cell renban it must be 23456.</li><li>Long renbans must contain the middle digits: a 5-cell renban always has 5; a 6-cell one always has 4, 5 and 6.</li><li>Cells on a renban that see each other in a box often decide which end of the run goes where.</li></ul><p>Select a renban (or one uncaged cell on it) and press Σ to list every possible run. Tap a run to cross it out yourself; runs that don't contain a digit already placed on the line go grey. Repeats or digits too far apart turn the line red.</p>`},
  {id:'parity',title:'Odd and even cells',body:`<p>A grey <b>circle</b> is <b>odd</b> (1, 3, 5, 7 or 9). A grey <b>square</b> is <b>even</b> (2, 4, 6 or 8). These are the usual SudokuPad shapes.</p><p>Select a marked cell and press Σ for a one-line reminder. There are no combinations to cross out — it's that simple. A placed digit that breaks the mark turns red.</p>`},
- {id:'xv',title:'X and V pairs',body:`<p>An <b>X</b> on the line between two cells means they <b>sum to 10</b> (pairs 1–9, 2–8, 3–7, 4–6). A <b>V</b> means they <b>sum to 5</b> (1–4 or 2–3).</p><p>Usually <b>not all X and V are given</b>: a missing letter tells you nothing. Only if the rules say <b>all X and V are given</b> (a negative constraint) do two neighbours with no letter become a clue — they can't sum to 10 or 5 (or just 10, or just 5, if only one type is fully given).</p><p>Select the two cells and press <b>Σ Pairs</b> to list the options, like a two-cell cage of 10 or 5. Grey pairs clash with digits already placed; tap a pair to cross it out. The letter turns red when the digits break the rule.</p>`},
- {id:'rsl',title:'Region-sum lines',body:`<p>A thick <b>cyan line</b> is a region-sum line. <b>Box borders</b> split the line into <b>segments</b>, and the digits on <b>each segment of a line have the same sum</b>. Different lines may have different sums.</p><ul><li>If a line leaves a box and later comes back, that later visit is a <b>new</b> segment.</li><li>A 1-cell segment means that digit <b>is</b> the common sum of the other segments — so a 3-cell partner must be at least 6.</li><li>A 2-cell line with one cell in each of two boxes forces the two digits to be <b>equal</b>.</li><li>Digits can repeat on the line if sudoku rules allow.</li></ul><p>Select a region-sum line (or one uncaged cell on it) and press Σ. Type the common sum at the top to list each segment's combinations; a total that a segment's cell count can't make is flagged. Tap a set to cross it out — crossings are remembered per sum on that line and saved with the puzzle. Sets that clash with digits already placed on the segment go grey. Segments that can't share a sum turn the line red.</p>`},
+ {id:'xv',title:'X and V pairs',body:`<p>An <b>X</b> on the line between two cells means they <b>sum to 10</b> (pairs 1–9, 2–8, 3–7, 4–6). A <b>V</b> means they <b>sum to 5</b> (1–4 or 2–3).</p><p>Usually <b>not all X and V are given</b>: a missing letter tells you nothing. Only if the rules say <b>all X and V are given</b> (a negative constraint) do two neighbours with no letter become a clue — they can't sum to 10 or 5 (or just 10, or just 5, if only one type is fully given).</p><p>Select the two cells and press <b>Σ Pairs</b> to list the options, like a two-cell cage of 10 or 5. Tap a pair to cross it out. The letter turns red when the digits break the rule.</p>`},
+ {id:'rsl',title:'Region-sum lines',body:`<p>A thick <b>cyan line</b> is a region-sum line. <b>Box borders</b> split the line into <b>segments</b>, and the digits on <b>each segment of a line have the same sum</b>. Different lines may have different sums.</p><ul><li>If a line leaves a box and later comes back, that later visit is a <b>new</b> segment.</li><li>A 1-cell segment means that digit <b>is</b> the common sum of the other segments — so a 3-cell partner must be at least 6.</li><li>A 2-cell line with one cell in each of two boxes forces the two digits to be <b>equal</b>.</li><li>Digits can repeat on the line if sudoku rules allow.</li></ul><p>Select a region-sum line (or one uncaged cell on it) and press Σ. Type the common sum at the top to list each segment's combinations; a total that a segment's cell count can't make is flagged. Tap a set to cross it out — crossings are remembered per sum on that line and saved with the puzzle. Segments that can't share a sum turn the line red.</p>`},
 ];
 const HELP_CONTROLS=[
- {id:'select',title:'Selecting cells',body:`<ul><li><b>Tap</b> a cell to select just that cell (and clear any other selected cells). Tap it again (after a short pause) to deselect.</li><li><b>Double-tap</b> selects the whole top-priority mechanic covering that cell (cage, then thermo, arrow, whisper, renban, region-sum line, then the box). Each further double-tap cycles to the next mechanic, then back to the first.</li><li>If the cell is not in a cage, the uncaged cells of its box are in the cycle too, just before the whole box.</li><li>A single tap is instant — it is not delayed to see whether a double-tap is coming.</li><li><b>Drag</b> to select several cells, or turn on <b>Multi</b> to add/remove cells with taps (in Multi, double-tap still adds or removes a group, as before).</li><li>While <b>Multi</b> is on, the number highlight is <b>locked</b>: selecting cells won't change it. To change it, clear the selection (tap the status line) and tap a number key; tap the same key to turn it off.</li><li>Tap the status line to clear the selection.</li></ul>`},
+ {id:'select',title:'Selecting cells',body:`<ul><li><b>Tap</b> a cell to select just that cell (and clear any other selected cells). Tap it again (after a short pause) to deselect.</li><li><b>Double-tap</b> selects the whole top-priority mechanic covering that cell (cage, then thermo, arrow, whisper, renban, region-sum line, then the box). Each further double-tap on the same cell, even after a pause, cycles to the next mechanic, then back to the first. Tapping a different cell starts the cycle again.</li><li>If the cell is not in a cage, the uncaged cells of its box are in the cycle too, just before the whole box.</li><li>A single tap is instant — it is not delayed to see whether a double-tap is coming.</li><li><b>Drag</b> to select several cells, or turn on <b>Multi</b> to add/remove cells with taps (in Multi, double-tap still adds or removes a group, as before).</li><li>While <b>Multi</b> is on, the number highlight is <b>locked</b>: selecting cells won't change it. To change it, clear the selection (tap the status line) and tap a number key; tap the same key to turn it off.</li><li>Tap the status line to clear the selection.</li></ul>`},
  {id:'modes',title:'Digit, Corner, Centre, Colour',body:`<p>Pick a mode, then a number. Tap Colour a second time to switch to Letter mode (see Colours and letters). Digit places a value; Corner and Centre add pencil marks. Corner marks always sit in fixed slots: <b>1–5 along the top</b>, <b>6–9 along the bottom</b>; empty slots stay empty. Placing a digit clears that digit's marks from the same row, column, box, cage and thermo.</p><p>With cells selected, <b>double-tap Centre</b> while Centre is already on to move every corner mark into the centre marks (a single undo). A tap when Centre is not already on just switches mode. With nothing selected, the number keys <b>highlight</b> that number. Tap the key again to clear.</p>`},
  {id:'look',title:'Selection vs highlight',body:`<ul><li><b>Selected</b> cells get a navy outline drawn on the grid lines around the selection, and turn slightly brighter. Every unselected cell also darkens a little.</li><li><b>Highlighted</b> cells (holding the number, or a pencil mark of it — shown as an amber chip) have no border; every other cell darkens a little, and cells where the number can't go darken a bit more.</li><li>A cell that is both keeps the border and isn't darkened.</li><li>A cell that is neither selected nor highlighted gets both darkenings, so the three kinds stay easy to tell apart.</li><li><b>☰ → Visuals</b> opens a pane of sliders (mark darkness and outlines, letter-tile size, cage darkness, line strength, placed-digit outlines, and UI contrast) so you can tune how the grid looks. The pane stays below the grid and updates it live.</li></ul>`},
  {id:'colour',title:'Colours and letters',body:`<p>In Colour mode each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it.</p><p>Long-press a key, or use ◎ Select colour, to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>. Double-tap a cell that is one solid colour does the same for its colour.</p><p>Tap the <b>Colour</b> button again (while Colour is already selected) to switch to <b>Letter</b> mode; tap it once more to go back. The keys become <b>a b c d e f g ★ ◆</b>. Tap a letter to add or remove it on the selected cells (up to <b>4</b> per cell, the same cap as colours). Letters are drawn in alphabetical order (then the star and diamond) on deep-magenta tiles centred on the four diagonals from the cell centre to the corners: first top-left, then top-right, bottom-left, bottom-right. ☰ → Visuals has a Letters size slider (50–150%, 100% is the default). Use ◎ Select letter, or long-press a key, to select every cell that has that letter. Letters are saved with the puzzle, work with undo, and are cleared when you clear the cell.</p>`},

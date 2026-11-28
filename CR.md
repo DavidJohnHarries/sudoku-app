@@ -1,6 +1,10 @@
 # Change requests (batch into next release)
 
 ## Done
+- Top bar vs iOS blur (Nov 28) — done in v52: meta tags (status-bar-style, theme-color, viewport-fit=cover) are already set and iOS 26+ ignores them for the blur, so a fixed full-width solid #f3f4f6 strip (#topstrip, max(safe-area-inset-top,10px) tall) now covers the top edge and body padding is max(inset,10px)+8px so the header clears it. Not verifiable off-device; if the blur persists on David's phone, tell me.
+- Σ help cut back (Nov 28) — done in v52: only a circle value already placed elsewhere in the circle's own box is crossed out automatically (arrows); no sum sets are ever auto-crossed or greyed (cages, lines, groups, region sums, XV); kropki/renban grey only from digits on their own cells; row/column digits outside the box are never used. Manual crossing unchanged.
+- Σ descriptions (Nov 28) — done in v52: one brief line per pane with a More… toggle for the detail; arrow help text shortened.
+- Double-tap cycling bug (Nov 28) — done in v52: cycle position is remembered per cell across separate double-taps (cage → arrow → box → wrap); another cell, drag or digit entry restarts it. Verified with real touch taps in WebKit and Chromium.
 - Letter size, placement and a Visuals slider (Nov 27) — done in v51: v50 tiles were too small on a phone and sat too close to the sides. Default size is now 22cqh (double v50) with 17cqh type, centred on the true centre-to-corner diagonals (27% in on both axes). A Letters size slider in Visuals (50–150%, default 100%) is saved with the other Visuals settings and previews live. At this size the tiles cannot fully clear both corner and centre pencil marks; a thin white rim and slightly translucent magenta keep them readable where they meet a mark. Placed digits are not a layout constraint.
 - Letter placement and cap (Nov 27) — done in v50: the v49 mid-cell letter row overlapped centre marks. Letters are now at most 4 per cell (same as colours); a fifth is refused with a toast, and old saves with more than 4 load the first 4 in palette order. The four tiles sit in the diagonal gaps between the centre marks and the corners (top-left, top-right, bottom-left, bottom-right), sized to clear corner slots 1–5 / 6–9 and a 4- or 5-digit centre string. On a placed digit they stay visible behind the digit halo.
 - Σ priority (Nov 25) — done in v49: in non-multi, if the selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line, a known group), that mechanic wins and Σ / the status label follow it. If two mechanics both match exactly, the usual priority among them is used (group, cage, thermo, arrow, whisper, renban, region-sum line, kropki, xv, odd/even). Otherwise the previous fallback is unchanged, including “one cell in a larger cage opens the cage”. Multi is unchanged. The status line uses the Σ button's label (Σ Odd, Σ Pairs, …) when there is no known total, instead of always saying “Σ to enter a sum”.
@@ -34,3 +38,5 @@
 - CR3 (Nov 20) — done in v28: `tip <text>` lines (in order) round-trip through Copy/Edit/Rename/export; ☰ > Tips shows tip N of M with Prev/Next only when there is one; greyed out when the puzzle has none. (No tips added to Thermo Arrow, per David.)
 
 ## Open
+
+## Next release (v53)

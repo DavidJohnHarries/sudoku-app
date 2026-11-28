@@ -1,6 +1,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 *{touch-action:manipulation;-webkit-touch-callout:none}html{-webkit-text-size-adjust:100%}
-body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:#f3f4f6;color:#111827;padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:#f3f4f6;color:#111827;padding:calc(max(env(safe-area-inset-top),10px) + 8px) 0 calc(24px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
 button{font:inherit;border:0;border-radius:12px;cursor:pointer;color:inherit;background:#fff}
 button:disabled{opacity:.35}
 .hidden{display:none!important}.muted{color:#6b7280}
@@ -212,9 +212,9 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 #selsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #selPath{fill:none;stroke:#1e3a8a;stroke-width:var(--selsw);stroke-linecap:square}
 /* v24: coloured grid + selection → every unselected cell darkens (stacks with highlight darkening, and with blocked) */
-#grid.sdim .cell:not(.sel)::before{content:'';position:absolute;inset:0;background:var(--sdim);z-index:1;pointer-events:none}
+#grid.sdim .cell:not(.sel)::before{content:'';position:absolute;inset:0;background:var(--sdim);z-index:1}
 #grid.hlon .cell:not(.hl):not(.sel)::after{background:var(--dim)}
-#grid.hlon .cell.blocked:not(.sel)::before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 200px var(--blk);z-index:1;pointer-events:none}
+#grid.hlon .cell.blocked:not(.sel)::before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 200px var(--blk);z-index:1}
 #grid.hlon .cell.same .val,#ink .cell.same .val{text-shadow:0 0 3px #fff,0 0 6px #fff}
 .nh{background:#b45309;color:#fff;border-radius:3px;padding:0 2px;font-weight:800;box-shadow:0 0 0 1px #fff;line-height:1}
 /* ☰ menu: a short sheet over the keypad. Visuals is a taller, internally-scrollable sheet capped so the grid stays visible. */
@@ -308,3 +308,11 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .cell .val{z-index:4}
 .pad.lmode button{font-size:0}
 .pad .lg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#1f2937;pointer-events:none;z-index:3}
+
+/* v52: solid strip across the very top. iOS 26+ standalone web apps blur whatever is near the top edge unless a pinned,
+   plain-coloured, full-width element sits there; this makes the status-bar area solid page-colour. Body padding keeps the UI below it. */
+#topstrip{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top),10px);background:#f3f4f6;z-index:1}
+.moreb{background:none;border:0;padding:2px 4px;margin:0;font:inherit;font-size:15px;color:#1e3a8a;text-decoration:underline;cursor:pointer;min-height:28px}
+.mechmore{font-size:14px;line-height:1.4;color:#374151;background:#f3f4f6;border-radius:8px;padding:8px 10px;margin:2px 0 6px}
+.mechmore.hidden{display:none}
+.arow.auto{cursor:default}.arow.auto .av{text-decoration:line-through}
