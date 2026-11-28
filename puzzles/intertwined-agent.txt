@@ -1,0 +1,23 @@
+SUDOKU v1
+name Intertwined
+# Author: Agent (entry as Sotehr; SudokuPad author field: Sotehr)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000V3S
+# Source: https://sudokupad.app/hg243dd7rv
+# Rules: normal sudoku; digits along a green German whisper line differ by at least 5; box borders divide hollow blue region-sum lines into segments with equal sums; cells joined by a black dot hold digits where one is double the other; cells joined by a white dot hold consecutive digits.
+givens .................................................................................
+solution 247831956 653974812 189256743 832745691 795168234 416392578 978423165 524617389 361589427
+whisper r6c1 r5c2 r4c3 r3c2 r2c3 r1c4
+whisper r8c6 r7c7 r6c8 r5c7 r4c8 r3c9
+whisper r2c6 r1c7 r2c8 r1c9
+rsl r2c4 r3c3 r4c2 r5c3 r6c2 r7c1
+rsl r9c6 r8c7 r7c8 r6c7 r5c8 r4c9
+rsl r8c4 r9c3 r8c2 r9c1
+kropki b r5c9 r6c9
+kropki b r7c3 r8c3
+kropki b r7c4 r7c5
+kropki w r4c1 r5c1
+kropki w r2c7 r3c7
+kropki w r3c5 r3c6
+tip Region-sum lines: a cell alone in its box on such a line equals the sum of every other segment. On the long line r2c4-r3c3-r4c2-r5c3-r6c2-r7c1, r2c4, r3c3 and r7c1 are each alone in their boxes, so all three equal the sum of r4c2+r5c3+r6c2. Those three cells share a box, so they are different digits and their sum is at least 6. A single digit, it is 6-9.
+tip The same idea on the other long line: r9c6 is alone in its box, so it equals r8c7+r7c8 and also r6c7+r5c8+r4c9, three different digits in box 6. So r9c6 is 6-9. Likewise r8c4 equals r9c3+r8c2+r9c1, three different digits in box 7, so r8c4 is 6-9 too. r8c4 and r9c6 share a box, so they are different digits.
+tip German whispers: neighbours on a green line differ by at least 5, and a 5 is within 4 of every digit, so a 5 can never be on a green line. Every green line therefore alternates between low digits 1-4 and high digits 6-9. That makes r1c4 the same kind (low or high) as r5c2 and r3c2, and the opposite kind to r6c1, r4c3 and r2c3 on that line.
