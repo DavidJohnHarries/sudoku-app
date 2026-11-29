@@ -390,12 +390,13 @@ function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a
 // the size-based ramp; only the endpoints move. Outline vars multiply halo width (alpha stays 60%).
 const VIS_KEYS=['cnDark','cnOut','mnDark','mnOut','cageDark','line','valOut'];
 const VIS_DEF=Object.fromEntries(VIS_KEYS.map(k=>[k,100]));
-VIS_DEF.markOutA=60;VIS_DEF.letSize=100;
+VIS_DEF.markOutA=60;VIS_DEF.letSize=100;VIS_DEF.koMargin=0;
 function loadVis(){
  const o=LS('sdk_visuals')||{},out={};
  for(const k of VIS_KEYS){const v=+o[k];out[k]=(v>=0&&v<=200)?v:100}
  const a=+o.markOutA;out.markOutA=(a>=0&&a<=100)?a:60;
  const ls=+o.letSize;out.letSize=(ls>=50&&ls<=150)?ls:100;
+ const km=+o.koMargin;out.koMargin=(km>=-40&&km<=40)?km:0;
  return out}
 let vis=loadVis();
 function hexRgb(h){h=String(h).replace('#','');if(h.length===3)h=[...h].map(c=>c+c).join('');const n=parseInt(h,16);return [n>>16&255,n>>8&255,n&255]}
@@ -441,7 +442,7 @@ function applyVisuals(paint){
  if(vis.letSize===100)st.removeProperty('--let-scale');else st.setProperty('--let-scale',String(vis.letSize/100));
  applyContrast();
  if(paint&&typeof renderLines==='function'&&typeof P!=='undefined'&&P){
-  renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderArrows();renderParity();renderDots()}
+  renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderArrows();renderParity();renderDots();if(typeof renderKnockout==='function')renderKnockout()}
 }
 function saveVis(){SV('sdk_visuals',vis);SV('sdk_contrast',uiK)}
 
@@ -454,8 +455,8 @@ function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());
 function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());save();editCage=-1;editLine=-1;render()}
 
 // ---------- Build static DOM (never rebuilt mid-tap) ----------
-const grid=$('#grid'),ink=$('#ink'),sumLayer=$('#sums'),cells=[],inkCells=[],sumCells=[];
-for(let i=0;i<81;i++){const d=document.createElement('div');d.className='cell';cells.push(d);grid.appendChild(d);const e=document.createElement('div');e.className='cell';inkCells.push(e);ink.appendChild(e);const s=document.createElement('div');s.className='cell';sumCells.push(s);sumLayer.appendChild(s)}
+const grid=$('#grid'),ink=$('#ink'),sumLayer=$('#sums'),cellcol=$('#cellcol'),cells=[],inkCells=[],sumCells=[],colCells=[];
+for(let i=0;i<81;i++){const d=document.createElement('div');d.className='cell';cells.push(d);grid.appendChild(d);const e=document.createElement('div');e.className='cell';inkCells.push(e);ink.appendChild(e);const s=document.createElement('div');s.className='cell';sumCells.push(s);sumLayer.appendChild(s);const bg=document.createElement('div');bg.className='bg';colCells.push(bg);cellcol.appendChild(bg)}
 const pad=$('#pad');const padBtns=[];
 for(let d=1;d<=9;d++){const b=document.createElement('button');b.dataset.d=d;b.innerHTML=`<span class="sw"></span><span class="n">${d}</span><span class="cpm minus" data-op="-">−</span><span class="cpm plus" data-op="+">+</span>`;pad.appendChild(b);padBtns.push(b)}
 const sumPad=$('#sumPad');[1,2,3,4,5,6,7,8,9,0].forEach(d=>{const b=document.createElement('button');b.dataset.s=d;b.textContent=d;sumPad.appendChild(b)});
@@ -534,13 +535,15 @@ function sumHTML(i){
  return anc===undefined||P.cages[anc].sum==null?'':`<span class="sum${cageBad.has(anc)?' bad':''}">${P.cages[anc].sum}</span>`}
 function cellHTML(i){
  let h='';const v=valAt(i);
- if(normCol(P.col[i]).c.length)h+=`<div class="bg" style="background:${pie(P.col[i])}"></div>`;
  if(v)h+=`<span class="val">${v}</span>`;
  else h+=marksHTML(i);
  return h+lettersHTML(i)}
-let cellCache=Array(81).fill(null),sumCache=Array(81).fill(null);
+let cellCache=Array(81).fill(null),sumCache=Array(81).fill(null),colCache=Array(81).fill(null);
 const solWrong=i=>!!(P.sol&&P.v[i]&&P.sol[i]&&P.v[i]!==P.sol[i]);
-function renderCells(){computeConflicts();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',bad.has(i)||solWrong(i));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
+function renderColors(){
+ for(let i=0;i<81;i++){const bg=normCol(P.col[i]).c.length?pie(P.col[i]):'';if(colCache[i]===bg)continue;colCache[i]=bg;colCells[i].style.background=bg||''}
+}
+function renderCells(){computeConflicts();renderColors();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',bad.has(i)||solWrong(i));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
 function renderLines(){
  const S=100,d=7;let g='';
  P.cages.forEach((c,k)=>{const set=new Set(c.cells);const IN=(r,cc)=>r>=0&&r<9&&cc>=0&&cc<9&&set.has(r*9+cc);let p='';
@@ -629,6 +632,46 @@ function renderThermos(){const el=$('#thermo');if(!el)return;let g='';
  (P.thermos||[]).forEach((t,k)=>{const hot=editing&&etab==='thermo'&&k===editLine,L=lineStyle('#c8ccd2',1);g+=thermoSVG(t.cells,hot?'#93c5fd':thermoBad.has(k)?'#fca5a5':L.col,hot||thermoBad.has(k)?1:L.op)});
  if(editing&&etab==='thermo'&&sel.size&&editLine<0)g+=thermoSVG([...sel],'#93c5fd',1);
  el.innerHTML=g}
+// v54: white under-stroke of every constraint-line (same paths, caps, joins and widths as the
+// painted lines), in #lineko on top of #cellcol and under the cells' dimming. The line then
+// multiplies with the white cell, identical to the no-colour case. vis.koMargin is a percent of
+// that line's width (−40…+40, default 0 = exact cut). Negative shrinks the hole (a fine blended
+// outline of colour along the edges); positive widens it.
+function knockoutShapes(col){
+ const m=(+vis.koMargin||0)/100,W=w=>+(w*(1+m)).toFixed(3),C=col||'#fff';
+ const bits=[];
+ const stroke=(d,w)=>{if(d)bits.push(`<path d="${d}" fill="none" stroke="${C}" stroke-width="${W(w)}" stroke-linecap="round" stroke-linejoin="round"/>`)};
+ const koWhisper=cs=>{if(!cs||!cs.length)return;
+  if(cs.length===1){bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${W(12)}" fill="${C}"/>`);return}
+  stroke(thermoPath(cs),24)};
+ const koThermo=cs=>{if(!cs||!cs.length)return;
+  bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${(33+24*m/2).toFixed(3)}" fill="${C}"/>`);
+  if(cs.length>1)stroke(thermoPath(cs),24)};
+ const koArrow=(cs,b,forks)=>{if(!cs||!cs.length)return;
+  b=Math.min(b||1,cs.length);const X=i=>COL(i)*100+50,Y=i=>ROW(i)*100+50;
+  const circ=cs.slice(0,b),shafts=[cs.slice(b),...(forks||[])].filter(sh=>sh&&sh.length);
+  const xs=circ.map(X),ys=circ.map(Y),x0=Math.min(...xs)-AR_R,y0=Math.min(...ys)-AR_R,w=Math.max(...xs)-Math.min(...xs)+2*AR_R,h=Math.max(...ys)-Math.min(...ys)+2*AR_R;
+  bits.push(`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${AR_R}" ry="${AR_R}" fill="none" stroke="${C}" stroke-width="${W(5)}"/>`);
+  for(const sh of shafts){let best=circ[0],bd=1e9;for(const c of circ){const d=Math.hypot(X(c)-X(sh[0]),Y(c)-Y(sh[0]));if(d<bd){bd=d;best=c}}
+   const dx=X(sh[0])-X(best),dy=Y(sh[0])-Y(best),L=Math.hypot(dx,dy)||1,sx=X(best)+dx/L*AR_R,sy=Y(best)+dy/L*AR_R;
+   const pts=[[sx,sy],...sh.map(i=>[X(i),Y(i)])];
+   stroke(pts.map((p,k)=>(k?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(''),5);
+   const [ex,ey]=pts[pts.length-1],[px,py]=pts[pts.length-2],ang=Math.atan2(ey-py,ex-px),hl=24,sp=0.62;
+   const hp=s=>[ex-hl*Math.cos(ang+s*sp),ey-hl*Math.sin(ang+s*sp)];const [ax,ay]=hp(1),[bx,by]=hp(-1);
+   stroke(`M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex} ${ey}L${bx.toFixed(1)} ${by.toFixed(1)}`,5)}};
+ (P.whispers||[]).forEach(w=>koWhisper(w.cells));
+ (P.renbans||[]).forEach(r=>koWhisper(r.cells));
+ (P.rsls||[]).forEach(r=>koWhisper(r.cells));
+ (P.thermos||[]).forEach(t=>koThermo(t.cells));
+ (P.arrows||[]).forEach(a=>koArrow(a.cells,a.b,a.forks));
+ if(typeof editing!=='undefined'&&editing){
+  if(etab==='whisper'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='renban'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='rsl'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='thermo'&&sel.size&&editLine<0)koThermo([...sel]);
+  if(etab==='arrow'&&sel.size&&editLine<0)koArrow([...sel],arrowB)}
+ return bits.join('')}
+function renderKnockout(){const el=$('#lineko');if(!el)return;el.innerHTML=(colCache&&colCache.some(Boolean))?knockoutShapes('#fff'):''}
 function selGroup(){if(!sel.size)return null;const b=BOX([...sel][0]);const G=groupOf(P,b);if(!G||G.cells.length!==sel.size||!G.cells.every(i=>sel.has(i)))return null;return G}
 // Total follows the Σ target when there is one, so a single caged cell uses the cage
 // sum (and the cage's size) rather than that one cell's digit. An exact typed set-sum
@@ -769,7 +812,7 @@ function renderControls(){
  $('#bUndo').disabled=$('#eUndo').disabled=!undoS.length;$('#bRedo').disabled=$('#eRedo').disabled=!redoS.length;
  $('#pname').textContent=P.name;
 }
-function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderArrows();renderParity();renderDots();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
+function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderArrows();renderParity();renderDots();renderKnockout();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
 
 // ---------- Cage validation ----------
 const minSum=n=>n*(n+1)/2,maxSum=n=>n*(19-n)/2;
@@ -1383,6 +1426,7 @@ function syncVisSliders(){
  $('#vLine').value=vis.line;$('#vLineVal').textContent=vis.line;
  $('#vValOut').value=vis.valOut;$('#vValOutVal').textContent=vis.valOut;
  $('#vLetSize').value=vis.letSize;$('#vLetSizeVal').textContent=vis.letSize+'%';
+ const ko=vis.koMargin||0;$('#vKo').value=ko;$('#vKoVal').textContent=(ko>0?'+':'')+ko+'%';
  const k=Math.round(uiK*100);$('#kSlider').value=k;$('#kVal').textContent=k}
 function openVisuals(){
  closeMenu();syncVisSliders();
@@ -1401,6 +1445,7 @@ bindVis('vCnDark','cnDark');bindVis('vCnOut','cnOut');bindVis('vMnDark','mnDark'
 bindVis('vCageDark','cageDark');bindVis('vLine','line');bindVis('vValOut','valOut');
 $('#vMarkOutA').addEventListener('input',e=>{vis.markOutA=+e.target.value;$('#vMarkOutAVal').textContent=e.target.value+'%';applyVisuals(true);saveVis()});
 $('#vLetSize').addEventListener('input',e=>{vis.letSize=+e.target.value;$('#vLetSizeVal').textContent=e.target.value+'%';applyVisuals(true);saveVis()});
+$('#vKo').addEventListener('input',e=>{vis.koMargin=+e.target.value;$('#vKoVal').textContent=(vis.koMargin>0?'+':'')+vis.koMargin+'%';applyVisuals(true);saveVis()});
 $('#kSlider').addEventListener('input',e=>{uiK=+e.target.value/100;$('#kVal').textContent=e.target.value;applyContrast();saveVis()});
 $('#mHelp').onclick=()=>{closeMenu();showHelp()};$('#mTips').onclick=()=>{closeMenu();openTips(0)};$('#mHome').onclick=()=>go('home');
 $('#bNew').onclick=()=>{const n=prompt('Name for the new puzzle','Puzzle '+(Object.keys(DB).length+1));if(n===null)return;const p=blankPuzzle(n.trim()||'Untitled');DB[p.id]=p;openPuzzle(p.id);setEditing(true)};
@@ -1437,7 +1482,7 @@ const HELP_ELEMENTS=[
 const HELP_CONTROLS=[
  {id:'select',title:'Selecting cells',body:`<ul><li><b>Tap</b> a cell to select just that cell (and clear any other selected cells). Tap it again (after a short pause) to deselect.</li><li><b>Double-tap</b> selects the whole top-priority mechanic covering that cell (cage, then thermo, arrow, whisper, renban, region-sum line, then the box). Each further double-tap on the same cell, even after a pause, cycles to the next mechanic, then back to the first. Tapping a different cell starts the cycle again.</li><li>If the cell is not in a cage, the uncaged cells of its box are in the cycle too, just before the whole box.</li><li>A single tap is instant — it is not delayed to see whether a double-tap is coming.</li><li><b>Drag</b> to select several cells, or turn on <b>Multi</b> to add/remove cells with taps (in Multi, double-tap still adds or removes a group, as before).</li><li>While <b>Multi</b> is on, the number highlight is <b>locked</b>: selecting cells won't change it. To change it, clear the selection (tap the status line) and tap a number key; tap the same key to turn it off.</li><li>Tap the status line to clear the selection.</li></ul>`},
  {id:'modes',title:'Digit, Corner, Centre, Colour',body:`<p>Pick a mode, then a number. Tap Colour a second time to switch to Letter mode (see Colours and letters). Digit places a value; Corner and Centre add pencil marks. Corner marks always sit in fixed slots: <b>1–5 along the top</b>, <b>6–9 along the bottom</b>; empty slots stay empty. Placing a digit clears that digit's marks from the same row, column, box, cage and thermo.</p><p>With cells selected, <b>double-tap Centre</b> while Centre is already on to move every corner mark into the centre marks (a single undo). A tap when Centre is not already on just switches mode. With nothing selected, the number keys <b>highlight</b> that number. Tap the key again to clear.</p>`},
- {id:'look',title:'Selection vs highlight',body:`<ul><li><b>Selected</b> cells get a navy outline drawn on the grid lines around the selection, and turn slightly brighter. Every unselected cell also darkens a little.</li><li><b>Highlighted</b> cells (holding the number, or a pencil mark of it — shown as an amber chip) have no border; every other cell darkens a little, and cells where the number can't go darken a bit more.</li><li>A cell that is both keeps the border and isn't darkened.</li><li>A cell that is neither selected nor highlighted gets both darkenings, so the three kinds stay easy to tell apart.</li><li><b>☰ → Visuals</b> opens a pane of sliders (mark darkness and outlines, letter-tile size, cage darkness, line strength, placed-digit outlines, and UI contrast) so you can tune how the grid looks. The pane stays below the grid and updates it live.</li></ul>`},
+ {id:'look',title:'Selection vs highlight',body:`<ul><li><b>Selected</b> cells get a navy outline drawn on the grid lines around the selection, and turn slightly brighter. Every unselected cell also darkens a little.</li><li><b>Highlighted</b> cells (holding the number, or a pencil mark of it — shown as an amber chip) have no border; every other cell darkens a little, and cells where the number can't go darken a bit more.</li><li>A cell that is both keeps the border and isn't darkened.</li><li>A cell that is neither selected nor highlighted gets both darkenings, so the three kinds stay easy to tell apart.</li><li><b>☰ → Visuals</b> opens a pane of sliders (mark darkness and outlines, letter-tile size, cage darkness, line strength, line knockout margin, placed-digit outlines, and UI contrast) so you can tune how the grid looks. The pane stays below the grid and updates it live.</li></ul>`},
  {id:'colour',title:'Colours and letters',body:`<p>In Colour mode each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it.</p><p>Long-press a key, or use ◎ Select colour, to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>. Double-tap a cell that is one solid colour does the same for its colour.</p><p>Tap the <b>Colour</b> button again (while Colour is already selected) to switch to <b>Letter</b> mode; tap it once more to go back. The keys become <b>a b c d e f g ★ ◆</b>. Tap a letter to add or remove it on the selected cells (up to <b>4</b> per cell, the same cap as colours). Letters are drawn in alphabetical order (then the star and diamond) on deep-magenta tiles centred on the four diagonals from the cell centre to the corners: first top-left, then top-right, bottom-left, bottom-right. ☰ → Visuals has a Letters size slider (50–150%, 100% is the default). Use ◎ Select letter, or long-press a key, to select every cell that has that letter. Letters are saved with the puzzle, work with undo, and are cleared when you clear the cell.</p>`},
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},

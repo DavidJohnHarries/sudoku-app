@@ -3,13 +3,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=54">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
  <header><button id="bMenu" class="hb" aria-label="Menu" aria-haspopup="true">☰</button><div id="pname"></div><button id="timer" class="hb tm">0:00</button><button id="bEdit" class="hb" aria-label="Edit puzzle">✎</button></header>
  <div id="info"><span id="infoTxt">No cage selected</span><span class="ib"><button id="bPick" class="calc pick hidden">◎ Select colour</button><button id="bCalc" class="calc" disabled>Σ</button></span></div>
- <div id="gridWrap"><div id="grid"></div><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
+ <div id="gridWrap"><div id="grid"><div id="cellcol" aria-hidden="true"></div><svg id="lineko" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg></div><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
  <div id="play">
    <div class="modebar">
    <div class="modes" role="radiogroup" aria-label="Entry mode">
@@ -120,6 +120,9 @@
    <div class="vrow"><div class="vlab"><span>Strength</span><span id="vLineVal">100</span></div>
     <input type="range" id="vLine" min="0" max="200" step="5" value="100" aria-label="Lines strength">
     <div class="mnote">Arrows, thermos, whispers, renbans, region-sum lines and dots.</div></div>
+   <div class="vrow"><div class="vlab"><span>Line knockout margin</span><span id="vKoVal">0%</span></div>
+    <input type="range" id="vKo" min="-40" max="40" step="5" value="0" aria-label="Line knockout margin">
+    <div class="mnote">Cuts each line out of cell colours so it looks the same as on a plain cell. 0 is an exact cut; negative leaves a fine blended outline, positive widens the gap.</div></div>
   </div>
   <div class="vgrp"><div class="vgt">Placed digits</div>
    <div class="vrow"><div class="vlab"><span>Outline</span><span id="vValOutVal">100</span></div>
@@ -147,4 +150,4 @@
   </div>
  </div>
 </div>
-<script src="app.js?v=53"></script></body></html>
+<script src="app.js?v=54"></script></body></html>

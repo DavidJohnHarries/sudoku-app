@@ -237,3 +237,7 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - **v53 catalog:** Intertwined, Walk around the cages, Paired Constraint, A Square Odd & Even Ring, Middling — plus Sample killer, which is still seeded for a new install.
 - If you already pasted one of those under the same name, that copy is kept (progress and all) and is not duplicated. Deleting a catalog puzzle remembers that choice so it does not come back on the next launch. Add puzzle (paste or blank) is unchanged.
 - **To ship a new puzzle:** add `puzzles/your-file.txt` in SUDOKU v1 format, put `{"file":"your-file.txt","name":"The Name"}` at the **top** of `puzzles/index.json`, bump `sdk-vN` / `?v=N`, and release. The name should match the `name` line in the file so a paste of the same puzzle is recognised.
+
+## v54: Line knockout through cell colours
+- Constraint lines (whispers, region-sum lines, renbans, thermos, arrows — including thermo bulbs, arrow circles and heads) are cut out of the cell-colour layer, so a line over a coloured cell looks the same as it does on a plain cell. The colour just surrounds the stroke. Crossings and overlaps match the uncoloured grid; digits, pencil marks and letter tiles are unchanged. Works with up to four colour wedges.
+- **Visuals → Lines → Line knockout margin** is a percent of each line's width, −40% to +40%, default 0 (an exact cut). A negative value leaves a fine outline of blended colour along the edges; a positive value widens the gap. Saved with the other Visuals settings (`koMargin` in `sdk_visuals`).
