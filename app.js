@@ -1274,13 +1274,24 @@ function openWhisperCalc(k){const w=P.whispers[k];if(!w)return;const rs=whisperO
  ${bad?'<p class="muted cnote"><b style="color:#b91c1c">Placed digits break the whisper.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
  showModal();$('#mClose').onclick=closeModal}
 function rslFitsCombo(seg,combo){const placed=seg.map(valAt).filter(Boolean).map(String);if(placed.length>combo.length)return false;const left=[...combo];for(const d of placed){const i=left.indexOf(d);if(i<0)return false;left.splice(i,1)}return true}
+// Stepper range for a region-sum line: only segment *sizes*, not placed digits.
+// min = the largest segment's 1+2+…+n; max = the smallest segment's n+(n+1)+…+(9).
+function rslSizeRange(segs){if(!segs.length)return {lo:0,hi:0,ok:false};
+ const lo=Math.max(...segs.map(s=>minSum(s.length))),hi=Math.min(...segs.map(s=>maxSum(s.length)));
+ return {lo,hi,ok:lo<=hi&&lo>0}}
 function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const segs=rslSegments(r.cells),rs=segs.map(rslRange);
  const lo=rs.length?Math.max(...rs.map(x=>x.lo)):0,hi=rs.length?Math.min(...rs.map(x=>x.hi)):0,bad=lo>hi;
  if(r.total==null&&lo===hi&&lo>0)r.total=lo;
  const common=bad?'no common sum works':lo===hi?`common sum is <b>${lo}</b>`:`common sum ${lo}–${hi}`;
  const elimOf=sm=>{r.elim[sm]=r.elim[sm]||[];return r.elim[sm]};
+ const size=rslSizeRange(segs);
+ const syncStep=()=>{const rng=$('#cRange'),dn=$('#cSumDn'),up=$('#cSumUp'),t=r.total;
+  if(rng)rng.textContent=size.ok?`range ${size.lo}–${size.hi}`:(segs.length?'no possible total':'');
+  if(dn)dn.disabled=!size.ok||(t!=null&&t<=size.lo);
+  if(up)up.disabled=!size.ok||(t!=null&&t>=size.hi)};
  const draw=()=>{const sum=r.total,inp=$('#cSum');if(inp&&inp.value!==(sum==null?'':String(sum)))inp.value=sum==null?'':String(sum);
   $('#cMeta').innerHTML=`${r.cells.length} cells · ${segs.length} segment${segs.length>1?'s':''} · ${common}`;
+  syncStep();
   let html='';
   segs.forEach((seg,i)=>{const n=seg.length,rng=rs[i],list=sum?combos(n,sum):[];
    const placed=seg.map(valAt).filter(Boolean);
@@ -1291,10 +1302,12 @@ function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.e
    html+=`<div class="clist c${cols}">`+list.map(x=>{const fit=true,off=el.includes(x);return `<button class="combo${off?' off':''}${fit?'':' imp'}" data-seg="${i}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
   $('#cList').innerHTML=html};
  const change=fn=>{const before=snap();fn();if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
- $('#mbox').innerHTML=`<h2 class="ch">REGION SUM: <input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${r.total||''}" placeholder="?"></h2>${mechHTML('Each box segment of the line has the <b>same sum</b>.','Box borders split the line into segments. Type the common sum and each segment lists the sets of different digits that make it. Tap a set to cross it out (tap again to restore); crossings are remembered per sum on this line. Nothing is crossed out automatically; a total a segment\'s cell count can\'t make is flagged.')}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ $('#mbox').innerHTML=`<h2 class="ch rsltot"><span class="rslttl">REGION SUM</span><div class="rslstep"><div class="rslrow"><button type="button" class="step" id="cSumDn" aria-label="Lower total">◀</button><input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${r.total||''}" placeholder="?"><button type="button" class="step" id="cSumUp" aria-label="Higher total">▶</button></div><div class="rslrange" id="cRange"></div></div></h2>${mechHTML('Each box segment of the line has the <b>same sum</b>.','Box borders split the line into segments. Use the arrows to step the common sum, or tap the box to type it. Each segment then lists the sets of different digits that make that sum. Tap a set to cross it out (tap again to restore); crossings are remembered per sum on this line. Nothing is crossed out automatically; a total a segment\'s cell count can\'t make is flagged.')}<div class="muted" id="cMeta"></div><div id="cList"></div>
  <p class="muted cnote">Tap a set to cross it out; tap again to restore.${bad?' <b style="color:#b91c1c">Placed digits break the region-sum line.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  draw();showModal();$('#mClose').onclick=closeModal;
  $('#cSum').addEventListener('input',()=>{const v=parseInt($('#cSum').value);const nv=v>=1&&v<=45?v:null;if(nv===r.total)return;change(()=>{r.total=nv})});
+ $('#cSumDn').onclick=()=>{if(!size.ok)return;const nv=r.total==null?size.lo:r.total-1;if(nv<size.lo||(r.total!=null&&nv===r.total))return;change(()=>{r.total=nv})};
+ $('#cSumUp').onclick=()=>{if(!size.ok)return;const nv=r.total==null?size.hi:r.total+1;if(nv>size.hi||(r.total!=null&&nv===r.total))return;change(()=>{r.total=nv})};
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b||b.classList.contains('imp'))return;const sum=r.total;if(!sum)return;const x=b.dataset.x,el=elimOf(String(sum));change(()=>{const ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x)})}}
 
 // RENBAN sheet (v26): every run of consecutive digits the line's length allows (length 3: 123 … 789).
