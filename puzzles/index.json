@@ -1,7 +1,26 @@
 [
-  {"file":"intertwined-agent.txt","name":"Intertwined"},
-  {"file":"walk-around-the-cages-sujoyku.txt","name":"Walk around the cages"},
-  {"file":"paired-constraint-ebiggie.txt","name":"Paired Constraint"},
-  {"file":"a-square-odd-even-ring-meggen033.txt","name":"A Square Odd & Even Ring"},
-  {"file":"middling-fulldeck-missing.txt","name":"Middling"}
+  {
+    "file": "a-totally-balanced-approach-gdc.txt",
+    "name": "A Totally Balanced Approach"
+  },
+  {
+    "file": "intertwined-agent.txt",
+    "name": "Intertwined"
+  },
+  {
+    "file": "walk-around-the-cages-sujoyku.txt",
+    "name": "Walk around the cages"
+  },
+  {
+    "file": "paired-constraint-ebiggie.txt",
+    "name": "Paired Constraint"
+  },
+  {
+    "file": "a-square-odd-even-ring-meggen033.txt",
+    "name": "A Square Odd & Even Ring"
+  },
+  {
+    "file": "middling-fulldeck-missing.txt",
+    "name": "Middling"
+  }
 ]

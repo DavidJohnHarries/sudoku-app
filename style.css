@@ -23,8 +23,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
    digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
    under the ink (bulbs stay grey; the halo is the ink stroke). */
 #grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
-#grid,#renbans,#rsl,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
-#renbans,#arrows,#rsl,#parity,#thermo,#whispers{z-index:1}
+#grid,#renbans,#rsl,#zippers,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
+#renbans,#arrows,#rsl,#zippers,#parity,#thermo,#whispers{z-index:1}
 #ink{z-index:2;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);pointer-events:none}
 /* v44: all grid digit outlines are white (placed, givens, marks, highlighted/error). Opacity is
    --outline-a (default 60%). At 200, marks are 5× and placed/given digits 4× the v40 width. */
@@ -107,6 +107,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 #warn{font-size:14px;margin-top:6px;color:#92400e;min-height:20px}#warn div{margin:2px 0}#warn .ok{color:#15803d}
 .lt{flex:1;font-weight:700;font-size:22px}
 #modal{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
+#modal.pin-top{align-items:flex-start;padding-top:max(12px, env(safe-area-inset-top, 0px))}
 .box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:85vh;overflow:auto;-webkit-user-select:text;user-select:text}
 .box h2{margin:0 0 4px;font-size:22px}.box textarea{width:100%;min-height:220px;font:13px ui-monospace,Menlo,monospace;border:1px solid #d1d5db;border-radius:10px;padding:10px;-webkit-user-select:text;user-select:text}
 .box .r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.box .r button{flex:1}
@@ -299,6 +300,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 
 /* Region-sum lines (v46): thick translucent cyan line, same layer as renbans/arrows so white digit halos cut the stroke. */
 #rsl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+#zippers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 
 /* v47 Region-sum Σ pane: a total box at the top, then per-segment combo lists. */
 .rslseg{margin:10px 0 4px;font-size:14px;color:#374151}

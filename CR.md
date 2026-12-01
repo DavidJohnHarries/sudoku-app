@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Zipper lines, A Totally Balanced Approach, pinned Σ panes, no unique-sum prefill, and progressive tips (Dec 1) — done in v56: zipper lines parse, render (thin lavender stroke + centre spot, with v54 knockout and koMargin), edit, and a light-touch Σ pane with a region-sum-style stepper (range from line length only: 2–9 on odd lines, 2–18 on even). Combo sets are never auto-crossed. All Σ panes pin their top near the top of the screen. Region-sum no longer prefills a unique common sum from placed digits. Tips are revealed progressively (opening / middle / breakthrough); Intertwined's three tips were rewritten, and the new catalog puzzle ships with three verified zipper tips. Existing Intertwined progress is kept; only its tip text is refreshed from the catalog.
 - Region-sum total stepper (Nov 29) — done in v55: ◀ ▶ sit either side of the region-sum Σ total box. Before a total is chosen the box shows a grey ? and a small “range N–M” line under it. The range uses only segment sizes (min = the largest segment’s 1+2+…+n, max = the smallest segment’s maximum; a 1-cell segment caps it at 9). Placed digits are ignored, so a 9 already in the box does not rule 9 out. The first ◀ jumps to the min and the first ▶ to the max; later taps step by 1; the arrow at that end is disabled. Tapping the box still lets you type a total. Stepping updates per-segment combos and saved crossings the same way typing does; nothing is auto-crossed (v52).
 - Line knockout through cell colours (Nov 28) — done in v54: each constraint-line stroke (whispers, region-sum lines, renbans, thermos, arrows, including bulbs/circles/heads) is painted in white on a layer above the colours and under cell dimming, so the line multiplies with the white cell and looks the same as with no colours. Visuals has a Line knockout margin slider (−40% to +40% of line width, default 0 = exact cut; negative = a fine blended outline, positive = a wider gap), saved in sdk_visuals as koMargin.
 - Built-in catalog in Select puzzle (Nov 28) — done in v53: puzzles/index.json (newest first) is fetched network-first and each listed file is added to the Select puzzle list. Intertwined, Walk around the cages, Paired Constraint, A Square Odd & Even Ring and Middling ship with this release. A paste of the same name is reused rather than duplicated; deleting a catalog puzzle is remembered. Paste/Add is unchanged.
@@ -42,4 +43,4 @@
 
 ## Open
 
-## Next release (v56)
+## Next release (v57)

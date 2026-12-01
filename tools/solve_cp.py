@@ -1,7 +1,7 @@
-# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/renban/kropki file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
+# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/renban/kropki/zipper file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];thermos=[];arrows=[];whispers=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];thermos=[];arrows=[];whispers=[];zippers=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -38,6 +38,7 @@ for l in open(sys.argv[1]).read().splitlines():
         if t[1][0] in 'rR.-': cages.append((None,[(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]]))
         else: cages.append((int(t[1]),[(int(x[1])-1)*9+int(x[3])-1 for x in t[2:]]))
     if t[0] in('rsl','regionsum','region-sum','region_sum'):rsls.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0] in('zipper','zippers','zip'):zippers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
 m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
 for k in range(9):
     m.AddAllDifferent([x[k*9+j] for j in range(9)]);m.AddAllDifferent([x[j*9+k] for j in range(9)])
@@ -81,6 +82,22 @@ for line in rsls:
     sm=sum(x[i] for i in sg[0])
     for s in sg[1:]:
         m.Add(sum(x[i] for i in s)==sm)
+# Zipper lines: pairs equidistant from the centre sum to the same total.
+# For odd-length lines that total is the centre digit. Even-length lines
+# have no centre cell; every such pair still shares one common total.
+for zl in zippers:
+    n=len(zl)
+    if n<2: continue
+    if n%2==1:
+        mid=n//2
+        T=x[zl[mid]]
+        for d in range(1, mid+1):
+            m.Add(x[zl[mid-d]]+x[zl[mid+d]]==T)
+    else:
+        T=m.NewIntVar(2,18,'')
+        half=n//2
+        for d in range(half):
+            m.Add(x[zl[d]]+x[zl[n-1-d]]==T)
 
 def rel(a,b,kind):
     # bool var: kind 'w' consecutive, 'b' ratio 1:2
