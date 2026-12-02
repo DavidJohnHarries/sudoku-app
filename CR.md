@@ -1,6 +1,9 @@
 # Change requests (batch into next release)
 
 ## Done
+- Digit-done buttons (v59): when all 9 of a digit are placed correctly (against the solution if known; otherwise 9 placed with no row/column/box clashes), that number key is slightly greyed. Visual only — the button still works. Shown both with cells selected and with nothing selected (highlight mode).
+- Region-sum independent crosses (v59): crossing a combination on one segment does not cross it on other segments of the same line (same pattern as the zipper per-pair fix). Old shared `T:combo` crossings are ignored on import so they are not re-applied globally to a mid-solve puzzle.
+
 - Restore the v56 zipper look (Dec 1) — done in v58: the v57 larger/darker centre disc is reverted. Zipper strokes and centre spots (and their knockout) match v56 exactly. Per-pair zipper crosses and two-line titles stay. The region-sum shared-cross behaviour is unchanged.
 - Take a Zip, independent zipper-pair crosses, darker centre dots, and two-line titles (Dec 1) — done in v57: catalog puzzle Take a Zip (sujoyku, LMD 000OQE, zipper + killer). Crossing a combo in the zipper Σ pane is stored per pair, not shared across pairs on the same line; 4 4 style same-digit pairs remain listed. Zipper centre discs are larger and darker (r=22, #6b4d9a). Long names in the header wrap to two lines at 16px instead of a single-line ellipsis. Region-sum panes still share a crossed combo across every segment of the same total (they even have an unused data-seg attribute); that was noted and left unchanged.
 - Zipper lines, A Totally Balanced Approach, pinned Σ panes, no unique-sum prefill, and progressive tips (Dec 1) — done in v56: zipper lines parse, render (thin lavender stroke + centre spot, with v54 knockout and koMargin), edit, and a light-touch Σ pane with a region-sum-style stepper (range from line length only: 2–9 on odd lines, 2–18 on even). Combo sets are never auto-crossed. All Σ panes pin their top near the top of the screen. Region-sum no longer prefills a unique common sum from placed digits. Tips are revealed progressively (opening / middle / breakthrough); Intertwined's three tips were rewritten, and the new catalog puzzle ships with three verified zipper tips. Existing Intertwined progress is kept; only its tip text is refreshed from the catalog.
@@ -45,4 +48,5 @@
 
 ## Open
 
-## Next release (v59)
+## Next release (v60)
+

@@ -23,8 +23,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
    digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
    under the ink (bulbs stay grey; the halo is the ink stroke). */
 #grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
-#grid,#renbans,#rsl,#zippers,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
-#renbans,#arrows,#rsl,#zippers,#parity,#thermo,#whispers{z-index:1}
+#grid,#renbans,#rsl,#zippers,#palindromes,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
+#renbans,#arrows,#rsl,#zippers,#palindromes,#parity,#thermo,#whispers{z-index:1}
 #ink{z-index:2;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);pointer-events:none}
 /* v44: all grid digit outlines are white (placed, givens, marks, highlighted/error). Opacity is
    --outline-a (default 60%). At 200, marks are 5× and placed/given digits 4× the v40 width. */
@@ -217,7 +217,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .arow .acb.off{opacity:.3;text-decoration:line-through}
 .arow.off{background:#f3f4f6}.arow.off .av{opacity:.35;text-decoration:line-through}
 /* German whispers (v20): thick translucent green line, multiplied under digits like thermos. */
-#whispers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+#whispers,#palindromes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 .wrow .trng{letter-spacing:.06em}
 
 /* ===== v23: one selection / highlight system (colours from JS: applyContrast, ☰ → UI contrast) =====
@@ -334,3 +334,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .mechmore{font-size:14px;line-height:1.4;color:#374151;background:#f3f4f6;border-radius:8px;padding:8px 10px;margin:2px 0 6px}
 .mechmore.hidden{display:none}
 .arow.auto{cursor:default}.arow.auto .av{text-decoration:line-through}
+
+/* v59: all 9 of a digit placed correctly — slight grey, button still works. */
+.pad button.done{opacity:.7}
+.pad button.done.nsel{opacity:.82}
+.pad.hlmode button.done:not(.act):not(.nsel){background:#e8eaf0;color:#6b7280}

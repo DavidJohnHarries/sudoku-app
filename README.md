@@ -259,3 +259,10 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 
 ## v58: Restore the v56 zipper look
 - The v57 zipper centre disc (larger, darker #6b4d9a) is gone. Zipper lines and centre spots are drawn exactly as in v56 again: thin lavender #ceb6e3 at 90% opacity, stroke 16, centre spot r=15 in the same colour, with the same knockout. Digits and pencil marks sit above the line with their usual white halo. Per-pair zipper crosses and two-line title wrapping from v57 are unchanged.
+
+## v59: Palindrome lines, Sum-things in the corners, digit-done buttons, independent region-sum crosses
+- **Palindrome lines** (`palindrome r1c1 r1c2 …`, aliases `palindromes`, `pal`): digits the same distance from the ends are equal. Drawn as a thick grey line, included in line knockout, under the digits (no overlay on pencil marks). Σ lists each equal pair (and a centre cell on an odd-length line). Nothing is auto-crossed. If the same path is also a region-sum line, the app draws only the grey palindrome and the palindrome pane has a button to open the region-sum sheet.
+- **Sum-things in the corners** (RedBarchetta, [LMD 000JQC](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000JQC), official 2★, 94%) ships in the built-in catalog: region-sum lines, a palindrome that is also a region-sum line, an arrow, and white kropki, with three progressive tips.
+- **Digit buttons:** when all 9 of a digit are placed correctly (against the solution if the puzzle has one; otherwise 9 placed with no row/column/box clashes), that number key is slightly greyed. Visual only — the button still works. Shown both with cells selected and with nothing selected (highlight mode).
+- **Region-sum crosses** are now independent per segment, matching the zipper per-pair fix. Old shared crossings (`T:combo` without a segment) are ignored on import so they are not re-applied to every segment of a mid-solve puzzle.
+
