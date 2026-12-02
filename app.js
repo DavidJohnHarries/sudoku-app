@@ -652,14 +652,12 @@ function renderRsl(){const el=$('#rsl');if(!el)return;let g='';
  el.innerHTML=g}
 // v56: zipper lines — a thinner lavender stroke than whispers/renban/RSL, with a centre spot
 // (the middle cell on an odd-length line, or the midpoint of the two central cells on an even one).
-// v57: a darker, slightly larger centre disc so the zipper midpoint stays obvious against the thin line.
-const ZIP_W=16,ZIP_R=22,ZIP_DOT='#6b4d9a';
-function zipperDot(cs){if(!cs||cs.length<2)return null;let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}return {cx,cy}}
 function zipperSVG(cs,col,op){if(!cs||cs.length<1)return '';
  let g='';
  if(cs.length===1)g+=`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="10" fill="${col}" opacity="${op}"/>`;
- else g+=`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${ZIP_W}" stroke-linecap="round" stroke-linejoin="round"/>`;
- const d=zipperDot(cs);if(d){const hot=col==='#60a5fa'||col==='#f87171';g+=`<circle cx="${d.cx}" cy="${d.cy}" r="${ZIP_R}" fill="${hot?col:ZIP_DOT}" fill-opacity="${hot?op:1}"/>`}
+ else g+=`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`;
+ if(cs.length>=2){let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}
+  g+=`<circle cx="${cx}" cy="${cy}" r="15" fill="${col}" fill-opacity="${op}"/>`}
  return g}
 function renderZippers(){const el=$('#zippers');if(!el)return;let g='';
  (P.zippers||[]).forEach((z,k)=>{const hot=editing&&etab==='zipper'&&k===editLine,L=lineStyle('#ceb6e3',.9);g+=zipperSVG(z.cells,hot?'#60a5fa':zipperBad.has(k)?'#f87171':L.col,hot?.95:L.op)});
@@ -691,8 +689,9 @@ function knockoutShapes(col){
   stroke(thermoPath(cs),24)};
  const koZipper=cs=>{if(!cs||!cs.length)return;
   if(cs.length===1){bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${W(10)}" fill="${C}"/>`);return}
-  stroke(thermoPath(cs),ZIP_W);
-  const d=zipperDot(cs);if(d)bits.push(`<circle cx="${d.cx}" cy="${d.cy}" r="${W(ZIP_R)}" fill="${C}"/>`)};
+  stroke(thermoPath(cs),16);
+  if(cs.length>=2){let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}
+   bits.push(`<circle cx="${cx}" cy="${cy}" r="${W(15)}" fill="${C}"/>`)}};
  const koThermo=cs=>{if(!cs||!cs.length)return;
   bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${(33+24*m/2).toFixed(3)}" fill="${C}"/>`);
   if(cs.length>1)stroke(thermoPath(cs),24)};

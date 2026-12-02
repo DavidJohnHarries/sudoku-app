@@ -256,3 +256,6 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - Crossing a combination in the zipper Σ pane applies to that pair only; other pairs on the same line keep their own crosses. Same-digit pairs such as 4 4 are still listed (the two cells can be in different boxes).
 - Zipper centre dots are larger and darker so the midpoint is easier to see against the thin lavender line.
 - Long puzzle titles in the header can wrap to two lines at a slightly smaller size, instead of being cut off with an ellipsis.
+
+## v58: Restore the v56 zipper look
+- The v57 zipper centre disc (larger, darker #6b4d9a) is gone. Zipper lines and centre spots are drawn exactly as in v56 again: thin lavender #ceb6e3 at 90% opacity, stroke 16, centre spot r=15 in the same colour, with the same knockout. Digits and pencil marks sit above the line with their usual white halo. Per-pair zipper crosses and two-line title wrapping from v57 are unchanged.
