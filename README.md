@@ -250,3 +250,9 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - **A Totally Balanced Approach** (gdc, [LMD 000FJR](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FJR), 2★, 95%) ships in the built-in catalog.
 - All Σ panes now pin their top near the top of the screen, so the sheet does not jump while you step a total. Region-sum no longer auto-fills a unique common sum from placed digits (the box stays **?** until you choose).
 - **Tips** are revealed one at a time: the opening tip is visible first, and **Reveal next tip** unlocks the middle tip and then the breakthrough. Prev/Next walk through tips you have already revealed. Intertwined's three tips were rewritten along the same opening / middle / breakthrough pattern.
+
+## v57: Take a Zip, independent zipper crosses, clearer centres
+- **Take a Zip** (sujoyku, [LMD 000OQE](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OQE), 2★, 96%) ships in the built-in catalog: zipper lines plus killer cages, with three progressive tips.
+- Crossing a combination in the zipper Σ pane applies to that pair only; other pairs on the same line keep their own crosses. Same-digit pairs such as 4 4 are still listed (the two cells can be in different boxes).
+- Zipper centre dots are larger and darker so the midpoint is easier to see against the thin lavender line.
+- Long puzzle titles in the header can wrap to two lines at a slightly smaller size, instead of being cut off with an ellipsis.

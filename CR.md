@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Take a Zip, independent zipper-pair crosses, darker centre dots, and two-line titles (Dec 1) — done in v57: catalog puzzle Take a Zip (sujoyku, LMD 000OQE, zipper + killer). Crossing a combo in the zipper Σ pane is stored per pair, not shared across pairs on the same line; 4 4 style same-digit pairs remain listed. Zipper centre discs are larger and darker (r=22, #6b4d9a). Long names in the header wrap to two lines at 16px instead of a single-line ellipsis. Region-sum panes still share a crossed combo across every segment of the same total (they even have an unused data-seg attribute); that was noted and left unchanged.
 - Zipper lines, A Totally Balanced Approach, pinned Σ panes, no unique-sum prefill, and progressive tips (Dec 1) — done in v56: zipper lines parse, render (thin lavender stroke + centre spot, with v54 knockout and koMargin), edit, and a light-touch Σ pane with a region-sum-style stepper (range from line length only: 2–9 on odd lines, 2–18 on even). Combo sets are never auto-crossed. All Σ panes pin their top near the top of the screen. Region-sum no longer prefills a unique common sum from placed digits. Tips are revealed progressively (opening / middle / breakthrough); Intertwined's three tips were rewritten, and the new catalog puzzle ships with three verified zipper tips. Existing Intertwined progress is kept; only its tip text is refreshed from the catalog.
 - Region-sum total stepper (Nov 29) — done in v55: ◀ ▶ sit either side of the region-sum Σ total box. Before a total is chosen the box shows a grey ? and a small “range N–M” line under it. The range uses only segment sizes (min = the largest segment’s 1+2+…+n, max = the smallest segment’s maximum; a 1-cell segment caps it at 9). Placed digits are ignored, so a 9 already in the box does not rule 9 out. The first ◀ jumps to the min and the first ▶ to the max; later taps step by 1; the arrow at that end is disabled. Tapping the box still lets you type a total. Stepping updates per-segment combos and saved crossings the same way typing does; nothing is auto-crossed (v52).
 - Line knockout through cell colours (Nov 28) — done in v54: each constraint-line stroke (whispers, region-sum lines, renbans, thermos, arrows, including bulbs/circles/heads) is painted in white on a layer above the colours and under cell dimming, so the line multiplies with the white cell and looks the same as with no colours. Visuals has a Line knockout margin slider (−40% to +40% of line width, default 0 = exact cut; negative = a fine blended outline, positive = a wider gap), saved in sdk_visuals as koMargin.
@@ -43,4 +44,4 @@
 
 ## Open
 
-## Next release (v57)
+## Next release (v58)

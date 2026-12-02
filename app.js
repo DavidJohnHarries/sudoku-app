@@ -164,7 +164,7 @@ function parsePuzzle(text){
   if(kw==='elim'&&/^rsl$/i.test(toks[0]||'')){const c=parseCell(toks[1]||''),r=p.rsls.find(x=>x.cells[0]===c);if(!r){errs.push(`Line ${ln}: "elim rsl" must name a region-sum line's first cell`);continue}
    r.elim=r.elim||{};for(const t of toks.slice(2)){const m=/^(\d+):([1-9]+)$/.exec(t);if(m)(r.elim[m[1]]=r.elim[m[1]]||[]).push(m[2])}continue}
   if(kw==='elim'&&/^zipper$/i.test(toks[0]||'')){const c=parseCell(toks[1]||''),z=p.zippers.find(x=>x.cells[0]===c);if(!z){errs.push(`Line ${ln}: "elim zipper" must name a zipper line's first cell`);continue}
-   z.elim=z.elim||{};for(const t of toks.slice(2)){const m=/^(\d+):([1-9]+)$/.exec(t);if(m)(z.elim[m[1]]=z.elim[m[1]]||[]).push(m[2])}continue}
+   z.elim=z.elim||{};for(const t of toks.slice(2)){const neu=/^(\d+):(\d+):([1-9]+)$/.exec(t);if(neu){const sm=neu[1],pi=+neu[2]-1;if(pi<0)continue;const slot=z.elim[sm]=z.elim[sm]&&!Array.isArray(z.elim[sm])?z.elim[sm]:{};(slot[pi]=slot[pi]||[]).push(neu[3])}}continue}
   if(kw==='linesum'||(kw==='elim'&&/^line$/i.test(toks[0]||''))){
    const src=kw==='elim'?toks.slice(1):toks,cells=[],rest=[];
    for(const t of src){const c=parseCell(t);if(c>=0)cells.push(c);else rest.push(t)}
@@ -295,7 +295,7 @@ function exportPuzzle(p,state){
   for(const d of p.xv||[])if(d.elim&&d.elim.length)L.push(`elim xv ${RC(d.a)} ${RC(d.b)} ${d.elim.join(' ')}`);
   for(const r of p.renbans||[])if(r.elim&&r.elim.length)L.push(`elim renban ${RC(r.cells[0])} ${r.elim.join(' ')}`);
   for(const r of p.rsls||[]){if(r.total)L.push(`rslsum ${RC(r.cells[0])} ${r.total}`);const e=r.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b))for(const c of e[sm]||[])keys.push(sm+':'+c);if(keys.length)L.push(`elim rsl ${RC(r.cells[0])} ${keys.join(' ')}`)}
-  for(const z of p.zippers||[]){if(z.total)L.push(`zipsum ${RC(z.cells[0])} ${z.total}`);const e=z.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b))for(const c of e[sm]||[])keys.push(sm+':'+c);if(keys.length)L.push(`elim zipper ${RC(z.cells[0])} ${keys.join(' ')}`)}
+  for(const z of p.zippers||[]){if(z.total)L.push(`zipsum ${RC(z.cells[0])} ${z.total}`);const e=z.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b)){const slot=e[sm];if(!slot||Array.isArray(slot))continue;for(const pi of Object.keys(slot).sort((a,b)=>+a-+b))for(const c of slot[pi]||[])keys.push(sm+':'+(+pi+1)+':'+c)}if(keys.length)L.push(`elim zipper ${RC(z.cells[0])} ${keys.join(' ')}`)}
   if((p.tipReveal||1)>1)L.push('tipreveal '+p.tipReveal);
   for(let b=0;b<9;b++){const G=groupOf(p,b);if(!G||!G.stored)continue;if(!G.derived&&G.sum)L.push(`groupsum ${G.key} ${G.sum}`);if(G.elim.length)L.push(`elim ${G.key} ${G.elim.join(' ')}`)}
   const ls=p.lineSums||{};for(const ck of Object.keys(ls).sort()){const g=ls[ck],cells=ck.split(',').map(Number);
@@ -652,12 +652,14 @@ function renderRsl(){const el=$('#rsl');if(!el)return;let g='';
  el.innerHTML=g}
 // v56: zipper lines — a thinner lavender stroke than whispers/renban/RSL, with a centre spot
 // (the middle cell on an odd-length line, or the midpoint of the two central cells on an even one).
+// v57: a darker, slightly larger centre disc so the zipper midpoint stays obvious against the thin line.
+const ZIP_W=16,ZIP_R=22,ZIP_DOT='#6b4d9a';
+function zipperDot(cs){if(!cs||cs.length<2)return null;let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}return {cx,cy}}
 function zipperSVG(cs,col,op){if(!cs||cs.length<1)return '';
  let g='';
  if(cs.length===1)g+=`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="10" fill="${col}" opacity="${op}"/>`;
- else g+=`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`;
- if(cs.length>=2){let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}
-  g+=`<circle cx="${cx}" cy="${cy}" r="15" fill="${col}" fill-opacity="${op}"/>`}
+ else g+=`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${ZIP_W}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const d=zipperDot(cs);if(d){const hot=col==='#60a5fa'||col==='#f87171';g+=`<circle cx="${d.cx}" cy="${d.cy}" r="${ZIP_R}" fill="${hot?col:ZIP_DOT}" fill-opacity="${hot?op:1}"/>`}
  return g}
 function renderZippers(){const el=$('#zippers');if(!el)return;let g='';
  (P.zippers||[]).forEach((z,k)=>{const hot=editing&&etab==='zipper'&&k===editLine,L=lineStyle('#ceb6e3',.9);g+=zipperSVG(z.cells,hot?'#60a5fa':zipperBad.has(k)?'#f87171':L.col,hot?.95:L.op)});
@@ -689,9 +691,8 @@ function knockoutShapes(col){
   stroke(thermoPath(cs),24)};
  const koZipper=cs=>{if(!cs||!cs.length)return;
   if(cs.length===1){bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${W(10)}" fill="${C}"/>`);return}
-  stroke(thermoPath(cs),16);
-  if(cs.length>=2){let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}
-   bits.push(`<circle cx="${cx}" cy="${cy}" r="${W(15)}" fill="${C}"/>`)}};
+  stroke(thermoPath(cs),ZIP_W);
+  const d=zipperDot(cs);if(d)bits.push(`<circle cx="${d.cx}" cy="${d.cy}" r="${W(ZIP_R)}" fill="${C}"/>`)};
  const koThermo=cs=>{if(!cs||!cs.length)return;
   bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${(33+24*m/2).toFixed(3)}" fill="${C}"/>`);
   if(cs.length>1)stroke(thermoPath(cs),24)};
@@ -1378,8 +1379,8 @@ function renbanRuns(r){const cs=r.cells,n=cs.length,out=[];if(n<1||n>9)return ou
    for(let k=0;k<n&&ok;k++)ok=tryC(k,new Set())}
   out.push({key,run,ok})}
  return out}
-function openZipperCalc(k){const z=P.zippers[k];if(!z)return;z.elim=z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{};const cs=z.cells,pairs=zipperPairs(cs),mid=zipperMid(cs),size=zipperSizeRange(cs);
- const elimOf=sm=>{z.elim[sm]=z.elim[sm]||[];return z.elim[sm]};
+function openZipperCalc(k){const z=P.zippers[k];if(!z)return;z.elim=z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{};for(const sm of Object.keys(z.elim))if(Array.isArray(z.elim[sm]))z.elim[sm]={};const cs=z.cells,pairs=zipperPairs(cs),mid=zipperMid(cs),size=zipperSizeRange(cs);
+ const elimOf=(sm,pi)=>{const slot=z.elim[sm]=z.elim[sm]&&!Array.isArray(z.elim[sm])?z.elim[sm]:{};slot[pi]=slot[pi]||[];return slot[pi]};
  const syncStep=()=>{const rng=$('#cRange'),dn=$('#cSumDn'),up=$('#cSumUp'),tot=z.total;
   if(rng)rng.textContent=size.ok?`range ${size.lo}–${size.hi}`:(cs.length?'no possible total':'');
   if(dn)dn.disabled=!size.ok||(tot!=null&&tot<=size.lo);
@@ -1392,22 +1393,22 @@ function openZipperCalc(k){const z=P.zippers[k];if(!z)return;z.elim=z.elim&&type
   let html='';
   if(!sum){html='<p class="muted cnote">Enter the common total to see pair combinations.</p>'}
   else{
-   const list=pairCombos(sum),el=elimOf(String(sum));
-   pairs.forEach((pr,i)=>{const [a,b]=pr,va=valAt(a),vb=valAt(b);
+   const list=pairCombos(sum);
+   pairs.forEach((pr,i)=>{const [a,b]=pr,va=valAt(a),vb=valAt(b),el=elimOf(String(sum),i);
     html+=`<div class="muted" style="margin:10px 0 4px"><b>Pair ${i+1}</b> · ${RC(a)} + ${RC(b)}${va||vb?` · placed ${va||'?'}+${vb||'?'}`:''}</div>`;
-    html+=`<div class="clist c${Math.min(list.length,6)||1}">`+list.map(x=>{const off=el.includes(x);return `<button class="combo${off?' off':''}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
+    html+=`<div class="clist c${Math.min(list.length,6)||1}">`+list.map(x=>{const off=el.includes(x);return `<button class="combo${off?' off':''}" data-pair="${i}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
   }
   $('#cList').innerHTML=html};
  const change=fn=>{const before=snap();fn();if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
  const brief=mid==null?'Pairs of cells the same distance from the centre of this line sum to the <b>same total</b>.':'Pairs of cells the same distance from the centre sum to the <b>centre digit</b>.';
- const more='A zipper line is read from one end to the other. Each pair of cells equally far from the middle adds to the same total; on an odd-length line that total is the centre cell. Use the arrows to step the total, or tap the box to type it. Each pair then lists the digit combinations that make that total. Tap a set to cross it out (tap again to restore); crossings are remembered per total on this line. Nothing is crossed out automatically.';
+ const more='A zipper line is read from one end to the other. Each pair of cells equally far from the middle adds to the same total; on an odd-length line that total is the centre cell. Use the arrows to step the total, or tap the box to type it. Each pair then lists the digit combinations that make that total (including same-digit pairs such as 4 4, which are allowed when the two cells are in different boxes). Tap a set to cross it out on that pair only (tap again to restore); crossings are independent per pair and remembered per total. Nothing is crossed out automatically.';
  $('#mbox').innerHTML=`<h2 class="ch rsltot"><span class="rslttl">ZIPPER</span><div class="rslstep"><div class="rslrow"><button type="button" class="step" id="cSumDn" aria-label="Lower total">◀</button><input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${z.total||''}" placeholder="?"><button type="button" class="step" id="cSumUp" aria-label="Higher total">▶</button></div><div class="rslrange" id="cRange"></div></div></h2>${mechHTML(brief,more)}<div class="muted" id="cMeta"></div><div id="cList"></div>
  <p class="muted cnote">Tap a set to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
  draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
  $('#cSum').addEventListener('input',()=>{const v=parseInt($('#cSum').value);const nv=v>=1&&v<=18?v:null;if(nv===z.total)return;change(()=>{z.total=nv})});
  $('#cSumDn').onclick=()=>{if(!size.ok)return;const nv=z.total==null?size.lo:z.total-1;if(nv<size.lo||(z.total!=null&&nv===z.total))return;change(()=>{z.total=nv})};
  $('#cSumUp').onclick=()=>{if(!size.ok)return;const nv=z.total==null?size.hi:z.total+1;if(nv>size.hi||(z.total!=null&&nv===z.total))return;change(()=>{z.total=nv})};
- $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const sum=z.total;if(!sum)return;const x=b.dataset.x,el=elimOf(String(sum));change(()=>{const ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x)})}}
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const sum=z.total;if(!sum)return;const i=+b.dataset.pair,x=b.dataset.x,el=elimOf(String(sum),i);change(()=>{const ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x)})}}
 function openRenbanCalc(k){const r=P.renbans[k];if(!r)return;r.elim=r.elim||[];const n=r.cells.length;
  const E=()=>P.renbans[k].elim||(P.renbans[k].elim=[]);
  $('#mbox').innerHTML=`<h2>RENBAN</h2>${mechHTML('A renban holds a <b>consecutive set</b> of digits, in any order.','Every run of '+n+' consecutive digits is listed. Digits can\'t repeat on a renban. Tap a run to cross it out (tap again to restore). Grey = a digit already placed on the line isn\'t in that run.')}<div class="muted" id="cMeta"></div><div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
