@@ -1272,17 +1272,24 @@ function combos(n,sum){const out=[];(function rec(start,left,acc,s){if(left===0)
 function openCalc(spec){
  const n=spec.cells.length;
  const ok=()=>true; // sum sets are never crossed out automatically; the player crosses them out
- $('#mbox').innerHTML=`<h2 class="ch">SUM: ${spec.editable?`<input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?">`:spec.sum}</h2>${mechHTML(spec.blurb||'',spec.more||'')}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ const step=!!spec.step&&spec.editable;
+ const title=step?`<h2 class="ch rsltot"><span class="rslttl">SUM</span><div class="rslstep"><div class="rslrow"><button type="button" class="step hidden" id="cSumDn" aria-label="Lower total">◀</button><input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?"><button type="button" class="step hidden" id="cSumUp" aria-label="Higher total">▶</button></div></div></h2>`:`<h2 class="ch">SUM: ${spec.editable?`<input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?">`:spec.sum}</h2>`;
+ $('#mbox').innerHTML=`${title}${mechHTML(spec.blurb||'',spec.more||'')}<div class="muted" id="cMeta"></div><div id="cList"></div>
  <p class="muted cnote">Tap a combination to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
- const draw=()=>{const sum=spec.sum,list=sum?combos(n,sum):[],el=spec.elim();
+ const syncStep=()=>{if(!step)return;const on=spec.sum!=null;const dn=$('#cSumDn'),up=$('#cSumUp');if(dn)dn.classList.toggle('hidden',!on);if(up)up.classList.toggle('hidden',!on)};
+ const draw=()=>{const sum=spec.sum,list=sum?combos(n,sum):[],el=spec.elim(),inp=$('#cSum');
+  if(inp&&inp.value!==(sum==null?'':String(sum)))inp.value=sum==null?'':String(sum);
   const live=list.filter(x=>!el.includes(x)&&ok(x)).length;
   $('#cMeta').textContent=`${n} cell${n>1?'s':''}`+(sum?` · ${list.length} combination${list.length===1?'':'s'}${list.length?` · ${live} still possible`:''}`:'');
   const cols=list.length<=5||n>=7?1:list.length<=10||n>=6?2:3;
   $('#cList').className='clist c'+cols;
-  $('#cList').innerHTML=!sum?'<p class="muted">Enter the sum to see combinations.</p>':list.length?list.map(x=>`<button class="combo${el.includes(x)?' off':''}${ok(x)?'':' imp'}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`).join(''):'<p class="err">No combination of different digits makes this sum.</p>'};
+  $('#cList').innerHTML=!sum?'<p class="muted">Enter the sum to see combinations.</p>':list.length?list.map(x=>`<button class="combo${el.includes(x)?' off':''}${ok(x)?'':' imp'}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`).join(''):'<p class="err">No combination of different digits makes this sum.</p>';
+  syncStep()};
+ const change=fn=>{const before=snap();fn();undoS.push(before);redoS=[];save();draw();renderSel();renderControls()};
  draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
- const inp=$('#cSum');if(inp)inp.addEventListener('input',()=>{const v=parseInt(inp.value);const nv=v>=1&&v<=45?v:null;if(nv===spec.sum)return;const before=snap();spec.setSum(nv);undoS.push(before);redoS=[];save();draw();renderSel();renderControls()});
- $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();spec.toggle(b.dataset.x);undoS.push(before);redoS=[];save();draw();renderControls()}}
+ const inp=$('#cSum');if(inp)inp.addEventListener('input',()=>{const v=parseInt(inp.value);const nv=v>=1&&v<=45?v:null;if(nv===spec.sum)return;change(()=>spec.setSum(nv))});
+ if(step){$('#cSumDn').onclick=()=>{if(spec.sum==null||spec.sum<=1)return;change(()=>spec.setSum(spec.sum-1))};$('#cSumUp').onclick=()=>{if(spec.sum==null||spec.sum>=45)return;change(()=>spec.setSum(spec.sum+1))}}
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;change(()=>spec.toggle(b.dataset.x))}}
 function openCalculator(k){const c=P.cages[k];if(!c)return;
  if(c.sum==null){openParityLike('CAGE',`Digits in this cage <b>don't repeat</b>. No total is given.`,c.cells.map(RC).join(' · '));return}
  openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.',more:'Every set of different digits that makes the total is listed. Tap a set to cross it out (tap again to restore); crossings are saved with the puzzle. Nothing is crossed out for you.'})}
@@ -1292,7 +1299,7 @@ function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derive
  elim:()=>{const g=P.groups[G.key];return g&&g.cells===G.ck&&g.dsum===G.dsum?g.elim:[]},
  toggle:x=>{const g=ensureGroup(P,G);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
  setSum:nv=>{const g=ensureGroup(P,G);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
-function openLineCalc(L){const spec={cells:L.cells,sum:L.sum,editable:!L.derived,
+function openLineCalc(L){const spec={cells:L.cells,sum:L.sum,editable:!L.derived,step:!L.derived,
  blurb:L.derived?'A whole row, column or box sums to <b>45</b>.':'Type a sum for these cells to list the combinations.',
  more:L.derived?'':(L.cage?'These cells are part of a cage. The sum you type is used as the Total only when you select this exact set again.':'The sum you type is used as the Total only when you select this exact set again.'),
  elim:()=>{const g=P.lineSums&&P.lineSums[L.ck];return (g&&g.elim)||[]},
@@ -1560,6 +1567,41 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
   if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){if(p.catalog){const h=LS('sdk_catalog_hidden')||[];if(!h.includes(p.catalog)){h.push(p.catalog);SV('sdk_catalog_hidden',h)}}delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
 $('#hCont').onclick=()=>go('game');$('#hSel').onclick=()=>go('list');$('#hAdd').onclick=()=>go('add');$('#hHelp').onclick=showHelp;
 $('#lBack').onclick=back;$('#aBack').onclick=back;
+function randomGenSeed(){return String(10000+Math.floor(Math.random()*90000))}
+function openGenerate(){
+ if(typeof SudokuGen==='undefined'||!SudokuGen.generateKillerPuzzle){toast('Generator failed to load');return}
+ let diff='medium';
+ $('#mbox').onclick=null;
+ $('#mbox').innerHTML=`<h2>Generate puzzle</h2><p class="muted" style="margin:0 0 10px">A first prototype: killer cages only, from a seed. The same seed and difficulty always make the same puzzle. Difficulty is a rough guide.</p>
+ <div class="muted" style="font-weight:700;margin-bottom:4px">Seed</div>
+ <div class="seedrow"><input id="gSeed" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Seed"><button type="button" id="gDice" aria-label="New random seed">🎲</button></div>
+ <div class="muted" style="font-weight:700;margin-bottom:4px">Difficulty</div>
+ <div class="diffs" role="radiogroup" aria-label="Difficulty"><button type="button" data-d="easy">Easy</button><button type="button" data-d="medium" class="on">Medium</button><button type="button" data-d="hard">Hard</button></div>
+ <p class="muted" id="gStatus" style="min-height:20px;margin:0 0 10px"></p>
+ <div class="r"><button type="button" class="btn sec" id="gCancel">Cancel</button><button type="button" class="btn" id="gGo">Generate</button></div>`;
+ $('#gSeed').value=randomGenSeed();
+ $('#gDice').onclick=()=>{$('#gSeed').value=randomGenSeed();$('#gSeed').focus()};
+ $$('.diffs button').forEach(b=>b.onclick=()=>{diff=b.dataset.d;$$('.diffs button').forEach(x=>x.classList.toggle('on',x.dataset.d===diff))});
+ $('#gCancel').onclick=closeModal;
+ $('#gGo').onclick=()=>{
+  const seed=($('#gSeed').value||'').trim()||randomGenSeed();
+  $('#gStatus').textContent='Generating…';$('#gGo').disabled=true;
+  setTimeout(()=>{
+   try{
+    const g=SudokuGen.generateKillerPuzzle(seed,diff);
+    const p=blankPuzzle(g.name);
+    p.givens=g.givens.slice();p.sol=g.sol.slice();
+    p.cages=g.cages.map(c=>({sum:c.sum,cells:c.cells.slice(),elim:[]}));
+    p.tips=g.tips.slice();p.generated={seed:g.seed,difficulty:g.difficulty};
+    DB[p.id]=p;saveNow();closeModal();openPuzzle(p.id);
+   }catch(err){$('#gStatus').textContent='Could not generate a puzzle. Try another seed.';$('#gGo').disabled=false}
+  },40);
+ };
+ showModal({pinTop:true});
+ setTimeout(()=>{const el=$('#gSeed');if(el)el.focus()},50);
+}
+if($('#bGen'))$('#bGen').onclick=openGenerate;
+
 // ---------- ☰ menu (v42): Tips, Help, Main menu, Visuals (same button style) ----------
 function openMenu(){$('#mTips').disabled=!(P.tips&&P.tips.length);$('#menu').classList.remove('hidden');$('#bMenu').setAttribute('aria-expanded','true')}
 // v28 CR3: tips from the puzzle text ("tip <text>" lines), one at a time; Prev/Next only when there is one.
@@ -1649,6 +1691,7 @@ const HELP_CONTROLS=[
  {id:'colour',title:'Colours and letters',body:`<p>In Colour mode each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it.</p><p>Long-press a key, or use ◎ Select colour, to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>. Double-tap a cell that is one solid colour does the same for its colour.</p><p>Tap the <b>Colour</b> button again (while Colour is already selected) to switch to <b>Letter</b> mode; tap it once more to go back. The keys become <b>a b c d e f g ★ ◆</b>. Tap a letter to add or remove it on the selected cells (up to <b>4</b> per cell, the same cap as colours). Letters are drawn in alphabetical order (then the star and diamond) on deep-magenta tiles centred on the four diagonals from the cell centre to the corners: first top-left, then top-right, bottom-left, bottom-right. ☰ → Visuals has a Letters size slider (50–150%, 100% is the default). Use ◎ Select letter, or long-press a key, to select every cell that has that letter. Letters are saved with the puzzle, work with undo, and are cleared when you clear the cell.</p>`},
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations), a palindrome (the equal pairs), a zipper line (type the common total and list each pair's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
+ {id:'generator',title:'Generate puzzle',body:`<p><b>Select puzzle → Generate puzzle…</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
  {id:'other',title:'Timer, edit, menus',body:`<p>Tap the timer to pause. ✎ opens the editor for cages, thermos, arrows, whispers, renbans, region-sum lines, zipper lines, palindromes, dots, odd/even and givens. In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The <b>main menu</b> has Continue (your current unsolved puzzle), Select puzzle (puzzles that come with the app, newest first, plus any you've added; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and Add puzzle (paste a code or start a blank one). The app opens straight into your puzzle if it isn't solved yet.</p>`},
 ];
 function showHelp(){
