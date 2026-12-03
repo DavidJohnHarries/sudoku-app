@@ -1709,45 +1709,86 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
  const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;sel=new Set([i]);renderSel()}});
 
 
-// ---------- Built-in catalog (v53; v61 cache-bust) ----------
+// ---------- Built-in catalog (v53; hardened v62) ----------
 // puzzles/index.json lists the puzzles that ship with the app, newest first. They show up in
 // Select puzzle automatically. A puzzle the player already pasted under the same name is reused
-// (progress is kept). Deleting one remembers its slug so it is not added again.
-// Fetch with ?v=APP_V and cache:'no-store' so a GitHub Pages (max-age=600) or service-worker
-// copy of the unversioned URL cannot hide a puzzle that shipped in this release.
-const APP_V=61;
+// (progress is kept). Deleting one remembers its slug so it is not added again ("Restore" on the
+// Select puzzle screen forgets that).
+// v62: a new entry is added, saved and drawn as soon as it is fetched (not after every other file),
+// each fetch has a timeout, one bad entry cannot stop the rest, a failed/stale fetch falls back to the
+// copy embedded in puzzles/catalog.js (plain <script>, no fetch), and the Select puzzle screen shows
+// what the last sync did, so a problem is visible instead of silent.
+const APP_V=62;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
-const CAT_FETCH={cache:'no-store'};
+const CAT_STATUS={v:APP_V,t:0,state:'idle',n:0,added:0,hidden:[],errs:[],src:''};
+async function catGet(url,json){
+ const ac=typeof AbortController!=='undefined'?new AbortController():null,to=ac?setTimeout(()=>ac.abort(),15000):0;
+ try{const r=await fetch(url,{cache:'no-store',signal:ac?ac.signal:undefined});if(!r.ok)throw new Error('HTTP '+r.status);return json?await r.json():await r.text()}
+ finally{if(to)clearTimeout(to)}}
 let _catJob=null;
-async function syncCatalog(){if(_catJob)return _catJob;_catJob=_syncCatalog().finally(()=>{_catJob=null});return _catJob}
+function syncCatalog(){if(_catJob)return _catJob;CAT_STATUS.state='busy';renderCatStatus();_catJob=_syncCatalog().catch(e=>{CAT_STATUS.errs.push('sync: '+(e&&e.message||e))}).then(()=>{_catJob=null;CAT_STATUS.t=Date.now();CAT_STATUS.state=CAT_STATUS.errs.length?'err':'ok';renderCatStatus();catRefreshViews()});return _catJob}
+function catRefreshViews(){try{if(curScreen==='list')renderList();else if(curScreen==='home')renderHome()}catch(e){}}
+function catSave(){try{saveNow();return true}catch(e){CAT_STATUS.errs.push('save: '+(e&&e.name||e));return false}}
+function renderCatStatus(){
+ const el=document.getElementById('catStat');if(!el)return;const S=CAT_STATUS;
+ const tm=S.t?new Date(S.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+ let h=`Built-in puzzles · v${S.v} · `;
+ if(S.state==='busy'||S.state==='idle')h+='checking…';
+ else h+=`${S.n} listed${S.src==='embedded'?' (offline copy)':''}${S.added?`, ${S.added} added`:''} · ${tm}`;
+ if(S.hidden.length)h+=` · ${S.hidden.length} deleted <button type="button" id="catRestore">Restore</button>`;
+ if(S.errs.length)h+=`<div class="err">${S.errs.slice(0,3).map(esc).join('<br>')}</div>`;
+ el.innerHTML=h;el.classList.toggle('bad',S.state==='err')}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='catRestore'){SV('sdk_catalog_hidden',[]);syncCatalog()}});
 async function _syncCatalog(){
- let idx;
- try{const r=await fetch(CAT_FILE('index.json'),CAT_FETCH);if(!r.ok)return;idx=await r.json()}catch(e){return}
- if(!Array.isArray(idx))return;
+ const S=CAT_STATUS;S.errs=[];S.added=0;S.hidden=[];S.src='net';
+ let idx=null;
+ try{idx=await catGet(CAT_FILE('index.json'),true)}catch(e){S.errs.push('index.json: '+(e&&e.message||e))}
+ if(!Array.isArray(idx))idx=null;
+ const emb=Array.isArray(window.SDK_CATALOG)?window.SDK_CATALOG.filter(x=>x&&x.file&&x.text):[];
+ const embBy={};for(const x of emb)embBy[x.file]=x;
+ // Entries = the fetched index, plus anything the embedded copy has that the fetched index (possibly stale) lacks.
+ let ents;
+ if(idx){const have=new Set(idx.map(e=>e&&e.file));ents=idx.filter(e=>e&&e.file).concat([]);const extra=emb.filter(x=>!have.has(x.file)).map(x=>({file:x.file,name:x.name}));ents=extra.concat(ents)}
+ else{ents=emb.map(x=>({file:x.file,name:x.name}));S.src='embedded'}
+ ents=ents.filter(ent=>{const f=String(ent.file||'').trim();return f&&!f.includes('/')&&!f.includes('\\')&&f.endsWith('.txt')});
+ S.n=ents.length;
  const hidden=new Set(LS('sdk_catalog_hidden')||[]);
- const byName={};for(const q of Object.values(DB)){const k=(q.name||'').trim().toLowerCase();if(k&&!byName[k])byName[k]=q}
- const now=Date.now();let changed=false;
- for(let i=0;i<idx.length;i++){
-  const ent=idx[i]||{},file=String(ent.file||'').trim();if(!file||file.includes('/')||file.includes('\\')||!file.endsWith('.txt'))continue;
-  const slug=file.slice(0,-4),cid='cat:'+slug;
-  if(hidden.has(slug))continue;
-  const named=((ent.name||'').trim().toLowerCase());
-  const existing=DB[cid]||Object.values(DB).find(q=>q.catalog===slug)||(named&&byName[named]);
-  if(existing){
-   if(existing.catalog!==slug){existing.catalog=slug;changed=true}
-   // Refresh catalog tips only; never touch saved progress (digits, notes, time, elims).
-   try{const r=await fetch(CAT_FILE(file),CAT_FETCH);if(r.ok){const {p}=parsePuzzle(await r.text());
-    if(p&&p.tips&&JSON.stringify(p.tips)!==JSON.stringify(existing.tips||[])){existing.tips=p.tips.slice();existing.tipReveal=1;changed=true}}}catch(e){}
-   continue}
-
-  let text;
-  try{const r=await fetch(CAT_FILE(file),CAT_FETCH);if(!r.ok)continue;text=await r.text()}catch(e){continue}
-  const {p}=parsePuzzle(text);if(!p)continue;
-  p.id=cid;p.catalog=slug;p.updated=now-i;
-  DB[p.id]=p;byName[(p.name||'').trim().toLowerCase()]=p;changed=true;
- }
- if(changed){saveNow();if(curScreen==='list')renderList();if(curScreen==='home')renderHome()}
+ const byName={};for(const q of Object.values(DB)){const k=String(q&&q.name||'').trim().toLowerCase();if(k&&!byName[k])byName[k]=q}
+ const now=Date.now(),todo=[],have2=[];
+ ents.forEach((ent,i)=>{
+  const file=String(ent.file).trim(),slug=file.slice(0,-4),cid='cat:'+slug;
+  if(hidden.has(slug)){S.hidden.push(slug);return}
+  const named=String(ent.name||'').trim().toLowerCase();
+  let existing=DB[cid]||Object.values(DB).find(q=>q&&q.catalog===slug);
+  if(!existing&&named&&byName[named]&&(!byName[named].catalog||byName[named].catalog===slug))existing=byName[named];
+  if(existing)have2.push({ent,file,slug,existing});else todo.push({ent,file,slug,cid,i});
+ });
+ // Phase 1: new entries. Each is fetched on its own and added, saved and drawn the moment it is ready, so a
+ // slow or hung fetch of one file cannot hold back the others. A failed fetch, or text that is not a puzzle
+ // (e.g. a captive-portal page), falls back to the copy embedded in catalog.js.
+ await Promise.all(todo.map(async it=>{
+  const tryParse=text=>{try{const r=parsePuzzle(text);return r&&r.p?{p:r.p}:{err:(r&&r.errs&&r.errs[0])||'?'}}catch(e){return {err:'parse error '+(e&&e.message||e)}}};
+  let res=null,note='';
+  try{res=tryParse(await catGet(CAT_FILE(it.file),false));if(res.err){note=it.file+': could not parse ('+res.err+')';res=null}}catch(e){note=it.file+': '+(e&&e.message||e)}
+  if(!res&&embBy[it.file]){res=tryParse(embBy[it.file].text);if(res.err){note=it.file+': could not parse ('+res.err+')';res=null}else note=''}
+  if(!res){if(note)S.errs.push(note);return}
+  const p=res.p;p.id=it.cid;p.catalog=it.slug;p.updated=now-it.i;DB[p.id]=p;S.added++;
+  catSave();catRefreshViews();
+ }));
+ // Phase 2: refresh tips on puzzles already here (never touches saved progress).
+ let tipsChanged=false;
+ await Promise.all(have2.map(async({ent,file,slug,existing})=>{
+  try{
+   if(existing.catalog!==slug){existing.catalog=slug;tipsChanged=true}
+   let text=null;try{text=await catGet(CAT_FILE(file),false)}catch(e){if(embBy[file])text=embBy[file].text}
+   if(text==null)return;
+   const r=parsePuzzle(text),p=r&&r.p;
+   if(p&&p.tips&&JSON.stringify(p.tips)!==JSON.stringify(existing.tips||[])){existing.tips=p.tips.slice();existing.tipReveal=1;tipsChanged=true}
+  }catch(e){}
+ }));
+ if(tipsChanged)catSave();
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncCatalog()});
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'});
 // Launch: straight into the current puzzle if it is unsolved, otherwise the main menu.

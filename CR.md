@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Built-in puzzle sync hardening (v62): visible status line + version on Select puzzle, per-entry fetch/save/draw with timeouts, embedded fallback copy in puzzles/catalog.js (run `node tools/build_catalog.js` after changing the catalog), Restore for deleted built-ins, sync on resume, tolerant SW precache. Nothing is deleted from saved progress.
 - Catalog sync after an update (v61): index.json and catalog puzzle files are fetched with `?v=61` and `cache: 'no-store'` (service worker precache and runtime fetch too). A stale GitHub Pages or service-worker copy of the unversioned index can no longer omit a newly shipped puzzle. Saved progress is kept; a deleted catalog slug stays hidden.
 - Free-selection SUM stepper (v60): once a sum has been typed for an arbitrary selection, ◀ ▶ arrows appear beside the box (same styling as the region-sum stepper) and step the sum by 1. Nothing is prefilled. No range is shown and the arrows are not disabled for a computed min/max; they only no-op outside the existing 1–45 input. Clearing the box hides the arrows again. The “no combination of different digits makes this sum” message is unchanged.
 - Digit-done buttons (v59): when all 9 of a digit are placed correctly (against the solution if known; otherwise 9 placed with no row/column/box clashes), that number key is slightly greyed. Visual only — the button still works. Shown both with cells selected and with nothing selected (highlight mode).
@@ -50,5 +51,5 @@
 
 ## Open
 
-## Next release (v62)
+## Next release (v63)
 

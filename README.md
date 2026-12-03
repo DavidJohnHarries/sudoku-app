@@ -274,3 +274,10 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 
 ## v61: New catalog puzzles always appear after an update
 - Catalog `index.json` and puzzle files are fetched as `puzzles/…?v=61` with `cache: 'no-store'`. The service worker precaches the same versioned index URL and uses `no-store` on the network. That way a stale GitHub Pages (Fastly `max-age=600`) or cached copy of the unversioned `puzzles/index.json` cannot hide a puzzle that shipped in this release. Saved progress is not touched. Close and reopen the app after the update so v61 can load.
+
+## v62: Built-in puzzle sync that cannot fail silently
+- Select puzzle shows a small status line under **Generate puzzle…**: `Built-in puzzles · v62 · 9 listed · 2:48 PM`. The `v62` is the version actually running (so you can tell if an old copy is stuck), and any sync error is shown in red under it. If you deleted built-in puzzles, it also says `N deleted · Restore`; Restore forgets those deletions and brings them back.
+- A new built-in puzzle is fetched, saved and drawn the moment it arrives; it no longer waits for every other puzzle file to be re-checked. Each fetch times out after 15 s, one bad entry cannot stop the others, a failed save is reported instead of swallowed, and the list is redrawn after every sync. The sync also runs when the app comes back to the foreground.
+- `puzzles/catalog.js` embeds every catalog puzzle (plain `<script>`, no fetch). If `index.json` or a puzzle file cannot be fetched, is stale, or is not a puzzle, the embedded copy is used, and entries only the embedded copy knows about are added too. **After editing `puzzles/index.json` or a catalog puzzle file run `node tools/build_catalog.js`** (`--check` exits 1 if it is stale).
+- A puzzle that merely shares a name with a catalog entry is only reused if it is not already tied to a different catalog slug.
+- The service worker precache no longer fails as a whole if one file is missing, and only handles GET.
