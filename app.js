@@ -71,7 +71,7 @@ cage 8 r8c9 r9c9
 cage 4 r9c3`;
 
 // ---------- Puzzle format (see README) ----------
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],renbans:[],rsls:[],zippers:[],palindromes:[],kropki:[],kropkiNeg:false,xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now()}}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],renbans:[],rsls:[],zippers:[],palindromes:[],kropki:[],kropkiNeg:false,xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -82,7 +82,8 @@ function parsePuzzle(text){
  const ver=+hdr[1].slice(1);if(ver>1)errs.push(`Note: format v${ver} is newer than this app (v1); unknown lines are kept but ignored.`);
  const cageByAnchor={},pend=[];
  for(i++;i<lines.length;i++){
-  let raw=lines[i];const ln=i+1;const line=raw.replace(/#.*$/,'').trim();if(!line)continue;
+  let raw=lines[i];const ln=i+1;const au=/^#\s*Author:\s*(.+)$/i.exec(raw.trim());if(au&&au[1].trim())p.author=au[1].trim();
+  const line=raw.replace(/#.*$/,'').trim();if(!line)continue;
   const sp=line.indexOf(' ');const kw=(sp<0?line:line.slice(0,sp)).toLowerCase(),rest=sp<0?'':line.slice(sp+1).trim();
   const toks=rest.split(/\s+/).filter(Boolean);
   const grabGrid=()=>{let s=rest;while(s.replace(/[\s|]/g,'').length<81&&i+1<lines.length&&/^[\s.0-9|]+$/.test(lines[i+1])&&lines[i+1].trim()){i++;s+=lines[i]}return parseGrid81(s)};
@@ -282,7 +283,7 @@ function fmtArrow(a){const b=a.b||1,c=a.cells.map(RC),head='arrow '+(b>1?c.slice
  const extra=(a.forks||[]).filter(s=>s&&s.length).map(s=>' | '+s.map(RC).join(' ')).join('');return head+extra}
 function gridStr(a){let s='';for(let r=0;r<9;r++)s+=(r?' ':'')+a.slice(r*9,r*9+9).map(x=>x||'.').join('');return s}
 function exportPuzzle(p,state){
- const L=['SUDOKU v1','name '+p.name,'givens '+gridStr(p.givens)];
+ const L=['SUDOKU v1','name '+p.name];if(p.author)L.push('# Author: '+p.author);L.push('givens '+gridStr(p.givens));
  if(p.sol&&p.sol.some(x=>x))L.push('solution '+gridStr(p.sol));
  for(const c of p.cages)L.push((c.sum!=null?`cage ${c.sum} `:'cage ')+c.cells.map(RC).join(' '));
  for(const t of p.thermos||[])L.push('thermo '+t.cells.map(RC).join(' '));
@@ -400,7 +401,7 @@ function calcTarget(){
 // ---------- Storage ----------
 let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
 if(!Object.keys(DB).length){const {p}=parsePuzzle(SAMPLE);DB[p.id]=p;curId=p.id}
-for(const p of Object.values(DB)){p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=p.thermos||[];p.whispers=p.whispers||[];p.renbans=(p.renbans||[]).map(r=>({cells:r.cells,elim:r.elim||[]}));p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
+for(const p of Object.values(DB)){p.author=p.author||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=p.thermos||[];p.whispers=p.whispers||[];p.renbans=(p.renbans||[]).map(r=>({cells:r.cells,elim:r.elim||[]}));p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
 if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
 let P=DB[curId];
 let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
@@ -892,7 +893,7 @@ function renderControls(){
  $('#sumBuf').textContent=sumBuf||'–';
  $('#bCreate').textContent=editCage>=0?'Update cage':'Create cage';$('#bDelCage').classList.toggle('hidden',editCage<0);
  $('#bUndo').disabled=$('#eUndo').disabled=!undoS.length;$('#bRedo').disabled=$('#eRedo').disabled=!redoS.length;
- $('#pname').textContent=P.name;
+ $('#pname').textContent=displayName(P);
 }
 function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderArrows();renderParity();renderDots();renderKnockout();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
 
@@ -1052,7 +1053,7 @@ function celebrate(){
  sel.clear();numSel=0;renderSel();
  const el=$('#celeb');if(!el)return;
  const showCard=()=>{
-  $('#celebName').textContent=P.name||'Puzzle';
+  $('#celebName').textContent=displayName(P);
   const msgs=['Nice.','Beautifully done.','A clean finish.','Well spotted.','That was a good one.'];
   $('#celebMsg').textContent=msgs[Math.abs((P.time|0)+lastPlace)%msgs.length];
   $('#celebTime').textContent=fmtT(P.time);
@@ -1547,15 +1548,33 @@ window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModa
 const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||p.time>=60)?'prog':'new';
 const STATUS_TXT={solved:'Solved ✓',prog:'In progress',new:'Not started'};
 function renderHome(){const p=DB[curId],cont=p&&!p.solved;$('#hCont').classList.toggle('hidden',!cont);$('#hSel').classList.toggle('prim',!cont);
- if(cont)$('#hContSub').textContent=`${p.name} · ${fmtT(p.time)} · ${progress(p)}% filled`;
+ if(cont)$('#hContSub').textContent=`${displayName(p)} · ${fmtT(p.time)} · ${progress(p)}% filled`;
  const ps=Object.values(DB),n=ps.length,sv=ps.filter(x=>x.solved).length;$('#hSelSub').textContent=`${n} puzzle${n===1?'':'s'} · ${sv} solved`}
-function renderList(){const ps=Object.values(DB).sort((a,b)=>b.updated-a.updated);
- $('#items').innerHTML=ps.map(p=>{const st=statusOf(p);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(p.name)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',p.thermos],['arrow',p.arrows],['whisper',p.whispers],['renban',p.renbans],['rsl',p.rsls],['palindrome',p.palindromes],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(p.name)}">⋯</button></div>`}).join('')}
+function puzzleFingerprint(p){
+ if(!p)return '';
+ const cells=x=>(x&&x.cells?x.cells:x||[]).join(',');
+ const pack=(arr,fn)=>(arr||[]).map(fn).sort();
+ return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,cells),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,cells),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV});
+}
+function displayName(p,all){
+ const name=String(p&&p.name||'Untitled').trim()||'Untitled';
+ const others=(all||Object.values(DB)).filter(q=>q&&q!==p&&String(q.name||'').trim().toLowerCase()===name.toLowerCase());
+ if(!others.length)return name;
+ if(p.author)return name+' · '+p.author;
+ const when=p.updated?new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+ return when?name+' · '+when:name;
+}
+function listRank(p){const s=statusOf(p);return s==='prog'?0:(s==='new'&&p.catalog)?1:s==='new'?2:3}
+function cmpList(a,b){const d=listRank(a)-listRank(b);return d||((b.updated||0)-(a.updated||0))}
+function renderList(){const ps=Object.values(DB).sort(cmpList);const cardErrs=[];
+ $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',p.thermos],['arrow',p.arrows],['whisper',p.whispers],['renban',p.renbans],['rsl',p.rsls],['palindrome',p.palindromes],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
+ if(cardErrs.length){CAT_STATUS.errs.push(...cardErrs.map(x=>'list: '+x));CAT_STATUS.state='err'}
+ if(typeof renderCatStatus==='function')renderCatStatus()}
 $('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;
  if(b.dataset.a==='open')openPuzzle(id);else puzzleSheet(id)});
 // ⋯ sheet: everything the old ☰ list row had (Copy, Rename, Restart, Delete) plus Edit.
 function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
- $('#mbox').innerHTML=`<h2>${esc(p.name)}</h2><p class="muted" style="margin:0 0 10px;font-size:14px">${STATUS_TXT[st]} · ⏱ ${fmtT(p.time)}</p><div class="sheet">
+ $('#mbox').innerHTML=`<h2>${esc(displayName(p))}</h2><p class="muted" style="margin:0 0 10px;font-size:14px">${STATUS_TXT[st]} · ⏱ ${fmtT(p.time)}</p><div class="sheet">
  <button data-a="open" class="btn">Open</button><button data-a="edit">✎ Edit puzzle (cages, lines, givens)</button><button data-a="copy">Copy puzzle code</button><button data-a="ren">Rename</button><button data-a="restart">Restart</button><button data-a="del" class="del">Delete</button><button data-a="x" class="cx">Cancel</button></div>`;
  showModal();$('#mbox').onclick=e=>{const b=e.target.closest('.sheet button');if(!b)return;const a=b.dataset.a;
   if(a==='x'){closeModal();return}
@@ -1709,18 +1728,20 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
  const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;sel=new Set([i]);renderSel()}});
 
 
-// ---------- Built-in catalog (v53; hardened v62) ----------
+// ---------- Built-in catalog (v53; v63 name-dedupe + sort) ----------
 // puzzles/index.json lists the puzzles that ship with the app, newest first. They show up in
 // Select puzzle automatically. A puzzle the player already pasted under the same name is reused
 // (progress is kept). Deleting one remembers its slug so it is not added again ("Restore" on the
 // Select puzzle screen forgets that).
-// v62: a new entry is added, saved and drawn as soon as it is fetched (not after every other file),
-// each fetch has a timeout, one bad entry cannot stop the rest, a failed/stale fetch falls back to the
-// copy embedded in puzzles/catalog.js (plain <script>, no fetch), and the Select puzzle screen shows
-// what the last sync did, so a problem is visible instead of silent.
-const APP_V=62;
+// A new entry is added, saved and drawn as soon as it is fetched. Each fetch times out, one bad
+// entry cannot stop the rest, and a failed or stale fetch falls back to puzzles/catalog.js.
+// v63: a built-in is only reused when givens and constraints match (not merely the name). A
+// previously-imported puzzle of the same name is left alone, and the new built-in appears as its
+// own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
+// Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
+const APP_V=63;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
-const CAT_STATUS={v:APP_V,t:0,state:'idle',n:0,added:0,hidden:[],errs:[],src:''};
+const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
  const ac=typeof AbortController!=='undefined'?new AbortController():null,to=ac?setTimeout(()=>ac.abort(),15000):0;
  try{const r=await fetch(url,{cache:'no-store',signal:ac?ac.signal:undefined});if(!r.ok)throw new Error('HTTP '+r.status);return json?await r.json():await r.text()}
@@ -1731,13 +1752,19 @@ function catRefreshViews(){try{if(curScreen==='list')renderList();else if(curScr
 function catSave(){try{saveNow();return true}catch(e){CAT_STATUS.errs.push('save: '+(e&&e.name||e));return false}}
 function renderCatStatus(){
  const el=document.getElementById('catStat');if(!el)return;const S=CAT_STATUS;
- const tm=S.t?new Date(S.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
- let h=`Built-in puzzles · v${S.v} · `;
- if(S.state==='busy'||S.state==='idle')h+='checking…';
- else h+=`${S.n} listed${S.src==='embedded'?' (offline copy)':''}${S.added?`, ${S.added} added`:''} · ${tm}`;
+ const total=Object.keys(DB).length,dom=document.querySelectorAll('#items .item').length;
+ const useful=S.state==='ok'||S.state==='err';
+ if(!useful){el.innerHTML='';el.classList.remove('bad');return}
+ let h=`v${S.v} · ${S.have} built-in · ${total} total`;
+ if(S.src==='embedded')h+=' · offline copy';
+ if(S.added)h+=` · ${S.added} added`;
  if(S.hidden.length)h+=` · ${S.hidden.length} deleted <button type="button" id="catRestore">Restore</button>`;
+ const miss=[];
+ if(S.expect!=null&&S.have!==S.expect)miss.push(`catalog: ${S.have} of ${S.expect} built-in in the list`);
+ if(curScreen==='list'&&dom!==total)miss.push(`showing ${dom} of ${total} puzzles`);
+ if(miss.length)S.errs=S.errs.concat(miss.filter(x=>!S.errs.includes(x)));
  if(S.errs.length)h+=`<div class="err">${S.errs.slice(0,3).map(esc).join('<br>')}</div>`;
- el.innerHTML=h;el.classList.toggle('bad',S.state==='err')}
+ el.innerHTML=h;el.classList.toggle('bad',S.state==='err'||miss.length>0||S.errs.length>0)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='catRestore'){SV('sdk_catalog_hidden',[]);syncCatalog()}});
 async function _syncCatalog(){
  const S=CAT_STATUS;S.errs=[];S.added=0;S.hidden=[];S.src='net';
@@ -1751,43 +1778,50 @@ async function _syncCatalog(){
  if(idx){const have=new Set(idx.map(e=>e&&e.file));ents=idx.filter(e=>e&&e.file).concat([]);const extra=emb.filter(x=>!have.has(x.file)).map(x=>({file:x.file,name:x.name}));ents=extra.concat(ents)}
  else{ents=emb.map(x=>({file:x.file,name:x.name}));S.src='embedded'}
  ents=ents.filter(ent=>{const f=String(ent.file||'').trim();return f&&!f.includes('/')&&!f.includes('\\')&&f.endsWith('.txt')});
- S.n=ents.length;
  const hidden=new Set(LS('sdk_catalog_hidden')||[]);
- const byName={};for(const q of Object.values(DB)){const k=String(q&&q.name||'').trim().toLowerCase();if(k&&!byName[k])byName[k]=q}
- const now=Date.now(),todo=[],have2=[];
- ents.forEach((ent,i)=>{
+ const now=Date.now();
+ const tryParse=text=>{try{const r=parsePuzzle(text);return r&&r.p?{p:r.p}:{err:(r&&r.errs&&r.errs[0])||'?'}}catch(e){return {err:'parse error '+(e&&e.message||e)}}};
+ async function catalogText(file){
+  let note='';
+  try{const text=await catGet(CAT_FILE(file),false);const r=tryParse(text);if(!r.err)return {p:r.p,note:''};note=file+': could not parse ('+r.err+')'}
+  catch(e){note=file+': '+(e&&e.message||e)}
+  if(embBy[file]){const r=tryParse(embBy[file].text);if(!r.err)return {p:r.p,note:''};note=file+': could not parse ('+r.err+')'}
+  return {p:null,note};
+ }
+ const expect=[];
+ await Promise.all(ents.map(async(ent,i)=>{
   const file=String(ent.file).trim(),slug=file.slice(0,-4),cid='cat:'+slug;
   if(hidden.has(slug)){S.hidden.push(slug);return}
-  const named=String(ent.name||'').trim().toLowerCase();
-  let existing=DB[cid]||Object.values(DB).find(q=>q&&q.catalog===slug);
-  if(!existing&&named&&byName[named]&&(!byName[named].catalog||byName[named].catalog===slug))existing=byName[named];
-  if(existing)have2.push({ent,file,slug,existing});else todo.push({ent,file,slug,cid,i});
- });
- // Phase 1: new entries. Each is fetched on its own and added, saved and drawn the moment it is ready, so a
- // slow or hung fetch of one file cannot hold back the others. A failed fetch, or text that is not a puzzle
- // (e.g. a captive-portal page), falls back to the copy embedded in catalog.js.
- await Promise.all(todo.map(async it=>{
-  const tryParse=text=>{try{const r=parsePuzzle(text);return r&&r.p?{p:r.p}:{err:(r&&r.errs&&r.errs[0])||'?'}}catch(e){return {err:'parse error '+(e&&e.message||e)}}};
-  let res=null,note='';
-  try{res=tryParse(await catGet(CAT_FILE(it.file),false));if(res.err){note=it.file+': could not parse ('+res.err+')';res=null}}catch(e){note=it.file+': '+(e&&e.message||e)}
-  if(!res&&embBy[it.file]){res=tryParse(embBy[it.file].text);if(res.err){note=it.file+': could not parse ('+res.err+')';res=null}else note=''}
-  if(!res){if(note)S.errs.push(note);return}
-  const p=res.p;p.id=it.cid;p.catalog=it.slug;p.updated=now-it.i;DB[p.id]=p;S.added++;
+  expect.push(slug);
+  const got=await catalogText(file);if(!got.p){if(got.note)S.errs.push(got.note);return}
+  const fp=puzzleFingerprint(got.p);
+  const nameK=String(ent.name||got.p.name||'').trim().toLowerCase();
+  const cands=[];
+  if(DB[cid])cands.push(DB[cid]);
+  for(const q of Object.values(DB)){
+   if(!q||cands.includes(q))continue;
+   if(q.catalog===slug||(nameK&&String(q.name||'').trim().toLowerCase()===nameK))cands.push(q);
+  }
+  const match=cands.find(q=>puzzleFingerprint(q)===fp);
+  let changed=false;
+  for(const q of Object.values(DB)){if(q&&q.catalog===slug&&q!==match){delete q.catalog;changed=true}}
+  if(match){
+   if(match.catalog!==slug){match.catalog=slug;changed=true}
+   if(got.p.author&&!match.author){match.author=got.p.author;changed=true}
+   if(got.p.tips&&JSON.stringify(got.p.tips)!==JSON.stringify(match.tips||[])){match.tips=got.p.tips.slice();match.tipReveal=1;changed=true}
+   if(changed){catSave();catRefreshViews()}
+   return;
+  }
+  const p=got.p;
+  p.id=(DB[cid]&&puzzleFingerprint(DB[cid])!==fp)?cid+'-'+uid():cid;
+  p.catalog=slug;p.updated=now-i;
+  DB[p.id]=p;S.added++;
   catSave();catRefreshViews();
  }));
- // Phase 2: refresh tips on puzzles already here (never touches saved progress).
- let tipsChanged=false;
- await Promise.all(have2.map(async({ent,file,slug,existing})=>{
-  try{
-   if(existing.catalog!==slug){existing.catalog=slug;tipsChanged=true}
-   let text=null;try{text=await catGet(CAT_FILE(file),false)}catch(e){if(embBy[file])text=embBy[file].text}
-   if(text==null)return;
-   const r=parsePuzzle(text),p=r&&r.p;
-   if(p&&p.tips&&JSON.stringify(p.tips)!==JSON.stringify(existing.tips||[])){existing.tips=p.tips.slice();existing.tipReveal=1;tipsChanged=true}
-  }catch(e){}
- }));
- if(tipsChanged)catSave();
+ S.expect=expect.length;
+ S.have=expect.filter(slug=>Object.values(DB).some(q=>q&&q.catalog===slug)).length;
 }
+
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncCatalog()});
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'});

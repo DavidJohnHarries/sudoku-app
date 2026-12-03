@@ -281,3 +281,8 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - `puzzles/catalog.js` embeds every catalog puzzle (plain `<script>`, no fetch). If `index.json` or a puzzle file cannot be fetched, is stale, or is not a puzzle, the embedded copy is used, and entries only the embedded copy knows about are added too. **After editing `puzzles/index.json` or a catalog puzzle file run `node tools/build_catalog.js`** (`--check` exits 1 if it is stale).
 - A puzzle that merely shares a name with a catalog entry is only reused if it is not already tied to a different catalog slug.
 - The service worker precache no longer fails as a whole if one file is missing, and only handles GET.
+
+## v63: Same-name puzzles stay distinct, and new built-ins stay near the top
+- Select puzzle no longer treats two puzzles as the same just because they share a name. A built-in is reused only when its givens and constraints match; an older import of the same name is left alone, with its progress kept. The new built-in appears as its own unplayed card. When two cards share a name, the list (and the header) adds a qualifier — the author if known (`Summation · Chilly`), otherwise the card date.
+- Unplayed built-in puzzles are listed just under anything in progress, then other not-started puzzles, then solved ones (each group most recently touched first). The date on a card is when it was last saved or first added, not when it was published.
+- The status line under Generate is a short `v63 · 9 built-in · 14 total`. “Built-in” is how many catalog puzzles are actually in the list; “total” is every card. A mismatch or a sync error is shown in red. Deleted built-ins still offer Restore.
