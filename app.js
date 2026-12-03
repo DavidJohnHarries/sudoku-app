@@ -1709,16 +1709,20 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
  const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;sel=new Set([i]);renderSel()}});
 
 
-// ---------- Built-in catalog (v53) ----------
+// ---------- Built-in catalog (v53; v61 cache-bust) ----------
 // puzzles/index.json lists the puzzles that ship with the app, newest first. They show up in
 // Select puzzle automatically. A puzzle the player already pasted under the same name is reused
 // (progress is kept). Deleting one remembers its slug so it is not added again.
-const CAT_FILE=f=>new URL('puzzles/'+f,document.baseURI||location.href).href;
+// Fetch with ?v=APP_V and cache:'no-store' so a GitHub Pages (max-age=600) or service-worker
+// copy of the unversioned URL cannot hide a puzzle that shipped in this release.
+const APP_V=61;
+const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
+const CAT_FETCH={cache:'no-store'};
 let _catJob=null;
 async function syncCatalog(){if(_catJob)return _catJob;_catJob=_syncCatalog().finally(()=>{_catJob=null});return _catJob}
 async function _syncCatalog(){
  let idx;
- try{const r=await fetch(CAT_FILE('index.json'),{cache:'no-cache'});if(!r.ok)return;idx=await r.json()}catch(e){return}
+ try{const r=await fetch(CAT_FILE('index.json'),CAT_FETCH);if(!r.ok)return;idx=await r.json()}catch(e){return}
  if(!Array.isArray(idx))return;
  const hidden=new Set(LS('sdk_catalog_hidden')||[]);
  const byName={};for(const q of Object.values(DB)){const k=(q.name||'').trim().toLowerCase();if(k&&!byName[k])byName[k]=q}
@@ -1732,12 +1736,12 @@ async function _syncCatalog(){
   if(existing){
    if(existing.catalog!==slug){existing.catalog=slug;changed=true}
    // Refresh catalog tips only; never touch saved progress (digits, notes, time, elims).
-   try{const r=await fetch(CAT_FILE(file),{cache:'no-cache'});if(r.ok){const {p}=parsePuzzle(await r.text());
+   try{const r=await fetch(CAT_FILE(file),CAT_FETCH);if(r.ok){const {p}=parsePuzzle(await r.text());
     if(p&&p.tips&&JSON.stringify(p.tips)!==JSON.stringify(existing.tips||[])){existing.tips=p.tips.slice();existing.tipReveal=1;changed=true}}}catch(e){}
    continue}
 
   let text;
-  try{const r=await fetch(CAT_FILE(file),{cache:'no-cache'});if(!r.ok)continue;text=await r.text()}catch(e){continue}
+  try{const r=await fetch(CAT_FILE(file),CAT_FETCH);if(!r.ok)continue;text=await r.text()}catch(e){continue}
   const {p}=parsePuzzle(text);if(!p)continue;
   p.id=cid;p.catalog=slug;p.updated=now-i;
   DB[p.id]=p;byName[(p.name||'').trim().toLowerCase()]=p;changed=true;
