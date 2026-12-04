@@ -306,6 +306,9 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v68: a larger Colour/Letter button
+- The two-icon Colour/Letter button is clearly bigger: about 68 px wide at 375 and 72 px at 390, with a 28 px active icon and an inactive icon about 57% of that, and a slightly wider gap. Digit, Corner and Centre shrink a little (12 px labels, tighter padding) so their names stay untruncated at both widths. The button is no taller than the other mode buttons.
+
 ## v67: Target Locked and the two-icon Colour/Letter button
 - **Target Locked** (Garizon, [LMD 000M9N](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000M9N), official 2★, 97%, 196 solves as of 4 Dec 2026; [SudokuPad](https://sudokupad.app/vzrjagozme)) ships first in the built-in catalog: no givens, German whisper lines (green), four 2×2 renban loops in the corners, eight white dots and one V and two X. Verified unique with `tools/solve_cp.py` and equal to the published solution; three progressive tips (the 5s cannot be on whisper lines, corner 5s, the 5 pinwheel).
 - Dedupe: `node tools/check_dupes.js puzzles/target-locked-garizon.txt` against all puzzle files in `puzzles/` (no match), plus name, author, LMD id, SudokuPad id and solution-grid searches across the whole box and its backups (none).
