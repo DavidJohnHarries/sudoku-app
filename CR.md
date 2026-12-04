@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Whirligig (v66): new authored puzzle (timotab, LMD 000M5B, region-sum lines + kropki) added to the catalog with three tips. No change requests were pending for v66.
 - Generator v3 (v65): four levels (Easy; new Medium, solvable without guessing; Hard = v64 Medium; Nightmare = v64 Hard, same puzzles for the same recipe), level in the name, header font steps down for long names, 18 mechanic buttons in a uniform grid (10 greyed 'soon'), new generated mechanics Arrow, German whispers, Renban and Even/odd, live preview generated in a Web Worker (mechanics debounced 1 s, seed typing 0.7 s, difficulty and dice immediate), Play opens the previewed puzzle, no description text.
 - Generator v2 and duplicate names (v64): Generate has on/off chips for Killer, Thermo, Kropki and XV, with its own 🎲 for a random non-empty set (turning everything off brings Killer back). The seed is a plain number; its 🎲 never focuses the field, and the dialog no longer autofocuses, so the iOS keyboard only appears when the field is tapped. A puzzle is fixed by (mechanics set, seed, difficulty) and named with its recipe, e.g. `Generated #57960 · Killer+Thermo`. Every puzzle is checked unique by the in-app solver. Last mechanics and difficulty are remembered. Same-name puzzles are numbered `Name`, `Name #2`, `Name #3` in the order they were added (replacing the v63 author/date qualifier). `node tools/check_dupes.js candidate.txt [--against dir]` compares givens, constraints and the solution (incl. rotations/reflections) with every puzzle file; run it before adding any new puzzle.
 - Same-name catalog entries (v63): a built-in is only reused when givens and constraints match, not merely the name. The new Summation (Chilly) appears as its own unplayed card; a previously imported Summation keeps its solve. Name clashes show the author (or the card date). Unplayed built-ins are listed just under in-progress puzzles. The status line is `v63 · 9 built-in · N total` and counts cards actually in the list.
@@ -54,5 +55,5 @@
 
 ## Open
 
-## Next release (v65)
+## Next release (v67)
 

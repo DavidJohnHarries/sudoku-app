@@ -1,0 +1,32 @@
+SUDOKU v1
+name Whirligig
+# Author: timotab
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000M5B
+# Source: https://sudokupad.app/9lvsj6c3jd
+# Stars: 2 (LMD official); Rating: 97%; Solves: 240 (as of 3 Dec 2026)
+# Rules: normal sudoku; blue region-sum lines are split into segments by box borders, and the digits on each segment of a line have the same sum (different lines may have different sums; if a line re-enters a box, that visit is a new segment); digits separated by a white dot are consecutive; digits separated by a black dot are in a 1:2 ratio; not all dots are given.
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 857142639 921638745 463759128 275361894 184597263 396284571 632915487 549876312 718423956
+rsl r1c3 r1c4 r1c5 r1c6 r2c7
+rsl r3c9 r4c9 r5c9 r6c9 r7c8
+rsl r9c7 r9c6 r9c5 r9c4 r8c3
+rsl r7c1 r6c1 r5c1 r4c1 r3c2
+rsl r3c3 r4c4
+rsl r3c7 r4c6
+rsl r6c6 r7c7
+rsl r6c4 r7c3
+kropki b r3c2 r3c3
+kropki b r7c7 r7c8
+kropki b r6c5 r6c6
+kropki b r4c4 r4c5
+kropki b r5c8 r5c9
+kropki w r8c3 r9c3
+kropki w r1c7 r2c7
+kropki w r7c7 r8c7
+kropki w r3c2 r4c2
+kropki w r3c5 r4c5
+kropki w r5c3 r5c4
+kropki w r7c4 r8c4
+tip Each long blue line is 1 + 3 + 1 cells across the box borders (r1c3–r2c7, r3c9–r7c8, r9c7–r8c3, r7c1–r3c2), so its two end cells are equal to each other and to the total of the three middle cells: at least 1+2+3 = 6 and at most 9. The four short diagonal lines (r3c3–r4c4, r3c7–r4c6, r6c6–r7c7, r6c4–r7c3) join two cells in different boxes with equal sums, so each is a pair of equal digits.
+tip Look at the black dots beside the line ends: r3c2–r3c3 (r3c2 equals r7c1, the left line's total) and r7c7–r7c8 (r7c8 equals r3c9, the right line's total). A total of 7 or 9 has no black-dot partner (it would need 3.5, 4.5, 14 or 18), so both of those lines add to 6 or 8, and r3c3 (= r4c4) and r7c7 (= r6c6) are half of that: 3 or 4. r4c4 and r6c6 share box 5, so they differ, which makes one line 6 and the other 8.
+tip Decide which line is which. Suppose the right line (r3c9, r4c9–r6c9, r7c8) is 6 and the left line is 8. Then r6c6 = 3, so r6c9 is not 3; r5c9 is not 3 either (its black-dot partner r5c8 would have to be 6, but r7c8 = 6 is in column 8). So r4c9 = 3 and r5c9, r6c9 are 1 and 2. After the usual eliminations r4c7 is 6 and r5c7, r5c8 and r6c7 are all small, which leaves only r4c8 and r6c8 to take 7, 8 and 9 in box 6: impossible. So the right line is 8 and the left is 6: r3c2 = r7c1 = 6, r3c3 = r4c4 = 3, r6c6 = r7c7 = 4 and r3c9 = r7c8 = 8. Normal Sudoku and the dots finish it from there.
