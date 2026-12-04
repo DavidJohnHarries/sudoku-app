@@ -1,4 +1,4 @@
-// Puzzle generator (v60 killer cages; v64 mechanics: killer, thermo, kropki, XV). Deterministic for
+// Puzzle generator (v60 killer cages; v64 mechanics: killer, thermo, kropki, XV; v65: arrow, German whispers, renban, even/odd, four levels). Deterministic for
 // (sorted mechanics, seed, difficulty) via mulberry32 seeded from a hash of that canonical string.
 // Works in the browser (global SudokuGen) and in Node (module.exports).
 (function(root){
@@ -114,37 +114,49 @@ function mergeSingles(rng,cages,sol,share){
   if(!opts.length)continue;const o=opts[0];cages[o].cells.push(i);cages[o].cells.sort((a,b)=>a-b);cageOf[i]=o;dead.add(k)}
  return retotal(cages.filter((c,k)=>!dead.has(k)),sol);
 }
-const MECHS=['killer','thermo','kropki','xv'];
-const MECH_LABEL={killer:'Killer',thermo:'Thermo',kropki:'Kropki',xv:'XV'};
+// New mechanics are appended so the canonical string (and the puzzle) of every v64 recipe is unchanged.
+const MECHS=['killer','thermo','kropki','xv','arrow','whisper','renban','parity'];
+const MECH_LABEL={killer:'Killer',thermo:'Thermo',kropki:'Kropki',xv:'XV',arrow:'Arrow',whisper:'Whispers',renban:'Renban',parity:'Even/odd'};
+// Levels shown to the player -> internal recipe key. v64 'medium' is now Hard and v64 'hard' is Nightmare (same puzzles); Medium is new.
+const LEVELS=['easy','medium','hard','nightmare'];
+const LEVEL_KEY={easy:'easy',medium:'gentle',hard:'medium',nightmare:'hard'};
+const LEVEL_LABEL={easy:'Easy',medium:'Medium',hard:'Hard',nightmare:'Nightmare'};
 function normMechs(m){const s=new Set((m||[]).map(x=>String(x).toLowerCase()).filter(x=>MECHS.includes(x)));if(!s.size)s.add('killer');return MECHS.filter(x=>s.has(x))}
 function normSeed(seed){let s=String(seed==null?'':seed).trim();if(/^\d+$/.test(s))s=String(s.replace(/^0+(?=\d)/,''));return s||'0'}
 function hashStr(str){let h=2166136261;for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return(h>>>0)||1}
 function canonical(seed,difficulty,mechs){return 'v2|'+normMechs(mechs).join('+')+'|'+normSeed(seed)+'|'+String(difficulty||'medium').toLowerCase()}
 
 // ---- generic solution counter: givens + cages + thermos + kropki (w/b) + XV (x/v); no negative constraints
-const PAIR_OK={w:(a,b)=>Math.abs(a-b)===1,b:(a,b)=>a===2*b||b===2*a,x:(a,b)=>a+b===10,v:(a,b)=>a+b===5};
+const PAIR_OK={w:(a,b)=>Math.abs(a-b)===1,b:(a,b)=>a===2*b||b===2*a,x:(a,b)=>a+b===10,v:(a,b)=>a+b===5,g:(a,b)=>Math.abs(a-b)>=5};
 const PAIR_MASK={};for(const t in PAIR_OK){PAIR_MASK[t]=[0];for(let v=1;v<=9;v++){let m=0;for(let d=1;d<=9;d++)if(PAIR_OK[t](v,d))m|=1<<d;PAIR_MASK[t].push(m)}}
 const PAIR_STATIC={};for(const t in PAIR_OK){let m=0;for(let v=1;v<=9;v++)if(PAIR_MASK[t][v])m|=1<<v;PAIR_STATIC[t]=m}
 const LOW=new Int8Array(1024),HIGH=new Int8Array(1024),GT=new Int16Array(11),LT=new Int16Array(11);
 for(let m=1;m<1024;m++){let l=0,h=0;for(let d=1;d<=9;d++)if(m&(1<<d)){if(!l)l=d;h=d}LOW[m]=l;HIGH[m]=h}
 for(let k=0;k<=10;k++){let g=0,l=0;for(let d=1;d<=9;d++){if(d>k)g|=1<<d;if(d<k)l|=1<<d}GT[k]=g;LT[k]=l}
+const ODD=0b1010101010,EVEN=0b0101010100;
 const RANGE=(lo,hi)=>{let m=0;for(let d=Math.max(1,lo);d<=Math.min(9,hi);d++)m|=1<<d;return m};
 const PAIR_UNION={};for(const t in PAIR_MASK){const u=new Int16Array(1024);for(let m=1;m<1024;m++){let x=0;for(let d=1;d<=9;d++)if(m&(1<<d))x|=PAIR_MASK[t][d];u[m]=x}PAIR_UNION[t]=u}
 const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push([...Array(9)].map((_,j)=>k*9+j));HOUSES.push([...Array(9)].map((_,j)=>j*9+k));HOUSES.push([...Array(9)].map((_,j)=>(((k/3|0)*3+(j/3|0))*9+(k%3)*3+j%3)))}
-// Constraint-propagating solution counter: givens, killer cages, thermos, kropki (w/b), XV (x/v); no negative constraints.
+// Constraint-propagating solution counter: givens, killer cages, thermos, kropki (w/b), XV (x/v), German whispers,
+// renban, arrows (1-cell circle), even/odd cells; no negative constraints.
 // Each node propagates singles, hidden singles, pair/thermo arc consistency and cage-sum bounds to a fixpoint.
 function countSolutions(P,limit,nodeCap){
  limit=limit||2;nodeCap=nodeCap||20000;
  const cages=(P.cages||[]).filter(c=>c.cells.length),thermos=P.thermos||[],pairs=(P.kropki||[]).concat(P.xv||[]);
+ for(const w of P.whispers||[])for(let k=1;k<w.cells.length;k++)pairs.push({t:'g',a:w.cells[k-1],b:w.cells[k]});
+ const renbans=(P.renbans||[]).map(r=>r.cells),arrows=(P.arrows||[]).map(a=>a.cells);
  const peerSet=Array.from({length:81},()=>new Set());
  for(const h of HOUSES)for(const i of h)for(const j of h)if(i!==j)peerSet[i].add(j);
  for(const c of cages)for(const i of c.cells)for(const j of c.cells)if(i!==j)peerSet[i].add(j);
+ for(const cs of renbans)for(const i of cs)for(const j of cs)if(i!==j)peerSet[i].add(j);
  const peers=peerSet.map(s=>Int16Array.from(s));
  const edges=[];for(const th of thermos)for(let k=1;k<th.cells.length;k++)edges.push(th.cells[k-1],th.cells[k]);
  const PA=Int16Array.from(pairs.map(q=>q.a)),PB=Int16Array.from(pairs.map(q=>q.b)),PU=pairs.map(q=>PAIR_UNION[q.t]);
  const c0=new Int16Array(81);
  for(let i=0;i<81;i++)c0[i]=P.givens[i]?(1<<P.givens[i]):1022;
  for(const th of thermos){const L=th.cells.length;th.cells.forEach((i,k)=>{c0[i]&=RANGE(k+1,9-(L-1-k))})}
+ if(P.parity)for(let i=0;i<81;i++){if(P.parity[i]==='o')c0[i]&=ODD;else if(P.parity[i]==='e')c0[i]&=EVEN}
+ const WIN=renbans.map(cs=>{const L=cs.length,w=[];for(let s=1;s+L-1<=9;s++)w.push(RANGE(s,s+L-1));return w});
  function prop(c){
   for(;;){
    let ch=false;
@@ -153,6 +165,12 @@ function countSolutions(P,limit,nodeCap){
     if(once!==1022)return false;const hs=once&~twice;if(hs){for(let k=0;k<9;k++){const i=H[k],m=c[i]&hs;if(m&&c[i]!==m){if(m&(m-1))return false;c[i]=m;ch=true}}}}
    for(let k=0;k<PA.length;k++){const a=PA[k],b=PB[k],U=PU[k];const na=c[a]&U[c[b]];if(na!==c[a]){if(!na)return false;c[a]=na;ch=true}const nb=c[b]&U[c[a]];if(nb!==c[b]){if(!nb)return false;c[b]=nb;ch=true}}
    for(let k=0;k<edges.length;k+=2){const a=edges[k],b=edges[k+1];const nb=c[b]&GT[LOW[c[a]]];if(nb!==c[b]){if(!nb)return false;c[b]=nb;ch=true}const na=c[a]&LT[HIGH[c[b]]];if(na!==c[a]){if(!na)return false;c[a]=na;ch=true}}
+   for(let r=0;r<renbans.length;r++){const cs=renbans[r];let U=0;for(let k=0;k<cs.length;k++)U|=c[cs[k]];let ok=0;
+    for(const W of WIN[r]){if((U&W)!==W)continue;let fit=true;for(let k=0;k<cs.length;k++)if(!(c[cs[k]]&W)){fit=false;break}if(fit)ok|=W}
+    if(!ok)return false;for(let k=0;k<cs.length;k++){const i=cs[k],n=c[i]&ok;if(n!==c[i]){if(!n)return false;c[i]=n;ch=true}}}
+   for(const cs of arrows){const b=cs[0];let mn=0,mx=0;for(let k=1;k<cs.length;k++){mn+=LOW[c[cs[k]]];mx+=HIGH[c[cs[k]]]}
+    const nb=c[b]&RANGE(mn,mx);if(nb!==c[b]){if(!nb)return false;c[b]=nb;ch=true}const blo=LOW[c[b]],bhi=HIGH[c[b]];
+    for(let k=1;k<cs.length;k++){const i=cs[k],m=c[i],n=m&RANGE(blo-(mx-HIGH[m]),bhi-(mn-LOW[m]));if(n!==m){if(!n)return false;c[i]=n;ch=true}}}
    for(const cg of cages){if(cg.sum==null)continue;let mn=0,mx=0;const cs=cg.cells;for(let k=0;k<cs.length;k++){mn+=LOW[c[cs[k]]];mx+=HIGH[c[cs[k]]]}
     if(mn>cg.sum||mx<cg.sum)return false;
     for(let k=0;k<cs.length;k++){const i=cs[k],m=c[i],lo=cg.sum-(mx-HIGH[m]),hi=cg.sum-(mn-LOW[m]);const n=m&RANGE(lo,hi);if(n!==m){if(!n)return false;c[i]=n;ch=true}}}
@@ -201,12 +219,36 @@ function pairPool(rng,sol,kind){
  return out;
 }
 
+// Line walks over 8-neighbours for whispers / renban / arrow shafts; cells already used by another line are avoided,
+// and a diagonal step may not cross a diagonal step of another line.
+function crosses(cells,lines){for(let k=1;k<cells.length;k++){const a=cells[k-1],b=cells[k];if((a/9|0)!==(b/9|0)&&a%9!==b%9){const p=(a/9|0)*9+b%9,q=(b/9|0)*9+a%9;for(const L of lines){const x=L.indexOf(p),y=L.indexOf(q);if(x>=0&&y>=0&&Math.abs(x-y)===1)return true}}}return false}
+function linePool(rng,sol,kind,count,used,lines){
+ const out=[];
+ for(let tries=0;tries<(kind==='arrow'?1500:600)&&out.length<count;tries++){
+  const start=Math.floor(rng()*81);if(used[start])continue;
+  let cells=null;
+  if(kind==='whisper'){const tgt=3+Math.floor(rng()*4);const cs=[start];
+   while(cs.length<tgt){const last=cs[cs.length-1];const nx=shuffle(rng,NB8(last)).filter(j=>!used[j]&&!cs.includes(j)&&Math.abs(sol[j]-sol[last])>=5);if(!nx.length)break;cs.push(nx[0])}
+   if(cs.length>=3)cells=cs}
+  else if(kind==='renban'){const tgt=3+Math.floor(rng()*3);const cs=[start];
+   while(cs.length<tgt){const vals=cs.map(i=>sol[i]);const nx=shuffle(rng,NB8(cs[cs.length-1])).filter(j=>{if(used[j]||cs.includes(j)||vals.includes(sol[j]))return false;const lo=Math.min(sol[j],...vals),hi=Math.max(sol[j],...vals);return hi-lo<tgt});if(!nx.length)break;cs.push(nx[0])}
+   const v=cs.map(i=>sol[i]);if(cs.length>=3&&Math.max(...v)-Math.min(...v)===cs.length-1)cells=cs}
+  else{const b=start;if(sol[b]<3)continue;const tgt=2+Math.floor(rng()*2);const cs=[b];let sum=0;
+   while(cs.length<tgt+1){const left=sol[b]-sum,rem=tgt+1-cs.length;const nx=shuffle(rng,NB8(cs[cs.length-1])).filter(j=>!used[j]&&!cs.includes(j)&&sol[j]<=left-(rem-1));if(!nx.length)break;cs.push(nx[0]);sum+=sol[nx[0]]}
+   if(cs.length===tgt+1&&sum===sol[b])cells=cs}
+  if(!cells||crosses(cells,lines))continue;
+  cells.forEach(i=>used[i]=true);lines.push(cells);out.push(kind==='arrow'?{cells,b:1}:{cells});
+ }
+ return out;
+}
+
 const DIFF={
  easy:{maxSize:3,stop:0.35,floor:16,floorMix:22,keepExtra:0.35,oneCellToGiven:true,cover:0.45,thermos:7},
+ gentle:{maxSize:4,stop:0.28,floor:12,floorMix:16,keepExtra:0.2,oneCellToGiven:true,cover:0.42,thermos:8,logic:true},
  medium:{maxSize:4,stop:0.22,floor:4,floorMix:6,keepExtra:0.08,oneCellToGiven:true,cover:0.4,thermos:8},
  hard:{maxSize:5,stop:0.10,floor:0,floorMix:0,keepExtra:0,oneCellToGiven:false,cover:0.35,thermos:9}
 };
-const MIN_KEEP={killer:3,thermo:2,kropki:4,xv:4};
+const MIN_KEEP={killer:3,thermo:2,kropki:4,xv:4,arrow:2,whisper:2,renban:2,parity:6};
 const now=()=>(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
 function rc(i){return 'r'+((i/9|0)+1)+'c'+(i%9+1)}
 function gridStr(a){let s='';for(let r=0;r<9;r++)s+=(r?' ':'')+a.slice(r*9,r*9+9).map(x=>x||'.').join('');return s}
@@ -216,14 +258,18 @@ function toText(g){
  for(const t of g.thermos)L.push('thermo '+t.cells.map(rc).join(' '));
  for(const d of g.kropki)L.push('kropki '+d.t+' '+rc(d.a)+' '+rc(d.b));
  for(const d of g.xv)L.push('xv '+d.t+' '+rc(d.a)+' '+rc(d.b));
+ for(const a of g.arrows||[])L.push('arrow '+a.cells.map(rc).join(' '));
+ for(const w of g.whispers||[])L.push('whisper '+w.cells.map(rc).join(' '));
+ for(const r of g.renbans||[])L.push('renban '+r.cells.map(rc).join(' '));
+ if(g.parity){const o=[],e=[];g.parity.forEach((m,i)=>{if(m==='o')o.push(rc(i));else if(m==='e')e.push(rc(i))});if(o.length)L.push('odd '+o.join(' '));if(e.length)L.push('even '+e.join(' '))}
  for(const t of g.tips)L.push('tip '+t);
  return L.join('\n')+'\n';
 }
-const RULES={killer:'digits in a cage sum to its small total and do not repeat',thermo:'digits increase from the bulb along a thermometer',kropki:'a white dot joins consecutive digits, a black dot joins digits in a 1:2 ratio',xv:'X joins digits summing to 10, V joins digits summing to 5'};
+const RULES={killer:'digits in a cage sum to its small total and do not repeat',thermo:'digits increase from the bulb along a thermometer',kropki:'a white dot joins consecutive digits, a black dot joins digits in a 1:2 ratio',xv:'X joins digits summing to 10, V joins digits summing to 5',arrow:'digits on an arrow sum to the digit in its circle (they may repeat if not in the same row, column or box)',whisper:'neighbouring digits on a green line differ by at least 5',renban:'a purple line holds a set of different consecutive digits in any order',parity:'a grey circle holds an odd digit, a grey square an even digit'};
 
 function generatePuzzle(seed,difficulty,mechs){
  const t0=now();
- const diffKey=DIFF[String(difficulty||'medium').toLowerCase()]?String(difficulty).toLowerCase():'medium';
+ const level=normLevel(difficulty),diffKey=LEVEL_KEY[level];
  const cfg=DIFF[diffKey],ms=normMechs(mechs),label=normSeed(seed);
  const rng=mulberry32(hashStr(canonical(label,diffKey,ms)));
  const sol=genSolution(rng);
@@ -237,12 +283,23 @@ function generatePuzzle(seed,difficulty,mechs){
  if(ms.includes('thermo'))thermos=thermoPool(rng,sol,mix?Math.ceil(cfg.thermos*0.6):cfg.thermos*2,3,mix?6:7);
  if(ms.includes('kropki'))kropki=pairPool(rng,sol,'kropki');
  if(ms.includes('xv'))xv=pairPool(rng,sol,'xv');
- const P=()=>({givens,cages,thermos,kropki,xv});
+ // v65 mechanics (drawn after the v64 ones so old recipes are unchanged)
+ let arrows=[],whispers=[],renbans=[],parity=null;const parCl=[];
+ {const used=Array(81).fill(false),lines=thermos.map(t=>t.cells);thermos.forEach(t=>t.cells.forEach(i=>used[i]=true));
+  const n=k=>mix?k:k*2;
+  if(ms.includes('arrow'))arrows=linePool(rng,sol,'arrow',n(6),used,lines);
+  if(ms.includes('whisper'))whispers=linePool(rng,sol,'whisper',n(5),used,lines);
+  if(ms.includes('renban'))renbans=linePool(rng,sol,'renban',n(5),used,lines);
+  if(ms.includes('parity')){parity=Array(81).fill('');for(const i of shuffle(rng,[...Array(81).keys()]).slice(0,mix?24:45)){parity[i]=sol[i]%2?'o':'e';parCl.push(i)}}}
+ const P=()=>({givens,cages,thermos,kropki,xv,arrows,whispers,renbans,parity});
  const givens=sol.slice();
  // Deterministic work budget (search nodes, not wall time) so a slow phone gets the same puzzle, just as fast relative to its speed.
  // Once spent, no more clues are removed; the puzzle so far is already unique.
  let spent=0;const BUDGET=NODE_BUDGET;
- const unique=()=>{if(spent>BUDGET)return false;const u=countSolutions(P(),2,4000);spent+=u.nodes;return u.n===1&&!u.capped};
+ // Easy with a v65 mechanic gets the same rule (v64 Easy recipes are left unchanged).
+ const logic=cfg.logic||(diffKey==='easy'&&ms.some(m=>['arrow','whisper','renban','parity'].includes(m)));
+ // Medium (cfg.logic) also requires the puzzle to solve by propagation alone, with no guessing (one search node).
+ const unique=()=>{if(spent>BUDGET)return false;const u=countSolutions(P(),2,4000);spent+=u.nodes;return u.n===1&&!u.capped&&(!logic||u.nodes===1)};
  // Phase A: drop givens while unique (down to the difficulty floor)
  const floor=only('killer')?cfg.floor:cfg.floorMix;
  for(const i of shuffle(rng,[...Array(81).keys()])){
@@ -252,11 +309,13 @@ function generatePuzzle(seed,difficulty,mechs){
  // Phase B: drop redundant clues (a share is kept on easier levels); keep a few of each enabled mechanic
  if(!only('killer')){
   const all=[];cages.forEach(c=>all.push(['killer',c]));thermos.forEach(t=>all.push(['thermo',t]));kropki.forEach(d=>all.push(['kropki',d]));xv.forEach(d=>all.push(['xv',d]));
-  const count={killer:cages.length,thermo:thermos.length,kropki:kropki.length,xv:xv.length};
+  arrows.forEach(d=>all.push(['arrow',d]));whispers.forEach(d=>all.push(['whisper',d]));renbans.forEach(d=>all.push(['renban',d]));parCl.forEach(i=>all.push(['parity',i]));
+  const count={killer:cages.length,thermo:thermos.length,kropki:kropki.length,xv:xv.length,arrow:arrows.length,whisper:whispers.length,renban:renbans.length,parity:parCl.length};
   for(const [m,c] of shuffle(rng,all)){
    if(count[m]<=MIN_KEEP[m])continue;
    if(rng()<cfg.keepExtra)continue;
-   const arr=m==='killer'?cages:m==='thermo'?thermos:m==='kropki'?kropki:xv;const k=arr.indexOf(c);arr.splice(k,1);
+   if(m==='parity'){const v=parity[c];parity[c]='';if(unique())count[m]--;else parity[c]=v;continue}
+   const arr=m==='killer'?cages:m==='thermo'?thermos:m==='kropki'?kropki:m==='xv'?xv:m==='arrow'?arrows:m==='whisper'?whispers:renbans;const k=arr.indexOf(c);arr.splice(k,1);
    if(unique())count[m]--;else arr.splice(k,0,c);
   }
  }
@@ -264,16 +323,18 @@ function generatePuzzle(seed,difficulty,mechs){
  cages=retotal(cages.filter(c=>c.cells.some(i=>!givens[i])),sol);
  kropki.sort((a,b)=>a.a-b.a||a.b-b.b);xv.sort((a,b)=>a.a-b.a||a.b-b.b);
  const recipe=ms.map(m=>MECH_LABEL[m]).join('+');
- const name='Generated #'+(label.length>24?label.slice(0,24)+'…':label)+' · '+recipe;
- const tips=['Generated from seed '+label+' · '+recipe+' · '+diffKey+' (rough difficulty). Rules: '+ms.map(m=>RULES[m]).join('; ')+'.'+(ms.some(m=>m==='kropki'||m==='xv')?' Not every possible dot'+(ms.includes('xv')?' or X/V':'')+' is shown.':'')];
- const g={seed:label,difficulty:diffKey,mechs:ms,name,givens,sol,cages,thermos,kropki,xv,tips};
+ const name='Generated #'+(label.length>24?label.slice(0,24)+'…':label)+' · '+LEVEL_LABEL[level]+' · '+recipe;
+ const tips=['Generated from seed '+label+' · '+LEVEL_LABEL[level]+' · '+recipe+' (rough difficulty). Rules: '+ms.map(m=>RULES[m]).join('; ')+'.'+(ms.some(m=>m==='kropki'||m==='xv')?' Not every possible dot'+(ms.includes('xv')?' or X/V':'')+' is shown.':'')];
+ const g={seed:label,difficulty:level,level,recipeKey:diffKey,mechs:ms,name,givens,sol,cages,thermos,kropki,xv,arrows,whispers,renbans,parity,tips};
  g.text=toText(g);g.ms=now()-t0;g.nodes=spent;
  return g;
 }
 let NODE_BUDGET=60000;
+// v64 saved preferences / callers used 'medium' and 'hard' for what are now Hard and Nightmare; v65 callers pass level names.
+function normLevel(d){d=String(d||'medium').toLowerCase();return LEVELS.includes(d)?d:'medium'}
 function generateKillerPuzzle(seed,difficulty){return generatePuzzle(seed,difficulty,['killer'])}
 
-const api={setBudget:b=>{NODE_BUDGET=b},mulberry32,seedToU32,hashStr,canonical,normMechs,MECHS,MECH_LABEL,generatePuzzle,generateKillerPuzzle,countSolutions,countKiller,DIFF};
+const api={setBudget:b=>{NODE_BUDGET=b},mulberry32,seedToU32,hashStr,canonical,normMechs,MECHS,MECH_LABEL,generatePuzzle,generateKillerPuzzle,countSolutions,countKiller,DIFF,LEVELS,LEVEL_KEY,LEVEL_LABEL,normLevel};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.SudokuGen=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

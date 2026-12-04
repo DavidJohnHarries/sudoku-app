@@ -893,7 +893,7 @@ function renderControls(){
  $('#sumBuf').textContent=sumBuf||'–';
  $('#bCreate').textContent=editCage>=0?'Update cage':'Create cage';$('#bDelCage').classList.toggle('hidden',editCage<0);
  $('#bUndo').disabled=$('#eUndo').disabled=!undoS.length;$('#bRedo').disabled=$('#eRedo').disabled=!redoS.length;
- $('#pname').textContent=displayName(P);
+ $('#pname').textContent=displayName(P);fitTitle();
 }
 function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderArrows();renderParity();renderDots();renderKnockout();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
 
@@ -923,6 +923,8 @@ function renderWarn(){const {w,caged,total}=cageWarnings();
 // ---------- Actions ----------
 const editable=()=>[...sel].filter(i=>!P.givens[i]);
 function nudge(el){el.classList.remove('nudge');void el.offsetWidth;el.classList.add('nudge')}
+// v65: long names (e.g. 'Generated #36477 · Nightmare · Thermo+Kropki+XV') step the header font down until two lines fit.
+function fitTitle(){const el=$('#pname');if(!el)return;el.style.fontSize='';el.style.webkitLineClamp='';el.style.lineClamp='';requestAnimationFrame(()=>{const max=Math.ceil(16*1.15*2)+1;el.style.fontSize='';el.style.webkitLineClamp='unset';el.style.lineClamp='unset';let f=16;while(f>11&&el.scrollHeight>max){f-=0.5;el.style.fontSize=f+'px'}if(f<16){el.style.webkitLineClamp='3';el.style.lineClamp='3'}else{el.style.webkitLineClamp='';el.style.lineClamp=''}})}
 function toast(m){$$('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
 // Test: for each selected empty cell with centre marks, flash whether the solution digit is among them.
 // Enabled only when the puzzle has a solution line and at least one such cell is selected. Does not change state.
@@ -1521,7 +1523,7 @@ function openXvCalc(k){const d=P.xv[k];if(!d)return;d.elim=d.elim||[];const E=()
  draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();const el=E(),x=b.dataset.x,ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()}}
 function showModal(opts){$('#modal').classList.toggle('pin-top',!!(opts&&opts.pinTop));$('#modal').classList.remove('hidden')}
-function closeModal(){if(document.activeElement)document.activeElement.blur();$('#modal').classList.add('hidden');$('#modal').classList.remove('pin-top');$('#mbox').onclick=null;$('#mbox').classList.remove('help');$('#mbox').innerHTML=''}
+function closeModal(){if(window._genStop){const f=window._genStop;window._genStop=null;f()}if(document.activeElement)document.activeElement.blur();$('#modal').classList.add('hidden');$('#modal').classList.remove('pin-top');$('#mbox').onclick=null;$('#mbox').classList.remove('help');$('#mbox').innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 
 // ---------- Timer ----------
@@ -1588,50 +1590,109 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
 $('#hCont').onclick=()=>go('game');$('#hSel').onclick=()=>go('list');$('#hAdd').onclick=()=>go('add');$('#hHelp').onclick=showHelp;
 $('#lBack').onclick=back;$('#aBack').onclick=back;
 function randomGenSeed(){return String(10000+Math.floor(Math.random()*90000))}
-// v64 generator dialog: mechanic toggles (+ their own die), a plain number seed (+ die), difficulty.
-// The puzzle is fixed by (sorted mechanics, seed, difficulty). Last choices are remembered per device.
+// v65 generator pane: live preview (generated in a Web Worker, stale results ignored), 4 levels, a uniform grid of
+// mechanic chips (unimplemented ones greyed with a "soon" note), seed die + mechanics die. Play opens the previewed puzzle.
 const GEN_PREFS='sdk_gen_prefs';
-function genPrefs(){const g=LS(GEN_PREFS)||{};const ms=(typeof SudokuGen!=='undefined'&&SudokuGen.normMechs)?SudokuGen.normMechs(g.mechs||['killer']):['killer'];return {mechs:ms,diff:['easy','medium','hard'].includes(g.diff)?g.diff:'medium'}}
+const GEN_ALL=[['killer','Killer'],['thermo','Thermo'],['kropki','Kropki'],['xv','XV'],['arrow','Arrow'],['whisper','Whispers'],['renban','Renban'],['parity','Even/odd'],
+ ['palindrome','Palindrome'],['rsl','Region sum'],['zipper','Zipper'],['littlekiller','Little killer'],['sandwich','Sandwich'],['between','Between'],['diagonal','Diagonal'],['antiknight','Anti-knight'],['antiking','Anti-king'],['disjoint','Disjoint']];
+function genPrefs(){const g=LS(GEN_PREFS)||{};const S=typeof SudokuGen!=='undefined'?SudokuGen:null;
+ const ms=S&&S.normMechs?S.normMechs(g.mechs||['killer']):['killer'];
+ // v64 stored 'medium'/'hard' for what are now Hard/Nightmare (same puzzles); v65 stores lv:2 with level names.
+ let d=g.diff;if(g.lv!==2)d={easy:'easy',medium:'hard',hard:'nightmare'}[d]||'hard';
+ return {mechs:ms,diff:['easy','medium','hard','nightmare'].includes(d)?d:'hard'}}
+// Small read-only SVG preview (a simplified copy of the board's look; the full board renderer is tied to the live grid).
+function genPreviewSVG(g){
+ const X=i=>(i%9)*10+5,Y=i=>(i/9|0)*10+5,o=[];
+ o.push('<rect width="90" height="90" fill="#fff"/>');
+ if(g.parity)g.parity.forEach((m,i)=>{if(m==='o')o.push(`<circle cx="${X(i)}" cy="${Y(i)}" r="3.9" fill="#d9dce1"/>`);else if(m==='e')o.push(`<rect x="${X(i)-3.6}" y="${Y(i)-3.6}" width="7.2" height="7.2" fill="#d9dce1"/>`)});
+ const pl=cs=>cs.map(i=>X(i)+','+Y(i)).join(' ');
+ for(const t of g.thermos||[]){o.push(`<polyline points="${pl(t.cells)}" fill="none" stroke="#c9ccd3" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${X(t.cells[0])}" cy="${Y(t.cells[0])}" r="3.9" fill="#c9ccd3"/>`)}
+ for(const w of g.whispers||[])o.push(`<polyline points="${pl(w.cells)}" fill="none" stroke="#5ec38a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`);
+ for(const r of g.renbans||[])o.push(`<polyline points="${pl(r.cells)}" fill="none" stroke="#c4a8f0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`);
+ for(const a of g.arrows||[]){const c=a.cells,b=c[0],n=c[1],dx=X(n)-X(b),dy=Y(n)-Y(b),L=Math.hypot(dx,dy),sx=X(b)+dx/L*3.8,sy=Y(b)+dy/L*3.8;
+  const pts=[sx+','+sy].concat(c.slice(1).map(i=>X(i)+','+Y(i)));const e=c[c.length-1],p=c[c.length-2],ex=X(e)-X(p),ey=Y(e)-Y(p),el=Math.hypot(ex,ey),ux=ex/el,uy=ey/el;
+  o.push(`<circle cx="${X(b)}" cy="${Y(b)}" r="3.8" fill="#fff" stroke="#9aa0a9" stroke-width="0.8"/><polyline points="${pts.join(' ')}" fill="none" stroke="#9aa0a9" stroke-width="0.8"/><polyline points="${X(e)-ux*2-uy*1.6},${Y(e)-uy*2+ux*1.6} ${X(e)},${Y(e)} ${X(e)-ux*2+uy*1.6},${Y(e)-uy*2-ux*1.6}" fill="none" stroke="#9aa0a9" stroke-width="0.8"/>`)}
+ for(let k=1;k<9;k++){const w=k%3?0.3:0.9,c=k%3?'#b8bec8':'#111827';o.push(`<line x1="${k*10}" y1="0" x2="${k*10}" y2="90" stroke="${c}" stroke-width="${w}"/><line x1="0" y1="${k*10}" x2="90" y2="${k*10}" stroke="${c}" stroke-width="${w}"/>`)}
+ const cageOf=Array(81).fill(-1);(g.cages||[]).forEach((c,k)=>c.cells.forEach(i=>cageOf[i]=k));
+ for(let i=0;i<81;i++){const k=cageOf[i];if(k<0)continue;const r=i/9|0,c=i%9,x=c*10,y=r*10,d=1.3,s=[];
+  if(r===0||cageOf[i-9]!==k)s.push([x+d,y+d,x+10-d,y+d]);if(r===8||cageOf[i+9]!==k)s.push([x+d,y+10-d,x+10-d,y+10-d]);
+  if(c===0||cageOf[i-1]!==k)s.push([x+d,y+d,x+d,y+10-d]);if(c===8||cageOf[i+1]!==k)s.push([x+10-d,y+d,x+10-d,y+10-d]);
+  for(const q of s)o.push(`<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="#4b5563" stroke-width="0.35" stroke-dasharray="0.9 0.7"/>`)}
+ for(const c of g.cages||[]){const i=Math.min(...c.cells);o.push(`<text x="${(i%9)*10+1.6}" y="${(i/9|0)*10+3.6}" font-size="2.9" fill="#111827" font-family="system-ui,sans-serif">${c.sum}</text>`)}
+ for(const d of (g.kropki||[]))o.push(`<circle cx="${(X(d.a)+X(d.b))/2}" cy="${(Y(d.a)+Y(d.b))/2}" r="1.35" fill="${d.t==='b'?'#111827':'#fff'}" stroke="#111827" stroke-width="0.35"/>`);
+ for(const d of (g.xv||[])){const x=(X(d.a)+X(d.b))/2,y=(Y(d.a)+Y(d.b))/2;o.push(`<rect x="${x-1.6}" y="${y-1.7}" width="3.2" height="3.4" fill="#fff"/><text x="${x}" y="${y+1.15}" font-size="3.2" text-anchor="middle" font-weight="700" fill="#111827" font-family="system-ui,sans-serif">${d.t.toUpperCase()}</text>`)}
+ (g.givens||[]).forEach((v,i)=>{if(v)o.push(`<text x="${X(i)}" y="${Y(i)+2.3}" font-size="6.4" text-anchor="middle" font-weight="600" fill="#111827" font-family="system-ui,sans-serif">${v}</text>`)});
+ o.push('<rect x="0.45" y="0.45" width="89.1" height="89.1" fill="none" stroke="#111827" stroke-width="0.9"/>');
+ return `<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Puzzle preview">${o.join('')}</svg>`;
+}
+// Generation runs in a Web Worker (tools/gen_worker.js); a busy worker is terminated when a newer request arrives.
+// Without Worker support it falls back to the main thread after a short yield.
+let genW=null,genWBusy=false,genWBroken=false;
+function genRun(req,cb){
+ if(!genWBroken&&typeof Worker!=='undefined'){
+  try{
+   if(genW&&genWBusy){genW.terminate();genW=null}
+   if(!genW){genW=new Worker('tools/gen_worker.js?v='+APP_V);genW.onerror=e=>{e.preventDefault&&e.preventDefault();genWBroken=true;genW=null;genWBusy=false;genRun(req,cb)}}
+   genWBusy=true;genW.onmessage=e=>{genWBusy=false;if(e.data&&e.data.id===req.id)cb(e.data.err?null:e.data.g)};
+   genW.postMessage(req);return;
+  }catch(err){genWBroken=true}
+ }
+ setTimeout(()=>{let g=null;try{g=SudokuGen.generatePuzzle(req.seed,req.level,req.mechs)}catch(e){}cb(g)},30);
+}
+function genStop(){if(genW&&genWBusy){genW.terminate();genW=null;genWBusy=false}}
 function openGenerate(){
  if(typeof SudokuGen==='undefined'||!SudokuGen.generatePuzzle){toast('Generator failed to load');return}
  const pref=genPrefs();let diff=pref.diff;const on=new Set(pref.mechs);
- const M=SudokuGen.MECHS,L=SudokuGen.MECH_LABEL;
- $('#mbox').onclick=null;
- $('#mbox').innerHTML=`<h2>Generate puzzle</h2><p class="muted" style="margin:0 0 10px">The same mechanics, seed and difficulty always make the same puzzle. Difficulty is a rough guide.</p>
- <div class="glabel">Mechanics</div>
- <div class="mechrow"><div class="mechs" role="group" aria-label="Mechanics">${M.map(m=>`<button type="button" class="mchip" data-m="${m}" aria-pressed="false">${L[m]}</button>`).join('')}</div><button type="button" class="gdie" id="gMechDice" aria-label="Random mechanics">🎲</button></div>
- <div class="glabel">Seed</div>
- <div class="seedrow"><input id="gSeed" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" aria-label="Seed"><button type="button" class="gdie" id="gDice" aria-label="New random seed">🎲</button></div>
- <div class="glabel">Difficulty</div>
- <div class="diffs" role="radiogroup" aria-label="Difficulty">${['easy','medium','hard'].map(d=>`<button type="button" data-d="${d}">${d[0].toUpperCase()+d.slice(1)}</button>`).join('')}</div>
- <p class="muted" id="gStatus" style="min-height:20px;margin:0 0 10px"></p>
- <div class="r"><button type="button" class="btn sec" id="gCancel">Cancel</button><button type="button" class="btn" id="gGo">Generate</button></div>`;
- const save=()=>SV(GEN_PREFS,{mechs:M.filter(m=>on.has(m)),diff});
- const paint=()=>{$$('.mechs .mchip').forEach(b=>{const v=on.has(b.dataset.m);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v?'true':'false')});$$('.diffs button').forEach(x=>{x.classList.toggle('on',x.dataset.d===diff);x.setAttribute('aria-checked',x.dataset.d===diff?'true':'false')})};
+ const M=SudokuGen.MECHS,LV=SudokuGen.LEVELS,LL=SudokuGen.LEVEL_LABEL;
+ $('#mbox').onclick=null;$('#mbox').classList.add('genbox');
+ $('#mbox').innerHTML=`<h2>Generate</h2>
+ <div class="gtop"><div class="gprev" id="gPrev" aria-live="polite"><div class="gspin" id="gSpin" aria-hidden="true"></div></div>
+  <div class="gside"><div class="seedrow"><input id="gSeed" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" aria-label="Seed"><button type="button" class="gdie" id="gDice" aria-label="New random seed">🎲</button></div>
+  <div class="ginfo" id="gInfo"></div></div></div>
+ <div class="diffs four" role="radiogroup" aria-label="Difficulty">${LV.map(d=>`<button type="button" role="radio" data-d="${d}">${LL[d]}</button>`).join('')}</div>
+ <div class="mhead"><span class="glabel">Mechanics</span><button type="button" class="gdie sm" id="gMechDice" aria-label="Random mechanics">🎲</button></div>
+ <div class="mgrid" role="group" aria-label="Mechanics">${GEN_ALL.map(([m,l])=>M.includes(m)?`<button type="button" class="mchip" data-m="${m}" aria-pressed="false">${l}</button>`:`<button type="button" class="mchip soon" data-m="${m}" aria-disabled="true" data-l="${l}">${l}</button>`).join('')}</div>
+ <p class="muted gstat" id="gStatus"></p>
+ <div class="r"><button type="button" class="btn sec" id="gCancel">Cancel</button><button type="button" class="btn" id="gGo">Play</button></div>`;
+ const save=()=>SV(GEN_PREFS,{mechs:M.filter(m=>on.has(m)),diff,lv:2});
+ const paint=()=>{$$('.mgrid .mchip:not(.soon)').forEach(b=>{const v=on.has(b.dataset.m);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v?'true':'false')});$$('.diffs button').forEach(x=>{x.classList.toggle('on',x.dataset.d===diff);x.setAttribute('aria-checked',x.dataset.d===diff?'true':'false')})};
  const dropFocus=()=>{const el=document.activeElement;if(el&&el.id==='gSeed')el.blur()};
- $$('.mechs .mchip').forEach(b=>b.onclick=()=>{dropFocus();const m=b.dataset.m;if(on.has(m))on.delete(m);else on.add(m);if(!on.size){on.add('killer');$('#gStatus').textContent='At least one mechanic is needed, so Killer is back on.'}else $('#gStatus').textContent='';paint();save()});
- $('#gMechDice').onclick=()=>{dropFocus();const was=M.filter(m=>on.has(m)).join();let pick=[];for(let k=0;k<20;k++){pick=M.filter(()=>Math.random()<0.5);if(pick.length&&pick.join()!==was)break}if(!pick.length)pick=['killer'];on.clear();pick.forEach(m=>on.add(m));$('#gStatus').textContent='';paint();save()};
+ const st=(t)=>{$('#gStatus').textContent=t||''};
+ // ---- live preview state
+ let reqId=0,timer=0,cur=null,want='',playWhenReady=false,alive=true;
+ const recipe=()=>({seed:($('#gSeed').value||'').trim()||'0',level:diff,mechs:M.filter(m=>on.has(m))});
+ const keyOf=r=>r.mechs.join('+')+'|'+r.seed.replace(/^0+(?=\d)/,'')+'|'+r.level;
+ const spin=v=>{$('#gSpin').classList.toggle('on',v);$('#gPrev').classList.toggle('busy',v)};
+ const show=g=>{const old=$('#gPrev').querySelector('svg');if(old)old.remove();$('#gPrev').insertAdjacentHTML('afterbegin',genPreviewSVG(g));
+  const n=g.givens.filter(Boolean).length;$('#gInfo').innerHTML=`<b>${esc(LL[g.level]||g.level)}</b> · ${esc(g.mechs.map(m=>SudokuGen.MECH_LABEL[m]).join('+'))}<br>${n} given${n===1?'':'s'}`};
+ const run=()=>{clearTimeout(timer);timer=0;const r=recipe();want=keyOf(r);const id=++reqId;spin(true);
+  genRun({id,seed:r.seed,level:r.level,mechs:r.mechs},g=>{if(!alive||id!==reqId)return;spin(false);
+   if(!g){st('Could not generate that one. Try another seed.');playWhenReady=false;$('#gGo').disabled=false;return}
+   cur={key:want,g};show(g);if(playWhenReady)play()})};
+ const later=ms=>{clearTimeout(timer);want='';spin(true);timer=setTimeout(run,ms)};
+ const play=()=>{
+  if(!cur||cur.key!==keyOf(recipe())||timer){playWhenReady=true;$('#gGo').disabled=true;st('Generating…');if(timer||!want||want!==keyOf(recipe()))run();return}
+  const g=cur.g,r=parsePuzzle(g.text);if(!r.p){st('Could not open that puzzle. Try another seed.');return}
+  const p=r.p;p.generated={seed:g.seed,difficulty:g.level,mechs:g.mechs.slice(),ms:Math.round(g.ms)};
+  alive=false;DB[p.id]=p;saveNow();closeModal();openPuzzle(p.id)};
+ window._genStop=()=>{alive=false;clearTimeout(timer);genStop();$('#mbox').classList.remove('genbox')};
+ $$('.mgrid .mchip').forEach(b=>b.onclick=()=>{dropFocus();
+  if(b.classList.contains('soon')){st(b.dataset.l+' is coming soon.');b.classList.add('tapped');b.textContent='Soon';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('tapped');b.textContent=b.dataset.l},1200);return}
+  const m=b.dataset.m;if(on.has(m))on.delete(m);else on.add(m);if(!on.size){on.add('killer');st('At least one mechanic is needed, so Killer is back on.')}else st('');paint();save();later(1000)});
+ // Mechanics die: 1–3 of the implemented mechanics, different from the current set.
+ $('#gMechDice').onclick=()=>{dropFocus();const was=M.filter(m=>on.has(m)).join();let pick=[];for(let k=0;k<20;k++){const n=1+Math.floor(Math.random()*3);pick=M.slice().sort(()=>Math.random()-0.5).slice(0,n);pick=M.filter(m=>pick.includes(m));if(pick.join()!==was)break}
+  on.clear();pick.forEach(m=>on.add(m));st('');paint();save();run()};
  $('#gSeed').value=randomGenSeed();
  // The die never focuses the field, so the iOS keyboard only appears when the field itself is tapped.
- $('#gDice').onclick=()=>{dropFocus();$('#gSeed').value=randomGenSeed()};
- $$('.diffs button').forEach(b=>b.onclick=()=>{dropFocus();diff=b.dataset.d;paint();save()});
+ $('#gDice').onclick=()=>{dropFocus();$('#gSeed').value=randomGenSeed();st('');run()};
+ $('#gSeed').oninput=()=>{st('');later(700)};
+ $('#gSeed').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();dropFocus();run()}};
+ $$('.diffs button').forEach(b=>b.onclick=()=>{dropFocus();if(diff===b.dataset.d)return;diff=b.dataset.d;paint();save();st('');run()});
  $('#gCancel').onclick=closeModal;
- $('#gGo').onclick=()=>{
-  dropFocus();
-  const seed=($('#gSeed').value||'').trim()||randomGenSeed();$('#gSeed').value=seed;
-  const mechs=M.filter(m=>on.has(m));save();
-  $('#gStatus').textContent='Generating…';$('#gGo').disabled=true;
-  setTimeout(()=>{
-   try{
-    const g=SudokuGen.generatePuzzle(seed,diff,mechs);
-    const r=parsePuzzle(g.text);if(!r.p)throw new Error((r.errs||[])[0]||'parse');
-    const p=r.p;p.generated={seed:g.seed,difficulty:g.difficulty,mechs:g.mechs.slice(),ms:Math.round(g.ms)};
-    DB[p.id]=p;saveNow();closeModal();openPuzzle(p.id);
-   }catch(err){$('#gStatus').textContent='Could not generate a puzzle. Try another seed.';$('#gGo').disabled=false}
-  },40);
- };
+ $('#gGo').onclick=()=>{dropFocus();save();play()};
  paint();
  showModal({pinTop:true});
+ run();
 }
 if($('#bGen'))$('#bGen').onclick=openGenerate;
 
@@ -1753,7 +1814,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=64;
+const APP_V=65;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

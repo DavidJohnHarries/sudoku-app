@@ -295,3 +295,13 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - Puzzles that share a name are shown as `Name`, `Name #2`, `Name #3` in the order they were added.
 - `node tools/check_dupes.js candidate.txt [more.txt] [--against dir-or-file]` reports exact matches (same givens and constraints), the same solution (also rotated or reflected), the same constraint layout, or just the same name, against every puzzle file in `puzzles/`. `--all` checks the repo's files against each other. Run it before adding any new puzzle.
 - Names in the text format keep `#`: `name Generated #57960 · Killer` round-trips through copy/paste.
+
+## v65: Generator v3 – live preview, four levels, more mechanics
+- Levels: Easy, Medium (new), Hard (was v64 Medium) and Nightmare (was v64 Hard). A v64 recipe gives the same puzzle under its new level name (internally Hard still uses the v64 `medium` recipe key and Nightmare the v64 `hard` key). A remembered v64 setting is migrated the same way.
+- Medium keeps about 16 givens and must be solvable without guessing by the in-app solver's propagation (singles, cage sums, thermo order, dot/XV/whisper pairs, renban windows, arrow sums). Easy with any v65 mechanic gets the same no-guess rule; v64 Easy recipes are unchanged.
+- The name carries the level: `Generated #36477 · Hard · Thermo+Kropki+XV`. Long names step the header font down (to 11px at most) and may use three lines instead of being cut off.
+- New mechanics in generation and in the solver: Arrow (1-cell circle, 2–3 cell shaft), German whispers, Renban and Even/odd. Kropki, XV, whisper and renban clues are drawn from the solved grid; not every possible clue is shown.
+- The pane shows 18 mechanic buttons in a uniform 3-column grid. The ten not generated yet (Palindrome, Region sum, Zipper, Little killer, Sandwich, Between, Diagonal, Anti-knight, Anti-king, Disjoint) are greyed; tapping one says “coming soon”. The mechanics 🎲 picks 1–3 implemented mechanics.
+- Live preview: opening the pane picks a random seed and shows a small read-only preview of the puzzle. Any change regenerates it: difficulty and both dice at once, mechanic toggles after 1 s without another tap, seed typing after 0.7 s. Generation runs in a Web Worker (`tools/gen_worker.js`, falls back to the main thread); a newer request terminates a busy worker and stale results are ignored. A small spinner shows while it works. Play opens exactly the previewed puzzle without generating it again.
+- The descriptive text at the top of the pane is gone.
+- Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
