@@ -1,0 +1,39 @@
+SUDOKU v1
+name Target Locked
+# Author: Garizon
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000M9N
+# Source: https://sudokupad.app/vzrjagozme
+# Stars: 2 (LMD official); Rating: 97%; Solves: 196 (as of 4 Dec 2026)
+# Rules: normal sudoku; German whispers (green lines): adjacent digits differ by at least 5; renban (purple loops): the digits form a set of non-repeating consecutive digits in any order; white dots: the two digits are consecutive; X: the two digits sum to 10; V: the two digits sum to 5. No negative constraint is stated.
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 695381724 782954631 431672895 168249357 973815462 524736918 859167243 346528179 217493586
+whisper r6c3 r7c3 r7c4 r7c5
+whisper r7c3 r8c2
+whisper r4c7 r3c7 r3c6 r3c5
+whisper r3c7 r2c8
+whisper r5c7 r6c7 r7c7 r8c8
+whisper r7c7 r7c6
+whisper r5c3 r4c3 r3c3 r3c4
+whisper r3c3 r2c2
+whisper r1c4 r1c5 r1c6
+whisper r4c9 r5c9 r6c9
+whisper r9c4 r9c5 r9c6
+whisper r9c5 r8c5
+renban r8c1 r8c2 r9c2 r9c1
+renban r8c8 r8c9 r9c9 r9c8
+renban r1c8 r1c9 r2c9 r2c8
+renban r1c1 r1c2 r2c2 r2c1
+kropki w r3c4 r3c5
+kropki w r7c5 r7c6
+kropki w r5c3 r6c3
+kropki w r4c7 r5c7
+kropki w r1c1 r2c1
+kropki w r8c1 r9c1
+kropki w r2c1 r2c2
+kropki w r9c1 r9c2
+xv v r4c5 r5c5
+xv x r4c1 r5c1
+xv x r4c4 r5c4
+tip Start with the 5s. On a whisper (green) line every neighbour differs by 5 or more, so each cell is 1–4 or 6–9: no green cell can be a 5. An X cannot be 5+5, so the X cells r4c1, r5c1, r4c4, r5c4 are never 5, and a V is 1+4 or 2+3, so r4c5 and r5c5 are both from 1–4. Now ask where each box can put its 5. In box 2, row 1 (r1c4–r1c6) and row 3 (r3c4–r3c6) are all green, so its 5 is in row 2, among r2c4–r2c6. In box 8, rows 7 and 9 are green and so is r8c5, so its 5 is r8c4 or r8c6.
+tip Look at the four corner loops (renban: four consecutive digits). In the left corners the dots r1c1–r2c1–r2c2 and r8c1–r9c1–r9c2 make r2c1 and r9c1 the middle of three consecutive digits, so neither of them is a 1 or a 9. The useful fact is about 5s: none of the corner-loop cells r1c1, r1c2, r1c9, r9c1, r9c2, r9c9 can be a 5. For example a 5 in r1c1 uses up row 1's 5, so the 5s of columns 3 and 7 (which can only be in rows 1 and 9) are forced into r9c3 and r9c7, two 5s in row 9; a 5 in r1c9 forces the same r9c3 and r9c7 clash. The other corner cells fail in the same way (the solver confirms each one).
+tip With those six corners removed, row 1 can only hold its 5 at r1c3 or r1c7, row 9 at r9c3 or r9c7, and columns 3 and 7 can only hold theirs in rows 1 and 9. So the 5s there are either r1c3 and r9c7, or r1c7 and r9c3. The second pair is impossible (a 5 in r1c7 or in r9c3 leaves no solution), so r1c3 = 5 and r9c7 = 5. Box 3 then cannot use r1c7 and its 5 must be r3c9. Those three 5s break the grid open: the green lines and the dots next to them now give you the neighbouring cells one after another.

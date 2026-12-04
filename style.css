@@ -68,15 +68,24 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .mn.m6{--mn-size:19}
 .mn.m7,.mn.m8,.mn.m9{--mn-size:16}
 /* Mode bar (v15): a compact segmented control + a Multi toggle, deliberately unlike the big white
-   number keys — grey track, short, small icon beside a text label, active segment raised in white. */
+   number keys — grey track, short, small icon beside a text label, active segment raised in white.
+   v67: Colour/Letter is a fixed narrow icon button (no text), so the three labelled modes get the leftover width and stay untruncated at 375. */
 .modebar{display:flex;gap:8px;align-items:stretch;margin:10px 0 8px}
-.modes{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#d9dde3;border-radius:21px;padding:3px;min-width:0}
-.modes button{height:36px;border-radius:18px;background:transparent;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 2px;color:#4b5563;font-size:13px;font-weight:600;line-height:1;min-width:0;white-space:nowrap}
+.modes{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 46px;gap:2px;background:#d9dde3;border-radius:21px;padding:3px;min-width:0}
+.modes button{height:36px;border-radius:18px;background:transparent;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 2px;color:#4b5563;font-size:13px;font-weight:600;line-height:1;min-width:0;white-space:nowrap}
 .modes button.on{background:#fff;color:#1e3a8a;box-shadow:0 1px 3px #0003}
-.modes .ml{overflow:hidden;text-overflow:ellipsis}
+.modes .ml{overflow:visible;text-overflow:clip}
 .mi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;font-weight:700}
 .mi.mv{font-size:11px}.mi.mc{font-size:6.5px;line-height:1.05;text-align:left;align-items:flex-start;justify-content:flex-start;padding:1.5px 2px;letter-spacing:-.02em}.mi.mm{font-size:8px;letter-spacing:-.03em}
-.mi.mk{box-shadow:none;border-radius:50%;width:15px;height:15px;background:conic-gradient(#f87171 0 33%,#4ade80 0 66%,#60a5fa 0)}
+/* v67: Colour/Letter button = two icons side by side. The active submode (data-sub) is large and bright, the other ~55% and dimmed; sizes/opacity transition in 150 ms. */
+.modes button[data-m="k"]{width:46px;min-width:46px;padding:0;gap:0}
+.kic{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:28px}
+.ki{flex:none;display:inline-flex;align-items:center;justify-content:center;transition:width .15s ease,height .15s ease,font-size .15s ease,opacity .15s ease,border-radius .15s ease;width:12px;height:12px;opacity:.45}
+.ki.kcol{border-radius:50%;background:conic-gradient(from 30deg,#fca5a5 0 25%,#fde047 0 50%,#86efac 0 75%,#93c5fd 0);box-shadow:0 0 0 1px #0003}
+.ki.klet{border-radius:3px;background:#9d174d;color:#fff;font-weight:700;font-size:8px;line-height:1;box-shadow:none}
+.modes button[data-sub="k"] .ki.kcol,.modes button[data-sub="l"] .ki.klet{width:22px;height:22px;opacity:1}
+.modes button[data-sub="l"] .ki.klet{border-radius:5px;font-size:14px}
+@media (prefers-reduced-motion:reduce){.ki{transition:none}}
 .modebar .multi{flex:none;height:42px;border-radius:21px;padding:0 12px 0 10px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:transparent;color:#4b5563;box-shadow:inset 0 0 0 2px #c3c8d0}
 .mbx{display:inline-block;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;position:relative}
 .modebar .multi.on{background:#f59e0b;color:#111827;box-shadow:none}
