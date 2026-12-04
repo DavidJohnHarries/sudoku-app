@@ -71,7 +71,7 @@ cage 8 r8c9 r9c9
 cage 4 r9c3`;
 
 // ---------- Puzzle format (see README) ----------
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],renbans:[],rsls:[],zippers:[],palindromes:[],kropki:[],kropkiNeg:false,xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now()}}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],renbans:[],rsls:[],zippers:[],palindromes:[],kropki:[],kropkiNeg:false,xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -88,7 +88,7 @@ function parsePuzzle(text){
   const toks=rest.split(/\s+/).filter(Boolean);
   const grabGrid=()=>{let s=rest;while(s.replace(/[\s|]/g,'').length<81&&i+1<lines.length&&/^[\s.0-9|]+$/.test(lines[i+1])&&lines[i+1].trim()){i++;s+=lines[i]}return parseGrid81(s)};
   if(kw==='tip'){const t=raw.trim().slice(3).trim();if(t)p.tips.push(t);continue} // v28: tips keep the full raw text, '#' included
-  if(kw==='name')p.name=rest||p.name;
+  if(kw==='name'){const nm=raw.trim().slice(4).trim();p.name=nm||rest||p.name} // v64: names keep '#' (e.g. 'Generated #57960 · Killer')
   else if(kw==='givens'||kw==='values'||kw==='solution'){const g=grabGrid();if(!g){errs.push(`Line ${ln}: ${kw} needs 81 characters of 1-9 or . (0 also = empty)`);continue}if(kw==='givens')p.givens=g;else if(kw==='values')p.v=g;else p.sol=g}
   else if(kw==='cage'){let sum=null,cells;
    if(!toks.length){errs.push(`Line ${ln}: expected "cage SUM r1c1 r1c2 ..." or "cage r1c1 r1c2 ..." (no total)`);continue}
@@ -401,7 +401,7 @@ function calcTarget(){
 // ---------- Storage ----------
 let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
 if(!Object.keys(DB).length){const {p}=parsePuzzle(SAMPLE);DB[p.id]=p;curId=p.id}
-for(const p of Object.values(DB)){p.author=p.author||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=p.thermos||[];p.whispers=p.whispers||[];p.renbans=(p.renbans||[]).map(r=>({cells:r.cells,elim:r.elim||[]}));p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
+for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=p.thermos||[];p.whispers=p.whispers||[];p.renbans=(p.renbans||[]).map(r=>({cells:r.cells,elim:r.elim||[]}));p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
 if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
 let P=DB[curId];
 let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
@@ -1556,13 +1556,14 @@ function puzzleFingerprint(p){
  const pack=(arr,fn)=>(arr||[]).map(fn).sort();
  return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,cells),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,cells),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV});
 }
+// v64: puzzles that share a name are numbered by when they were added: "Name", "Name #2", "Name #3".
+function addedAt(p){return (p&&(p.added||p.updated))||0}
 function displayName(p,all){
- const name=String(p&&p.name||'Untitled').trim()||'Untitled';
- const others=(all||Object.values(DB)).filter(q=>q&&q!==p&&String(q.name||'').trim().toLowerCase()===name.toLowerCase());
- if(!others.length)return name;
- if(p.author)return name+' · '+p.author;
- const when=p.updated?new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
- return when?name+' · '+when:name;
+ const name=String(p&&p.name||'Untitled').trim()||'Untitled',key=name.toLowerCase();
+ const same=(all||Object.values(DB)).filter(q=>q&&String(q.name||'').trim().toLowerCase()===key);
+ if(same.length<2)return name;
+ same.sort((a,b)=>addedAt(a)-addedAt(b)||String(a.id).localeCompare(String(b.id)));
+ const k=same.indexOf(p);return k>0?name+' #'+(k+1):name;
 }
 function listRank(p){const s=statusOf(p);return s==='prog'?0:(s==='new'&&p.catalog)?1:s==='new'?2:3}
 function cmpList(a,b){const d=listRank(a)-listRank(b);return d||((b.updated||0)-(a.updated||0))}
@@ -1587,37 +1588,50 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
 $('#hCont').onclick=()=>go('game');$('#hSel').onclick=()=>go('list');$('#hAdd').onclick=()=>go('add');$('#hHelp').onclick=showHelp;
 $('#lBack').onclick=back;$('#aBack').onclick=back;
 function randomGenSeed(){return String(10000+Math.floor(Math.random()*90000))}
+// v64 generator dialog: mechanic toggles (+ their own die), a plain number seed (+ die), difficulty.
+// The puzzle is fixed by (sorted mechanics, seed, difficulty). Last choices are remembered per device.
+const GEN_PREFS='sdk_gen_prefs';
+function genPrefs(){const g=LS(GEN_PREFS)||{};const ms=(typeof SudokuGen!=='undefined'&&SudokuGen.normMechs)?SudokuGen.normMechs(g.mechs||['killer']):['killer'];return {mechs:ms,diff:['easy','medium','hard'].includes(g.diff)?g.diff:'medium'}}
 function openGenerate(){
- if(typeof SudokuGen==='undefined'||!SudokuGen.generateKillerPuzzle){toast('Generator failed to load');return}
- let diff='medium';
+ if(typeof SudokuGen==='undefined'||!SudokuGen.generatePuzzle){toast('Generator failed to load');return}
+ const pref=genPrefs();let diff=pref.diff;const on=new Set(pref.mechs);
+ const M=SudokuGen.MECHS,L=SudokuGen.MECH_LABEL;
  $('#mbox').onclick=null;
- $('#mbox').innerHTML=`<h2>Generate puzzle</h2><p class="muted" style="margin:0 0 10px">A first prototype: killer cages only, from a seed. The same seed and difficulty always make the same puzzle. Difficulty is a rough guide.</p>
- <div class="muted" style="font-weight:700;margin-bottom:4px">Seed</div>
- <div class="seedrow"><input id="gSeed" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Seed"><button type="button" id="gDice" aria-label="New random seed">🎲</button></div>
- <div class="muted" style="font-weight:700;margin-bottom:4px">Difficulty</div>
- <div class="diffs" role="radiogroup" aria-label="Difficulty"><button type="button" data-d="easy">Easy</button><button type="button" data-d="medium" class="on">Medium</button><button type="button" data-d="hard">Hard</button></div>
+ $('#mbox').innerHTML=`<h2>Generate puzzle</h2><p class="muted" style="margin:0 0 10px">The same mechanics, seed and difficulty always make the same puzzle. Difficulty is a rough guide.</p>
+ <div class="glabel">Mechanics</div>
+ <div class="mechrow"><div class="mechs" role="group" aria-label="Mechanics">${M.map(m=>`<button type="button" class="mchip" data-m="${m}" aria-pressed="false">${L[m]}</button>`).join('')}</div><button type="button" class="gdie" id="gMechDice" aria-label="Random mechanics">🎲</button></div>
+ <div class="glabel">Seed</div>
+ <div class="seedrow"><input id="gSeed" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" aria-label="Seed"><button type="button" class="gdie" id="gDice" aria-label="New random seed">🎲</button></div>
+ <div class="glabel">Difficulty</div>
+ <div class="diffs" role="radiogroup" aria-label="Difficulty">${['easy','medium','hard'].map(d=>`<button type="button" data-d="${d}">${d[0].toUpperCase()+d.slice(1)}</button>`).join('')}</div>
  <p class="muted" id="gStatus" style="min-height:20px;margin:0 0 10px"></p>
  <div class="r"><button type="button" class="btn sec" id="gCancel">Cancel</button><button type="button" class="btn" id="gGo">Generate</button></div>`;
+ const save=()=>SV(GEN_PREFS,{mechs:M.filter(m=>on.has(m)),diff});
+ const paint=()=>{$$('.mechs .mchip').forEach(b=>{const v=on.has(b.dataset.m);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v?'true':'false')});$$('.diffs button').forEach(x=>{x.classList.toggle('on',x.dataset.d===diff);x.setAttribute('aria-checked',x.dataset.d===diff?'true':'false')})};
+ const dropFocus=()=>{const el=document.activeElement;if(el&&el.id==='gSeed')el.blur()};
+ $$('.mechs .mchip').forEach(b=>b.onclick=()=>{dropFocus();const m=b.dataset.m;if(on.has(m))on.delete(m);else on.add(m);if(!on.size){on.add('killer');$('#gStatus').textContent='At least one mechanic is needed, so Killer is back on.'}else $('#gStatus').textContent='';paint();save()});
+ $('#gMechDice').onclick=()=>{dropFocus();const was=M.filter(m=>on.has(m)).join();let pick=[];for(let k=0;k<20;k++){pick=M.filter(()=>Math.random()<0.5);if(pick.length&&pick.join()!==was)break}if(!pick.length)pick=['killer'];on.clear();pick.forEach(m=>on.add(m));$('#gStatus').textContent='';paint();save()};
  $('#gSeed').value=randomGenSeed();
- $('#gDice').onclick=()=>{$('#gSeed').value=randomGenSeed();$('#gSeed').focus()};
- $$('.diffs button').forEach(b=>b.onclick=()=>{diff=b.dataset.d;$$('.diffs button').forEach(x=>x.classList.toggle('on',x.dataset.d===diff))});
+ // The die never focuses the field, so the iOS keyboard only appears when the field itself is tapped.
+ $('#gDice').onclick=()=>{dropFocus();$('#gSeed').value=randomGenSeed()};
+ $$('.diffs button').forEach(b=>b.onclick=()=>{dropFocus();diff=b.dataset.d;paint();save()});
  $('#gCancel').onclick=closeModal;
  $('#gGo').onclick=()=>{
-  const seed=($('#gSeed').value||'').trim()||randomGenSeed();
+  dropFocus();
+  const seed=($('#gSeed').value||'').trim()||randomGenSeed();$('#gSeed').value=seed;
+  const mechs=M.filter(m=>on.has(m));save();
   $('#gStatus').textContent='Generating…';$('#gGo').disabled=true;
   setTimeout(()=>{
    try{
-    const g=SudokuGen.generateKillerPuzzle(seed,diff);
-    const p=blankPuzzle(g.name);
-    p.givens=g.givens.slice();p.sol=g.sol.slice();
-    p.cages=g.cages.map(c=>({sum:c.sum,cells:c.cells.slice(),elim:[]}));
-    p.tips=g.tips.slice();p.generated={seed:g.seed,difficulty:g.difficulty};
+    const g=SudokuGen.generatePuzzle(seed,diff,mechs);
+    const r=parsePuzzle(g.text);if(!r.p)throw new Error((r.errs||[])[0]||'parse');
+    const p=r.p;p.generated={seed:g.seed,difficulty:g.difficulty,mechs:g.mechs.slice(),ms:Math.round(g.ms)};
     DB[p.id]=p;saveNow();closeModal();openPuzzle(p.id);
    }catch(err){$('#gStatus').textContent='Could not generate a puzzle. Try another seed.';$('#gGo').disabled=false}
   },40);
  };
+ paint();
  showModal({pinTop:true});
- setTimeout(()=>{const el=$('#gSeed');if(el)el.focus()},50);
 }
 if($('#bGen'))$('#bGen').onclick=openGenerate;
 
@@ -1739,7 +1753,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=63;
+const APP_V=64;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

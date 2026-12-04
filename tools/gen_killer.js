@@ -1,4 +1,6 @@
-// v60 killer-cage generator. Deterministic from a seed (mulberry32). Works in the browser and in Node.
+// Puzzle generator (v60 killer cages; v64 mechanics: killer, thermo, kropki, XV). Deterministic for
+// (sorted mechanics, seed, difficulty) via mulberry32 seeded from a hash of that canonical string.
+// Works in the browser (global SudokuGen) and in Node (module.exports).
 (function(root){
 function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function seedToU32(s){s=String(s==null?'':s).trim();if(!s)return 1;if(/^\d+$/.test(s)){let x=0;for(const ch of s)x=(x*10+(ch|0))>>>0;return x||1}let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0)||1}
@@ -101,49 +103,177 @@ function dropCellFromCages(cages,i){
 }
 function retotal(cages,sol){for(const c of cages)c.sum=c.cells.reduce((s,i)=>s+sol[i],0);return cages}
 
-const DIFF={
- easy:{maxSize:3,stop:0.35,targetGivens:16,oneCellToGiven:true},
- medium:{maxSize:4,stop:0.22,targetGivens:6,oneCellToGiven:true},
- hard:{maxSize:5,stop:0.12,targetGivens:0,oneCellToGiven:false}
-};
 
-function generateKillerPuzzle(seed,difficulty){
- const t0=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
- const diffKey=(difficulty||'medium').toLowerCase();
- const cfg=DIFF[diffKey]||DIFF.medium;
- const rng=mulberry32(seedToU32(seed));
- const sol=genSolution(rng);
- let cages=partitionCages(rng,sol,cfg.maxSize,cfg.stop);
- // Start with every cell given, then drop givens in shuffled order while the
- // puzzle stays (provably) unique. This keeps each uniqueness check small.
- const givens=sol.slice();
- const order=shuffle(rng,[...Array(81).keys()]);
- const floor=cfg.targetGivens||0;
- for(const i of order){
-  if(givens.filter(Boolean).length<=floor)break;
-  if(!givens[i])continue;
-  givens[i]=0;
-  const u=countKiller(givens,cages,2,150000);
-  if(u.n>1||u.capped)givens[i]=sol[i];
- }
- if(cfg.oneCellToGiven){
-  const kept=[];
-  for(const c of cages){
-   if(c.cells.length===1){const i=c.cells[0];if(!givens[i])givens[i]=sol[i];continue}
-   kept.push(c);
+// Fold most 1-cell cages into a neighbouring cage (no repeated digit, at most one cell over the size cap).
+function mergeSingles(rng,cages,sol,share){
+ if(!share)return cages;
+ const cageOf=Array(81).fill(-1);cages.forEach((c,k)=>c.cells.forEach(i=>cageOf[i]=k));
+ const dead=new Set();
+ for(let k=0;k<cages.length;k++){const c=cages[k];if(c.cells.length!==1||rng()>share)continue;const i=c.cells[0];
+  const opts=shuffle(rng,adj(i)).map(j=>cageOf[j]).filter(o=>o>=0&&o!==k&&!dead.has(o)&&cages[o].cells.length<6&&!cages[o].cells.some(x=>sol[x]===sol[i]));
+  if(!opts.length)continue;const o=opts[0];cages[o].cells.push(i);cages[o].cells.sort((a,b)=>a-b);cageOf[i]=o;dead.add(k)}
+ return retotal(cages.filter((c,k)=>!dead.has(k)),sol);
+}
+const MECHS=['killer','thermo','kropki','xv'];
+const MECH_LABEL={killer:'Killer',thermo:'Thermo',kropki:'Kropki',xv:'XV'};
+function normMechs(m){const s=new Set((m||[]).map(x=>String(x).toLowerCase()).filter(x=>MECHS.includes(x)));if(!s.size)s.add('killer');return MECHS.filter(x=>s.has(x))}
+function normSeed(seed){let s=String(seed==null?'':seed).trim();if(/^\d+$/.test(s))s=String(s.replace(/^0+(?=\d)/,''));return s||'0'}
+function hashStr(str){let h=2166136261;for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return(h>>>0)||1}
+function canonical(seed,difficulty,mechs){return 'v2|'+normMechs(mechs).join('+')+'|'+normSeed(seed)+'|'+String(difficulty||'medium').toLowerCase()}
+
+// ---- generic solution counter: givens + cages + thermos + kropki (w/b) + XV (x/v); no negative constraints
+const PAIR_OK={w:(a,b)=>Math.abs(a-b)===1,b:(a,b)=>a===2*b||b===2*a,x:(a,b)=>a+b===10,v:(a,b)=>a+b===5};
+const PAIR_MASK={};for(const t in PAIR_OK){PAIR_MASK[t]=[0];for(let v=1;v<=9;v++){let m=0;for(let d=1;d<=9;d++)if(PAIR_OK[t](v,d))m|=1<<d;PAIR_MASK[t].push(m)}}
+const PAIR_STATIC={};for(const t in PAIR_OK){let m=0;for(let v=1;v<=9;v++)if(PAIR_MASK[t][v])m|=1<<v;PAIR_STATIC[t]=m}
+const LOW=new Int8Array(1024),HIGH=new Int8Array(1024),GT=new Int16Array(11),LT=new Int16Array(11);
+for(let m=1;m<1024;m++){let l=0,h=0;for(let d=1;d<=9;d++)if(m&(1<<d)){if(!l)l=d;h=d}LOW[m]=l;HIGH[m]=h}
+for(let k=0;k<=10;k++){let g=0,l=0;for(let d=1;d<=9;d++){if(d>k)g|=1<<d;if(d<k)l|=1<<d}GT[k]=g;LT[k]=l}
+const RANGE=(lo,hi)=>{let m=0;for(let d=Math.max(1,lo);d<=Math.min(9,hi);d++)m|=1<<d;return m};
+const PAIR_UNION={};for(const t in PAIR_MASK){const u=new Int16Array(1024);for(let m=1;m<1024;m++){let x=0;for(let d=1;d<=9;d++)if(m&(1<<d))x|=PAIR_MASK[t][d];u[m]=x}PAIR_UNION[t]=u}
+const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push([...Array(9)].map((_,j)=>k*9+j));HOUSES.push([...Array(9)].map((_,j)=>j*9+k));HOUSES.push([...Array(9)].map((_,j)=>(((k/3|0)*3+(j/3|0))*9+(k%3)*3+j%3)))}
+// Constraint-propagating solution counter: givens, killer cages, thermos, kropki (w/b), XV (x/v); no negative constraints.
+// Each node propagates singles, hidden singles, pair/thermo arc consistency and cage-sum bounds to a fixpoint.
+function countSolutions(P,limit,nodeCap){
+ limit=limit||2;nodeCap=nodeCap||20000;
+ const cages=(P.cages||[]).filter(c=>c.cells.length),thermos=P.thermos||[],pairs=(P.kropki||[]).concat(P.xv||[]);
+ const peerSet=Array.from({length:81},()=>new Set());
+ for(const h of HOUSES)for(const i of h)for(const j of h)if(i!==j)peerSet[i].add(j);
+ for(const c of cages)for(const i of c.cells)for(const j of c.cells)if(i!==j)peerSet[i].add(j);
+ const peers=peerSet.map(s=>Int16Array.from(s));
+ const edges=[];for(const th of thermos)for(let k=1;k<th.cells.length;k++)edges.push(th.cells[k-1],th.cells[k]);
+ const PA=Int16Array.from(pairs.map(q=>q.a)),PB=Int16Array.from(pairs.map(q=>q.b)),PU=pairs.map(q=>PAIR_UNION[q.t]);
+ const c0=new Int16Array(81);
+ for(let i=0;i<81;i++)c0[i]=P.givens[i]?(1<<P.givens[i]):1022;
+ for(const th of thermos){const L=th.cells.length;th.cells.forEach((i,k)=>{c0[i]&=RANGE(k+1,9-(L-1-k))})}
+ function prop(c){
+  for(;;){
+   let ch=false;
+   for(let i=0;i<81;i++){const m=c[i];if(!m)return false;if((m&(m-1))===0){const pp=peers[i];for(let k=0;k<pp.length;k++){const j=pp[k];if(c[j]&m){const n=c[j]&~m;if(!n)return false;c[j]=n;ch=true}}}}
+   for(let h=0;h<27;h++){const H=HOUSES[h];let once=0,twice=0;for(let k=0;k<9;k++){const m=c[H[k]];twice|=once&m;once|=m}
+    if(once!==1022)return false;const hs=once&~twice;if(hs){for(let k=0;k<9;k++){const i=H[k],m=c[i]&hs;if(m&&c[i]!==m){if(m&(m-1))return false;c[i]=m;ch=true}}}}
+   for(let k=0;k<PA.length;k++){const a=PA[k],b=PB[k],U=PU[k];const na=c[a]&U[c[b]];if(na!==c[a]){if(!na)return false;c[a]=na;ch=true}const nb=c[b]&U[c[a]];if(nb!==c[b]){if(!nb)return false;c[b]=nb;ch=true}}
+   for(let k=0;k<edges.length;k+=2){const a=edges[k],b=edges[k+1];const nb=c[b]&GT[LOW[c[a]]];if(nb!==c[b]){if(!nb)return false;c[b]=nb;ch=true}const na=c[a]&LT[HIGH[c[b]]];if(na!==c[a]){if(!na)return false;c[a]=na;ch=true}}
+   for(const cg of cages){if(cg.sum==null)continue;let mn=0,mx=0;const cs=cg.cells;for(let k=0;k<cs.length;k++){mn+=LOW[c[cs[k]]];mx+=HIGH[c[cs[k]]]}
+    if(mn>cg.sum||mx<cg.sum)return false;
+    for(let k=0;k<cs.length;k++){const i=cs[k],m=c[i],lo=cg.sum-(mx-HIGH[m]),hi=cg.sum-(mn-LOW[m]);const n=m&RANGE(lo,hi);if(n!==m){if(!n)return false;c[i]=n;ch=true}}}
+   if(!ch)return true;
   }
-  cages=kept;
  }
- cages=cages.filter(c=>c.cells.some(i=>!givens[i]));
- cages=retotal(cages,sol);
- const t1=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
- const label=seed==null||String(seed).trim()===''?'0':String(seed).trim();
- const name='Generated #'+(label.length>24?label.slice(0,24)+'…':label);
- const tips=['This puzzle was generated from seed '+label+' ('+diffKey+', rough difficulty).'];
- return {seed:label,difficulty:diffKey,name,givens,sol,cages,tips,ms:t1-t0};
+ let found=0,nodes=0,capped=false;
+ function search(c){
+  if(found>=limit||capped)return;
+  if(++nodes>nodeCap){capped=true;return}
+  if(!prop(c))return;
+  let best=-1,bn=10;
+  for(let i=0;i<81;i++){const n=bitCount(c[i]);if(n>1&&n<bn){bn=n;best=i;if(n===2)break}}
+  if(best<0){found++;return}
+  const m=c[best];
+  for(let d=1;d<=9;d++){if(!(m&(1<<d)))continue;const c2=c.slice();c2[best]=1<<d;search(c2);if(found>=limit||capped)return}
+ }
+ search(c0);
+ return {n:capped?Math.max(found,2):found,capped,nodes};
 }
 
-const api={mulberry32,seedToU32,generateKillerPuzzle,countKiller,DIFF};
+// ---- clue pools built from the solution
+const NB8=i=>{const r=i/9|0,c=i%9,o=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const rr=r+dr,cc=c+dc;if(rr>=0&&rr<9&&cc>=0&&cc<9)o.push(rr*9+cc)}return o};
+function thermoPool(rng,sol,count,minLen,maxLen){
+ const used=Array(81).fill(false),out=[];
+ for(let tries=0;tries<400&&out.length<count;tries++){
+  const start=Math.floor(rng()*81);if(used[start]||sol[start]>9-minLen+1)continue;
+  const cells=[start];const tgt=minLen+Math.floor(rng()*(maxLen-minLen+1));
+  while(cells.length<tgt){const last=cells[cells.length-1];const nx=shuffle(rng,NB8(last)).filter(j=>!used[j]&&!cells.includes(j)&&sol[j]>sol[last]);
+   if(!nx.length)break;nx.sort((a,b)=>sol[a]-sol[b]);cells.push(rng()<0.7?nx[0]:nx[Math.floor(rng()*nx.length)])}
+  if(cells.length<minLen)continue;
+  // no diagonal crossings of another thermo segment
+  let cross=false;for(let k=1;k<cells.length&&!cross;k++){const a=cells[k-1],b=cells[k];if((a/9|0)!==(b/9|0)&&a%9!==b%9){const p=(a/9|0)*9+b%9,q=(b/9|0)*9+a%9;for(const t of out){const ix=[t.cells.indexOf(p),t.cells.indexOf(q)];if(ix[0]>=0&&ix[1]>=0&&Math.abs(ix[0]-ix[1])===1)cross=true}}}
+  if(cross)continue;
+  cells.forEach(i=>used[i]=true);out.push({cells});
+ }
+ return out;
+}
+function pairPool(rng,sol,kind){
+ const out=[];
+ for(let i=0;i<81;i++)for(const j of [i+1,i+9]){
+  if(j>80||(j===i+1&&i%9===8))continue;const a=sol[i],b=sol[j];
+  if(kind==='kropki'){const w=PAIR_OK.w(a,b),bl=PAIR_OK.b(a,b);if(w&&bl)out.push({t:rng()<0.5?'w':'b',a:i,b:j});else if(w)out.push({t:'w',a:i,b:j});else if(bl)out.push({t:'b',a:i,b:j})}
+  else{if(a+b===10)out.push({t:'x',a:i,b:j});else if(a+b===5)out.push({t:'v',a:i,b:j})}
+ }
+ return out;
+}
+
+const DIFF={
+ easy:{maxSize:3,stop:0.35,floor:16,floorMix:22,keepExtra:0.35,oneCellToGiven:true,cover:0.45,thermos:7},
+ medium:{maxSize:4,stop:0.22,floor:4,floorMix:6,keepExtra:0.08,oneCellToGiven:true,cover:0.4,thermos:8},
+ hard:{maxSize:5,stop:0.10,floor:0,floorMix:0,keepExtra:0,oneCellToGiven:false,cover:0.35,thermos:9}
+};
+const MIN_KEEP={killer:3,thermo:2,kropki:4,xv:4};
+const now=()=>(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
+function rc(i){return 'r'+((i/9|0)+1)+'c'+(i%9+1)}
+function gridStr(a){let s='';for(let r=0;r<9;r++)s+=(r?' ':'')+a.slice(r*9,r*9+9).map(x=>x||'.').join('');return s}
+function toText(g){
+ const L=['SUDOKU v1','name '+g.name,'givens '+gridStr(g.givens),'solution '+gridStr(g.sol)];
+ for(const c of g.cages)L.push('cage '+c.sum+' '+c.cells.map(rc).join(' '));
+ for(const t of g.thermos)L.push('thermo '+t.cells.map(rc).join(' '));
+ for(const d of g.kropki)L.push('kropki '+d.t+' '+rc(d.a)+' '+rc(d.b));
+ for(const d of g.xv)L.push('xv '+d.t+' '+rc(d.a)+' '+rc(d.b));
+ for(const t of g.tips)L.push('tip '+t);
+ return L.join('\n')+'\n';
+}
+const RULES={killer:'digits in a cage sum to its small total and do not repeat',thermo:'digits increase from the bulb along a thermometer',kropki:'a white dot joins consecutive digits, a black dot joins digits in a 1:2 ratio',xv:'X joins digits summing to 10, V joins digits summing to 5'};
+
+function generatePuzzle(seed,difficulty,mechs){
+ const t0=now();
+ const diffKey=DIFF[String(difficulty||'medium').toLowerCase()]?String(difficulty).toLowerCase():'medium';
+ const cfg=DIFF[diffKey],ms=normMechs(mechs),label=normSeed(seed);
+ const rng=mulberry32(hashStr(canonical(label,diffKey,ms)));
+ const sol=genSolution(rng);
+ const mix=ms.length>1,only=k=>ms.length===1&&ms[0]===k;
+ // clue pool: each clue is {m:mechanic, ...}
+ let cages=[],thermos=[],kropki=[],xv=[];
+ if(ms.includes('killer')){
+  cages=mergeSingles(rng,partitionCages(rng,sol,cfg.maxSize,cfg.stop),sol,diffKey==='easy'?0:(diffKey==='medium'?0.7:1));
+  if(mix){const pick=[];let cov=0;for(const c of shuffle(rng,cages)){if(cov>=81*cfg.cover)break;pick.push(c);cov+=c.cells.length}cages=pick}
+ }
+ if(ms.includes('thermo'))thermos=thermoPool(rng,sol,mix?Math.ceil(cfg.thermos*0.6):cfg.thermos*2,3,mix?6:7);
+ if(ms.includes('kropki'))kropki=pairPool(rng,sol,'kropki');
+ if(ms.includes('xv'))xv=pairPool(rng,sol,'xv');
+ const P=()=>({givens,cages,thermos,kropki,xv});
+ const givens=sol.slice();
+ // Deterministic work budget (search nodes, not wall time) so a slow phone gets the same puzzle, just as fast relative to its speed.
+ // Once spent, no more clues are removed; the puzzle so far is already unique.
+ let spent=0;const BUDGET=NODE_BUDGET;
+ const unique=()=>{if(spent>BUDGET)return false;const u=countSolutions(P(),2,4000);spent+=u.nodes;return u.n===1&&!u.capped};
+ // Phase A: drop givens while unique (down to the difficulty floor)
+ const floor=only('killer')?cfg.floor:cfg.floorMix;
+ for(const i of shuffle(rng,[...Array(81).keys()])){
+  if(givens.filter(Boolean).length<=floor)break;
+  const v=givens[i];givens[i]=0;if(!unique())givens[i]=v;
+ }
+ // Phase B: drop redundant clues (a share is kept on easier levels); keep a few of each enabled mechanic
+ if(!only('killer')){
+  const all=[];cages.forEach(c=>all.push(['killer',c]));thermos.forEach(t=>all.push(['thermo',t]));kropki.forEach(d=>all.push(['kropki',d]));xv.forEach(d=>all.push(['xv',d]));
+  const count={killer:cages.length,thermo:thermos.length,kropki:kropki.length,xv:xv.length};
+  for(const [m,c] of shuffle(rng,all)){
+   if(count[m]<=MIN_KEEP[m])continue;
+   if(rng()<cfg.keepExtra)continue;
+   const arr=m==='killer'?cages:m==='thermo'?thermos:m==='kropki'?kropki:xv;const k=arr.indexOf(c);arr.splice(k,1);
+   if(unique())count[m]--;else arr.splice(k,0,c);
+  }
+ }
+ if(only('killer')&&cfg.oneCellToGiven){const kept=[];for(const c of cages){if(c.cells.length===1){const i=c.cells[0];if(!givens[i])givens[i]=sol[i];continue}kept.push(c)}cages=kept}
+ cages=retotal(cages.filter(c=>c.cells.some(i=>!givens[i])),sol);
+ kropki.sort((a,b)=>a.a-b.a||a.b-b.b);xv.sort((a,b)=>a.a-b.a||a.b-b.b);
+ const recipe=ms.map(m=>MECH_LABEL[m]).join('+');
+ const name='Generated #'+(label.length>24?label.slice(0,24)+'…':label)+' · '+recipe;
+ const tips=['Generated from seed '+label+' · '+recipe+' · '+diffKey+' (rough difficulty). Rules: '+ms.map(m=>RULES[m]).join('; ')+'.'+(ms.some(m=>m==='kropki'||m==='xv')?' Not every possible dot'+(ms.includes('xv')?' or X/V':'')+' is shown.':'')];
+ const g={seed:label,difficulty:diffKey,mechs:ms,name,givens,sol,cages,thermos,kropki,xv,tips};
+ g.text=toText(g);g.ms=now()-t0;g.nodes=spent;
+ return g;
+}
+let NODE_BUDGET=60000;
+function generateKillerPuzzle(seed,difficulty){return generatePuzzle(seed,difficulty,['killer'])}
+
+const api={setBudget:b=>{NODE_BUDGET=b},mulberry32,seedToU32,hashStr,canonical,normMechs,MECHS,MECH_LABEL,generatePuzzle,generateKillerPuzzle,countSolutions,countKiller,DIFF};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.SudokuGen=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
