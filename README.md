@@ -306,6 +306,11 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v69: Catacomb and a brighter Colour icon
+- **Catacomb** (NicoD / Nicolas Duhail, [LMD 000RUG](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RUG), official 2★, 97%, 259 solves as of 5 Dec 2026; [SudokuPad](https://sudokupad.app/qq8xbxzmj2)) ships first in the built-in catalog: no givens, eight region-sum lines. Verified unique with `tools/solve_cp.py` and equal to the published solution; three progressive tips (single-cell segments, whole-box counts, the line-sum cases 7 / 6 / 9).
+- Dedupe: `node tools/check_dupes.js puzzles/catacomb-nicod.txt` against all puzzle files (no match), plus title, author, LMD id, SudokuPad id and solution-grid searches over the whole box and its backups (none).
+- When Colour is the active submode, the pie on the Colour/Letter button uses saturated colours (#ef4444, #facc15, #22c55e, #3b82f6); the inactive dimmed pie and the letter tile are unchanged.
+
 ## v68: a larger Colour/Letter button
 - The two-icon Colour/Letter button is clearly bigger: about 68 px wide at 375 and 72 px at 390, with a 28 px active icon and an inactive icon about 57% of that, and a slightly wider gap. Digit, Corner and Centre shrink a little (12 px labels, tighter padding) so their names stay untruncated at both widths. The button is no taller than the other mode buttons.
 

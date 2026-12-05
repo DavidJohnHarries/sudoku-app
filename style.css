@@ -84,6 +84,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .ki.kcol{border-radius:50%;background:conic-gradient(from 30deg,#fca5a5 0 25%,#fde047 0 50%,#86efac 0 75%,#93c5fd 0);box-shadow:0 0 0 1px #0003}
 .ki.klet{border-radius:3px;background:#9d174d;color:#fff;font-weight:700;font-size:10px;line-height:1;box-shadow:none}
 .modes button[data-sub="k"] .ki.kcol,.modes button[data-sub="l"] .ki.klet{width:28px;height:28px;opacity:1}
+/* v69: the active Colour pie is drawn in brighter, more saturated colours so it does not look faded; the inactive (dimmed) pie keeps the pastel palette. */
+.modes button[data-sub="k"] .ki.kcol{background:conic-gradient(from 30deg,#ef4444 0 25%,#facc15 0 50%,#22c55e 0 75%,#3b82f6 0)}
 .modes button[data-sub="l"] .ki.klet{border-radius:6px;font-size:18px}
 @media (min-width:390px){
  .modes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 72px}

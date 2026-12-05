@@ -1,0 +1,20 @@
+SUDOKU v1
+name Catacomb
+# Author: NicoD (Nicolas Duhail)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RUG
+# Source: https://sudokupad.app/qq8xbxzmj2
+# Stars: 2 (LMD official); Rating: 97%; Solves: 259 (as of 5 Dec 2026)
+# Rules: normal sudoku; box borders divide each blue region-sum line into segments, and the digits on every segment of a line have the same sum (different lines may have different sums; if a line re-enters a box, that visit is a new segment). There are no givens.
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 751486293 948325167 236791485 417839652 625174839 893562714 382657941 574918326 169243578
+rsl r5c6 r4c5 r3c4 r4c3 r5c4 r6c5 r7c6 r8c7 r7c8 r6c9 r5c8
+rsl r5c5 r6c6 r7c7 r6c8 r5c7 r4c6
+rsl r4c7 r3c6 r2c5 r2c4 r3c3 r4c2 r5c2 r6c3 r7c4
+rsl r2c8 r3c8 r4c8 r5c9
+rsl r1c9 r1c8 r1c7 r2c7 r3c7 r2c6 r1c5 r1c6
+rsl r9c1 r9c2 r9c3 r8c3 r7c3 r8c4 r7c5 r8c6
+rsl r6c1 r7c1 r8c1
+rsl r8c2 r7c2 r6c2 r5c1
+tip Read each blue line as "same sum S in every box it visits". Single-cell segments are the easy handle: on the line r4c7 – r3c6 r2c5 r2c4 – r3c3 – r4c2 r5c2 r6c3 – r7c4, the cells r4c7, r3c3 and r7c4 are each a whole segment, so all three equal S, and S is also the sum of three different digits in each triple, so S is at least 1+2+3 = 6. That makes r4c7, r3c3 and r7c4 each 6–9, and every cell of the two triples at most S−3, so 1–6. The long line through r3c4, r4c3 and r7c6 works the same way: those three single cells are equal, and every two-cell segment on that line sums to that same number.
+tip Count whole boxes. Box 7 has no spare cells: every cell is on a line (r9c1–r9c3 with r8c3 and r7c3 on one line, r7c1 and r8c1 on the short line next to r6c1, and r7c2 and r8c2 on the line that continues at r6c2 and r5c1). So the three segment sums in box 7 add to 45: a five-cell segment (at most 24, at least 15) plus r6c1 (at most 9, it equals r7c1 + r8c1) plus r8c2 + r7c2 (at most 17). That forces the five-cell sum to be 19 or more, r6c1 to be 4 or more, and r8c2 + r7c2 to be 12 or more. Box 5 has only two cells off the lines (r4c4 and r6c4): twice the sum of the line through r3c4 plus twice the sum of the line through r4c6 is 45 minus those two cells, which is at least 28, so each of those two sums is at least 5. Then try the sum of the line through r3c4, r4c3 and r7c6: 5, 8 and 9 all break the grid straight away, so it is 6 or 7.
+tip Settle the line sums by cases. Call the sum of the r3c4 line S0. If S0 = 6, the r3c3 line (the one with r4c7 and r7c4) has to be 7, and then the line with r4c6 and r7c7 would need to be 8 or 9; both fail, so S0 = 7: r3c4, r4c3 and r7c6 are all 7. With S0 = 7 the r3c3 line cannot be 7, 8 or 9, so it is 6: r3c3, r4c7 and r7c4 are 6 and each of their two triples is {1, 2, 3}. The remaining line then has to be 9, so r4c6 and r7c7 are 9. These nine cells open the grid; keep using the box counts and the equal sums for the rest.
