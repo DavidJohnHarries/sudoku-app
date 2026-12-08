@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Diamond In The Rough and the global-rule badge panel (v71): new authored puzzle Diamond In The Rough (fjam, LMD 000GWB; region-sum lines joined into a diamond + black dots, no givens) with three verified tips, first in the catalog. Badge panel (Dec 8): tapping the ♞ anti-knight badge (and any future global-rule badge) opens one panel listing all active global rules, each with its icon, name and a short description. Built from a single GLOBAL_RULES registry, so a new global mechanic only needs one entry (plus a Help entry). The badge is a 40 × 40 px tap target (34 px circle drawn; 40 × 36 on short screens so it never overlaps the grid).
 - Ascension, anti-knight and the Σ range hint (v70): new authored puzzle Ascension (Florian Wortmann, LMD 000KCS; anti-knight + arrows, no givens) with three verified tips, first in the catalog. New mechanic: anti-knight (`antiknight` line; equal digits a knight's move apart turn red; ♞ badge beside Σ and "anti-knight" in the status line; editor toggle; help entry; export round-trip; solve_cp.py and check_dupes.js support; the generator chip stays "Soon"). Σ range hint (Dec 5): the Σ sum dialog shows the allowable range next to the cell count, e.g. "3 cells · 6–24" (min 1+…+N, max 9+…+(10−N), placed digits ignored).
 - Catacomb and a brighter active Colour icon (v69): new authored puzzle Catacomb (NicoD, LMD 000RUG; eight region-sum lines, no givens) with three verified tips, first in the catalog. Colour icon brightness (Dec 4) is done: when Colour is the active submode on the Colour/Letter button, the pie is drawn in saturated colours (#ef4444 red, #facc15 yellow, #22c55e green, #3b82f6 blue) instead of the pastel grid palette, so it no longer looks faded or disabled. The inactive small dimmed pie and the letter tile are unchanged.
 - Colour/Letter button size (v68): the two-icon button is clearly larger (about 68 px wide at 375, 72 px at 390 and up). The active icon is 28 px and the inactive one about 57% of that, with a slightly wider gap. Digit, Corner and Centre shrink a little (12 px labels, tighter padding and gap) so their names stay untruncated at both widths. The button is no taller than the other mode buttons. No other change requests were pending for v68.
@@ -59,4 +60,4 @@
 
 ## Open
 
-## Next release (v71)
+## Next release (v72)

@@ -547,6 +547,19 @@ function renbanConflicts(r,out){const cs=r.cells,vs=cs.map(valAt),pl=vs.filter(B
  const rep=new Set(pl).size<pl.length,wide=Math.max(...pl)-Math.min(...pl)>cs.length-1;if(!rep&&!wide)return false;
  if(rep){const m={};cs.forEach((i,k)=>{if(vs[k])(m[vs[k]]=m[vs[k]]||[]).push(i)});for(const d in m)if(m[d].length>1)m[d].forEach(i=>out.add(i))}
  if(wide)cs.forEach((i,k)=>{if(vs[k])out.add(i)});return true}
+// v71: global-rule badges. One registry drives the badges beside Σ and the single rules panel they all open.
+// To add a global rule: push {id,icon,name,desc,on:p=>…} here (and a Help entry); its badge and panel row appear when on(P) is true.
+const GLOBAL_RULES=[
+ {id:'antiknight',icon:'♞',name:'Anti-knight',desc:"Identical digits can't be a chess knight's move apart.",on:p=>!!p.antiknight}
+];
+let badgeSig='';
+function activeRules(){return GLOBAL_RULES.filter(r=>P&&r.on(P))}
+function renderBadges(){const el=$('#gBadges');if(!el)return;const act=activeRules(),sig=act.map(r=>r.id).join(',');if(sig===badgeSig)return;badgeSig=sig;
+ el.innerHTML=act.map(r=>`<button type="button" class="akb" data-g="${r.id}" aria-label="${esc(r.name)} rule: tap for details" title="${esc(r.name)}: ${esc(r.desc)}">${r.icon}</button>`).join('')}
+function showRules(){const act=activeRules();if(!act.length)return;
+ $('#mbox').innerHTML=`<h2>Rules in this puzzle</h2><p class="muted" style="font-size:14px;margin:2px 0 6px">Besides normal sudoku rules, these apply to the whole grid.</p><div class="grules">${act.map(r=>`<div class="grule" data-g="${r.id}"><span class="gri" aria-hidden="true">${r.icon}</span><div><b>${esc(r.name)}</b><div class="grd">${esc(r.desc)}</div></div></div>`).join('')}</div><div class="r"><button class="btn" id="gClose">Close</button></div>`;
+ showModal();$('#gClose').onclick=closeModal}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gBadges .akb');if(b)showRules()});
 // v70: cells a chess knight's move away (for the anti-knight rule).
 const KNIGHT=Array.from({length:81},(_,i)=>{const r=i/9|0,c=i%9,o=[];for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){const R=r+dr,C=c+dc;if(R>=0&&R<9&&C>=0&&C<9)o.push(R*9+C)}return o});
 function knightCells(i){return KNIGHT[i]}
@@ -598,7 +611,7 @@ const solWrong=i=>!!(P.sol&&P.v[i]&&P.sol[i]&&P.v[i]!==P.sol[i]);
 function renderColors(){
  for(let i=0;i<81;i++){const bg=normCol(P.col[i]).c.length?pie(P.col[i]):'';if(colCache[i]===bg)continue;colCache[i]=bg;colCells[i].style.background=bg||''}
 }
-function renderCells(){computeConflicts();{const ak=$('#akBadge');if(ak)ak.classList.toggle('hidden',!P.antiknight)}renderColors();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',bad.has(i)||solWrong(i));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
+function renderCells(){computeConflicts();renderBadges();renderColors();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',bad.has(i)||solWrong(i));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
 function renderLines(){
  const S=100,d=7;let g='';
  P.cages.forEach((c,k)=>{const set=new Set(c.cells);const IN=(r,cc)=>r>=0&&r<9&&cc>=0&&cc<9&&set.has(r*9+cc);let p='';
@@ -1788,7 +1801,7 @@ const HELP_ELEMENTS=[
  {id:'xv',title:'X and V pairs',body:`<p>An <b>X</b> on the line between two cells means they <b>sum to 10</b> (pairs 1–9, 2–8, 3–7, 4–6). A <b>V</b> means they <b>sum to 5</b> (1–4 or 2–3).</p><p>Usually <b>not all X and V are given</b>: a missing letter tells you nothing. Only if the rules say <b>all X and V are given</b> (a negative constraint) do two neighbours with no letter become a clue — they can't sum to 10 or 5 (or just 10, or just 5, if only one type is fully given).</p><p>Select the two cells and press <b>Σ Pairs</b> to list the options, like a two-cell cage of 10 or 5. Tap a pair to cross it out. The letter turns red when the digits break the rule.</p>`},
  {id:'rsl',title:'Region-sum lines',body:`<p>A thick <b>cyan line</b> is a region-sum line. <b>Box borders</b> split the line into <b>segments</b>, and the digits on <b>each segment of a line have the same sum</b>. Different lines may have different sums.</p><ul><li>If a line leaves a box and later comes back, that later visit is a <b>new</b> segment.</li><li>A 1-cell segment means that digit <b>is</b> the common sum of the other segments — so a 3-cell partner must be at least 6.</li><li>A 2-cell line with one cell in each of two boxes forces the two digits to be <b>equal</b>.</li><li>Digits can repeat on the line if sudoku rules allow.</li></ul><p>Select a region-sum line (or one uncaged cell on it) and press Σ. Type the common sum at the top to list each segment's combinations; a total that a segment's cell count can't make is flagged. Tap a set to cross it out — crossings apply to that segment only, are remembered per sum, and are saved with the puzzle. Segments that can't share a sum turn the line red.</p>`},
  {id:'zipper',title:'Zipper lines',body:`<p>A thin <b>lavender line</b> with a centre spot is a zipper. Pairs of cells the same distance from the centre sum to the <b>same total</b>; on an odd-length line that total is the <b>centre digit</b>.</p><p>Select a zipper line and press Σ. Type or step the total to list each pair's combinations. Crossing a set applies to that pair only. Nothing is crossed out automatically.</p>`},
- {id:'antiknight',title:'Anti-knight',body:`<p>When a puzzle has the <b>anti-knight</b> rule, a small <b>♞</b> badge sits beside Σ and the status line says <b>anti-knight</b>. Two cells a chess <b>knight's move</b> apart (two steps one way and one step sideways) may <b>not</b> hold the same digit. Nothing is drawn on the grid; if two equal digits are a knight's move apart, both turn red like any other clash.</p><p>In a puzzle file the rule is one line: <code>antiknight</code>.</p>`},
+ {id:'antiknight',title:'Anti-knight',body:`<p>When a puzzle has the <b>anti-knight</b> rule, a small <b>♞</b> badge sits beside Σ and the status line says <b>anti-knight</b>. Two cells a chess <b>knight's move</b> apart (two steps one way and one step sideways) may <b>not</b> hold the same digit. Tap the badge to open a panel that lists every rule that applies to the whole grid, with a short description of each. Nothing is drawn on the grid; if two equal digits are a knight's move apart, both turn red like any other clash.</p><p>In a puzzle file the rule is one line: <code>antiknight</code>.</p>`},
  {id:'palindrome',title:'Palindrome lines',body:`<p>A thick <b>grey line</b> is a palindrome. Digits along it read the <b>same forwards and backwards</b>: cells the same distance from the ends are equal. An odd-length line has a free centre cell.</p><p>A palindrome may also be another kind of line (for example a region-sum line). The app draws it as a palindrome; open Σ on it for the pairs, and use <b>Also a region-sum line</b> if you want that sheet.</p><p>Select a palindrome and press Σ to see each pair. There are no combinations to cross out. Mismatched placed digits turn the line red.</p>`},
 ];
 const HELP_CONTROLS=[
@@ -1827,7 +1840,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=70;
+const APP_V=71;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

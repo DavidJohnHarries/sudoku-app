@@ -1,0 +1,26 @@
+SUDOKU v1
+name Diamond In The Rough
+# Author: fjam
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000GWB
+# Source: https://tinyurl.com/ditrsudoku
+# Stars: 2 (LMD official); Rating: 96%; Solves: 182 (as of 8 Dec 2026)
+# Rules: normal sudoku; along each blue line the digits in each box must sum to the same total (a line that re-enters a box makes a separate segment, and where blue lines join they are one line); cells separated by a black dot hold digits in a 1:2 ratio; not all dots are given. (The centre diamond and its four tails are one connected line, entered here as two paths through the diamond.)
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 712596384 594238716 638147592 125874963 349652178 876319425 483921657 967485231 251763849
+rsl r5c1 r5c2 r5c3 r5c4 r4c5 r5c6 r6c5 r7c5 r8c5 r9c5
+rsl r1c5 r2c5 r3c5 r4c5 r5c4 r6c5 r5c6 r5c7 r5c8 r5c9
+rsl r4c1 r4c2 r4c3 r4c4 r3c4 r2c4 r1c4
+rsl r6c2 r6c3 r7c4 r8c4
+rsl r2c6 r3c6 r4c7 r4c8
+rsl r9c8 r8c7 r8c6 r7c6 r7c7 r6c7 r6c8 r7c8 r8c9
+rsl r9c4 r9c3 r8c2
+rsl r4c9 r3c9 r2c8
+kropki b r1c3 r2c3
+kropki b r1c6 r1c7
+kropki b r4c6 r5c6
+kropki b r5c4 r6c4
+kropki b r6c1 r7c1
+kropki b r3c1 r3c2
+tip The four blue tails (r5c1–r5c3, r5c7–r5c9, r1c5–r3c5, r7c5–r9c5) and the diamond r5c4, r4c5, r5c6, r6c5 are all joined, so each tail sums to the same S as the diamond. Row 5 is two tails plus r5c4, r5c5 and r5c6, so 2S + r5c4 + r5c5 + r5c6 = 45; column 5 is 2S + r4c5 + r5c5 + r6c5 = 45. Add them: 4S + (the diamond, which is S) + 2·r5c5 = 90, so 5S = 90 − 2·r5c5. Only r5c5 = 5 makes that divisible by 5, so r5c5 = 5 and S = 16.
+tip With S = 16, r5c4 + r5c6 = 45 − 32 − 5 = 8 and r4c5 + r6c5 = 8. A pair that sums to 8 and avoids 5 is 1+7 or 2+6 (4+4 repeats), so the diamond is {1, 2, 6, 7} and the four corners of box 5 (r4c4, r4c6, r6c4, r6c6) are {3, 4, 8, 9}. The black dots r4c6–r5c6 and r5c4–r6c4 each pair a diamond digit with a corner digit in ratio 1:2, which only 2 with 4 and 6 with 3 can do. So r5c4 and r5c6 are 2 and 6 (in some order), r4c5 and r6c5 are 1 and 7, and r4c6 and r6c4 are 3 and 4, which leaves 8 and 9 for r4c4 and r6c6.
+tip Now name the tails. Row 5 has 5 in the middle and 2, 6 on the diamond, so its two tails split {1, 3, 4, 7, 8, 9} into two triples that each add to 16: the only way is {3, 4, 9} and {1, 7, 8}. Column 5 has 5, with 1 and 7 on the diamond, so its tails split {2, 3, 4, 6, 8, 9}: the only way is {3, 4, 9} and {2, 6, 8}. Each of the row-5 and column-5 tails is a box with a known set, so use the rest of box 4, 6, 2 and 8 to place them, then the 8/9 corners: r4c4 is a segment on its own, so r4c1–r4c3 and r1c4–r3c4 add up to it.
