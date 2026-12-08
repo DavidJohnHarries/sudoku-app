@@ -1,6 +1,7 @@
 # Change requests (batch into next release)
 
 ## Done
+- Ascension, anti-knight and the Σ range hint (v70): new authored puzzle Ascension (Florian Wortmann, LMD 000KCS; anti-knight + arrows, no givens) with three verified tips, first in the catalog. New mechanic: anti-knight (`antiknight` line; equal digits a knight's move apart turn red; ♞ badge beside Σ and "anti-knight" in the status line; editor toggle; help entry; export round-trip; solve_cp.py and check_dupes.js support; the generator chip stays "Soon"). Σ range hint (Dec 5): the Σ sum dialog shows the allowable range next to the cell count, e.g. "3 cells · 6–24" (min 1+…+N, max 9+…+(10−N), placed digits ignored).
 - Catacomb and a brighter active Colour icon (v69): new authored puzzle Catacomb (NicoD, LMD 000RUG; eight region-sum lines, no givens) with three verified tips, first in the catalog. Colour icon brightness (Dec 4) is done: when Colour is the active submode on the Colour/Letter button, the pie is drawn in saturated colours (#ef4444 red, #facc15 yellow, #22c55e green, #3b82f6 blue) instead of the pastel grid palette, so it no longer looks faded or disabled. The inactive small dimmed pie and the letter tile are unchanged.
 - Colour/Letter button size (v68): the two-icon button is clearly larger (about 68 px wide at 375, 72 px at 390 and up). The active icon is 28 px and the inactive one about 57% of that, with a slightly wider gap. Digit, Corner and Centre shrink a little (12 px labels, tighter padding and gap) so their names stay untruncated at both widths. The button is no taller than the other mode buttons. No other change requests were pending for v68.
 - Target Locked (v67) and the Colour/Letter button: new authored puzzle Target Locked (Garizon, LMD 000M9N; German whispers, renban loops, white dots and X/V) with three verified tips, first in the catalog. The mode-row button that was labelled Colour/Letter now shows two icons side by side, a four-colour pie and a magenta 'a' tile; the active submode is large (22 px) and bright, the other about 55% and dimmed, swapped with a 150 ms size/opacity transition. The button is a fixed narrow width so Digit, Corner and Centre stay untruncated at 375 (v66 already truncated those labels there). When another mode is selected it still shows the last-used submode (remembered in localStorage as sdk_ksub), and tapping it from another mode returns to that submode; tapping it while selected swaps. aria-label is 'Colour mode' or 'Letter mode'; the help entries 'Digit, Corner, Centre, Colour' and 'Colours and letters' describe the icons. Button size and mode-row layout are unchanged. No change requests were pending for v67.
@@ -58,5 +59,4 @@
 
 ## Open
 
-## Next release (v70)
-
+## Next release (v71)

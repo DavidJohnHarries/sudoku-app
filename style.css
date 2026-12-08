@@ -217,6 +217,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .hb2{padding:0 12px 10px;font-size:15px;line-height:1.4;color:#1f2937}.hb2 p{margin:4px 0 8px}.hb2 ul{margin:4px 0;padding-left:20px}.hb2 li{margin:3px 0}
 /* Kropki dots (v15): own SVG layer above cage lines, on the shared edge. */
 #dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* v70: anti-knight rule badge beside Σ (global rule: nothing is drawn on the grid). */
+.akb{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;align-self:center;border-radius:50%;background:#e5e7eb;color:#374151;font-size:18px;line-height:1}
 .kneg{display:flex;align-items:center;gap:8px}.kneg.on{background:#1e3a8a;color:#fff;box-shadow:none}
 .hdots{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #111827;vertical-align:-1px;margin:0 2px}.hdots.b{background:#111827}
 .kneg.on .mbx::after{border-color:#1e3a8a}

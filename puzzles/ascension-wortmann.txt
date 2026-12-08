@@ -1,0 +1,20 @@
+SUDOKU v1
+name Ascension
+# Author: Florian Wortmann
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KCS
+# Source: https://sudokupad.app/4umjglf7z5
+# Stars: 2 (LMD official); Rating: 96%; Solves: 362 (as of 7 Dec 2026)
+# Rules: normal sudoku; identical digits cannot be a knight's move apart (anti-knight); digits along an arrow sum to the digit in its circle (an arrow with two shafts: each shaft sums to the circle on its own).
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 652718349 789243651 341659728 516397284 297481536 834526197 165934872 928175463 473862915
+antiknight
+arrow r7c3 r6c2 r5c1
+arrow r4c3 r4c2 r4c1 | r5c4 r6c5
+arrow r4c6 r5c6 r6c6 | r3c5 r2c4
+arrow r1c6 r1c5 r1c4 | r2c7 r3c8
+arrow r1c9 r2c9 r3c9
+arrow r7c8 r8c8 r9c8
+arrow r9c4 r8c4 r8c5
+tip Follow the staircase of circles from bottom-left to top-right. Wherever r7c3's digit goes in box 4, it can't be in column 3, on its own shaft (r6c2, r5c1, which are smaller), or a knight's move away (r5c2, r6c1). That leaves r4c1 or r4c2, on r4c3's arrow, so r4c3 is bigger than r7c3. The same trick puts r4c3's digit in r5c6/r6c6 (r4c6's arrow), r4c6's digit in r1c4/r1c5 (r1c6's arrow) and r1c6's digit in r2c9/r3c9 (r1c9's arrow). So r7c3 < r4c3 < r4c6 < r1c6 < r1c9. Now count: r4c3 is r7c3 plus one more box-4 digit, and r7c3 is itself two box-4 digits, so r4c3 is three different digits added together, at least 1+2+3 = 6. The staircase has no room above 6: r4c3 = 6, r4c6 = 7, r1c6 = 8, r1c9 = 9, and r1c4/r1c5 = 1+7, r5c6/r6c6 = 1+6, r2c9/r3c9 = 1+8.
+tip Box 5: the 1 sits in r5c6/r6c6, so the other shaft of the 6 circle, r5c4 + r6c5, can't be 1+5. It's 2+4. Both of those cells are a knight's move from r7c3, so r7c3 is neither 2 nor 4. It isn't 3 either, because r7c3 sits in r4c1/r4c2, which add up to 6 (3+3 would repeat). So r7c3 = 5, r4c1/r4c2 = 1+5, and its shaft r5c1 + r6c2 is 2+3. r6c2 sees both r6c5 (same row) and r5c4 (knight's move), so it can't be 2: r6c2 = 3, r5c1 = 2.
+tip Mid-solve, once the top boxes settle (r1c7 = 3): r1c7 is a knight's move from r3c6, so the 3/9 pair in column 6 resolves as r2c6 = 3, r3c6 = 9, and 9's knight moves then push box 5's 9 into r4c5. Later, when r6c7 = 1 is in, look at the bottom-right arrow: r7c8 is 7 with 1 and 6 on its shaft. r6c7 = 1 is a knight's move from r8c8, so r8c8 = 6 and r9c8 = 1. Keep using knight's moves from every placed digit; the rest falls quickly.

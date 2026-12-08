@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/renban/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];thermos=[];arrows=[];whispers=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];thermos=[];arrows=[];whispers=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -10,6 +10,7 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0]=='thermo':thermos.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0]=='kropki' and len(t)==4:dots.append((t[1].lower(),)+tuple((int(x[1])-1)*9+int(x[3])-1 for x in t[2:4]))
     if t[0]=='kropki-negative':neg=True
+    if t[0] in('antiknight','anti-knight'):antiknight=True
     if t[0]=='xv' and len(t)==4:xv.append((t[1].lower(),)+tuple((int(x[1])-1)*9+int(x[3])-1 for x in t[2:4]))
     if t[0] in('xv-negative','xvnegative'):
         rest=t[1].lower() if len(t)>1 else 'xv'
@@ -44,6 +45,12 @@ m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
 for k in range(9):
     m.AddAllDifferent([x[k*9+j] for j in range(9)]);m.AddAllDifferent([x[j*9+k] for j in range(9)])
     m.AddAllDifferent([x[(k//3*3+j//3)*9+k%3*3+j%3] for j in range(9)])
+if antiknight:
+    for i in range(81):
+        r,c=divmod(i,9)
+        for dr,dc in ((1,-2),(1,2),(2,-1),(2,1)):
+            R,C=r+dr,c+dc
+            if 0<=R<9 and 0<=C<9: m.Add(x[i]!=x[R*9+C])
 for s,cs in cages:
     m.AddAllDifferent([x[i] for i in cs])
     if s is not None: m.Add(sum(x[i] for i in cs)==s)

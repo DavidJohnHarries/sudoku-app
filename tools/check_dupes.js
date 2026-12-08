@@ -23,6 +23,7 @@ function parse(text,file){
   else if(kw==='kropki'||kw==='xv'){const a=cell(rest[1]),b=cell(rest[2]);p.cons.push(kw+':'+String(rest[0]).toLowerCase()+':'+Math.min(a,b)+','+Math.max(a,b))}
   else if(kw==='odd'||kw==='even'){for(const x of rest)p.cons.push(kw+':'+cell(x))}
   else if(/negative$/.test(kw))p.cons.push(kw+':'+rest.join(','));
+  else if(kw==='antiknight'||kw==='anti-knight')p.cons.push('antiknight');
  }
  p.cons.sort();p.layout=p.cons.join('|');p.key=p.givens+'#'+p.layout;
  return p;

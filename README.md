@@ -306,6 +306,12 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v70: Ascension, anti-knight and the Σ range hint
+- **Ascension** (Florian Wortmann, [LMD 000KCS](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KCS), official 2★, 96%, 362 solves as of 7 Dec 2026; [SudokuPad](https://sudokupad.app/4umjglf7z5)) ships first in the built-in catalog: no givens, anti-knight plus seven arrows (three with two shafts). Verified unique with `tools/solve_cp.py` and equal to the published solution; three progressive tips (the staircase of circles, box 4/5, the mid-solve knight's moves).
+- New mechanic **anti-knight**: one puzzle-file line, `antiknight` (alias `anti-knight`). Equal digits a knight's move apart are marked as conflicts; a small ♞ badge sits beside Σ and the status line says "anti-knight" (nothing is drawn on the grid). The editor's dots tab has an Anti-knight toggle; Help has an Anti-knight entry; Copy/export round-trips it; `tools/solve_cp.py` and `tools/check_dupes.js` understand it. The generator's Anti-knight chip stays "Soon".
+- Σ range hint: the Σ sum dialog shows the allowable range next to the cell count, e.g. "3 cells · 6–24" (min 1+…+N, max 9+…+(10−N); placed digits are ignored).
+- Dedupe: `node tools/check_dupes.js puzzles` (no match), plus title, author, LMD id, SudokuPad id and solution-grid searches over the box and its backups (none outside the LMD crawl cache).
+
 ## v69: Catacomb and a brighter Colour icon
 - **Catacomb** (NicoD / Nicolas Duhail, [LMD 000RUG](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RUG), official 2★, 97%, 259 solves as of 5 Dec 2026; [SudokuPad](https://sudokupad.app/qq8xbxzmj2)) ships first in the built-in catalog: no givens, eight region-sum lines. Verified unique with `tools/solve_cp.py` and equal to the published solution; three progressive tips (single-cell segments, whole-box counts, the line-sum cases 7 / 6 / 9).
 - Dedupe: `node tools/check_dupes.js puzzles/catacomb-nicod.txt` against all puzzle files (no match), plus title, author, LMD id, SudokuPad id and solution-grid searches over the whole box and its backups (none).
