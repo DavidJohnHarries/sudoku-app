@@ -157,7 +157,7 @@ function parsePuzzle(text){
  }
  for(const [ln,toks,kw] of pend){const bm=/^box([1-9])$/i.exec(toks[0]||'');
   if(bm){const G=groupOf(p,bm[1]-1);if(!G){errs.push(`Line ${ln}: box${bm[1]} has no uncaged cells`);continue}const g=ensureGroup(p,G);
-   if(kw==='groupsum'){const n=parseInt(toks[1]);if(n>=1&&n<=45&&!G.derived)g.sum=n}else g.elim=toks.slice(1).filter(t=>/^[1-9]+$/.test(t));continue}
+   if(kw==='groupsum'){const n=parseInt(toks[1]);if(n>=1&&n<=45&&!G.derived){if(g.bySum&&g.bySum[n]){g.elim=g.bySum[n];delete g.bySum[n]}g.sum=n}}else sumMemParse(g,toks.slice(1));continue}
   if(kw==='elim'&&/^xv$/i.test(toks[0]||'')){const a=parseCell(toks[1]||''),b=parseCell(toks[2]||''),k=a>=0&&b>=0?xvAt(p,a,b):-1;if(k<0){errs.push(`Line ${ln}: "elim xv" must name the two cells of an X or V`);continue}
    p.xv[k].elim=toks.slice(3).filter(t=>/^[1-9]{2}$/.test(t));continue}
   if(kw==='elim'&&/^kropki$/i.test(toks[0]||'')){const a=parseCell(toks[1]||''),b=parseCell(toks[2]||''),k=a>=0&&b>=0?dotAt(p,a,b):-1;if(k<0){errs.push(`Line ${ln}: "elim kropki" must name the two cells of a dot`);continue}
@@ -179,8 +179,8 @@ function parsePuzzle(text){
    const bx=i=>Math.floor(i/27)*3+Math.floor(i%9/3),inBox=uniq.length>=2&&uniq.every(i=>bx(i)===bx(uniq[0]));
    if(!onLine&&!inCage&&!inBox){errs.push(`Line ${ln}: expected "${kw==='linesum'?'linesum SUM r1c1 r1c2 ...':'elim line r1c1 r1c2 ... COMBOS'}" (cells must share a row, a column, a box, or a cage)`);continue}
    if(kw==='linesum'){const n=parseInt(rest[0]);if(!(n>=1&&n<=45)||rest.length!==1){errs.push(`Line ${ln}: expected "linesum SUM r1c1 r1c2 ..."`);continue}
-    if(uniq.length<9){p.lineSums=p.lineSums||{};const L=p.lineSums[uniq.join(',')]=p.lineSums[uniq.join(',')]||{sum:null,elim:[]};L.sum=n}}
-   else{p.lineSums=p.lineSums||{};const L=p.lineSums[uniq.join(',')]=p.lineSums[uniq.join(',')]||{sum:null,elim:[]};L.elim=rest.filter(t=>/^[1-9]+$/.test(t))}
+    if(uniq.length<9){p.lineSums=p.lineSums||{};const L=p.lineSums[uniq.join(',')]=p.lineSums[uniq.join(',')]||{sum:null,elim:[]};if(L.bySum&&L.bySum[n]){L.elim=L.bySum[n];delete L.bySum[n]}L.sum=n}}
+   else{p.lineSums=p.lineSums||{};const L=p.lineSums[uniq.join(',')]=p.lineSums[uniq.join(',')]||{sum:null,elim:[]};sumMemParse(L,rest)}
    continue}
   if(kw==='groupsum'){errs.push(`Line ${ln}: expected "groupsum boxN SUM"`);continue}
   const c=parseCell(toks[0]||'');const cg=cageByAnchor[c];if(!cg){errs.push(`Line ${ln}: elim must name a cage's top-left cell`);continue}cg.elim=toks.slice(1).filter(t=>/^[1-9]+$/.test(t))}
@@ -334,9 +334,9 @@ function exportPuzzle(p,state){
   for(const r of p.rsls||[]){if(r.total)L.push(`rslsum ${RC(r.cells[0])} ${r.total}`);const e=r.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b)){const slot=e[sm];if(!slot||Array.isArray(slot))continue;for(const si of Object.keys(slot).sort((a,b)=>+a-+b))for(const c of slot[si]||[])keys.push(sm+':'+(+si+1)+':'+c)}if(keys.length)L.push(`elim rsl ${RC(r.cells[0])} ${keys.join(' ')}`)}
   for(const z of p.zippers||[]){if(z.total)L.push(`zipsum ${RC(z.cells[0])} ${z.total}`);const e=z.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b)){const slot=e[sm];if(!slot||Array.isArray(slot))continue;for(const pi of Object.keys(slot).sort((a,b)=>+a-+b))for(const c of slot[pi]||[])keys.push(sm+':'+(+pi+1)+':'+c)}if(keys.length)L.push(`elim zipper ${RC(z.cells[0])} ${keys.join(' ')}`)}
   if((p.tipReveal||1)>1)L.push('tipreveal '+p.tipReveal);
-  for(let b=0;b<9;b++){const G=groupOf(p,b);if(!G||!G.stored)continue;if(!G.derived&&G.sum)L.push(`groupsum ${G.key} ${G.sum}`);if(G.elim.length)L.push(`elim ${G.key} ${G.elim.join(' ')}`)}
+  for(let b=0;b<9;b++){const G=groupOf(p,b);if(!G||!G.stored)continue;if(!G.derived&&G.sum)L.push(`groupsum ${G.key} ${G.sum}`);const gt=sumMemToks(G);if(gt.length)L.push(`elim ${G.key} ${gt.join(' ')}`)}
   const ls=p.lineSums||{};for(const ck of Object.keys(ls).sort()){const g=ls[ck],cells=ck.split(',').map(Number);
-   if(g.sum)L.push(`linesum ${g.sum} `+cells.map(RC).join(' '));if(g.elim&&g.elim.length)L.push(`elim line `+cells.map(RC).join(' ')+' '+g.elim.join(' '))}
+   if(g.sum)L.push(`linesum ${g.sum} `+cells.map(RC).join(' '));const lt=sumMemToks(g);if(lt.length)L.push(`elim line `+cells.map(RC).join(' ')+' '+lt.join(' '))}
   L.push('time '+Math.floor(p.time));if(p.solved)L.push('solved');
  }
  return L.join('\n')+'\n';
@@ -352,8 +352,20 @@ function groupOf(p,b){const bc=boxCellsOf(b),cnt=Array(81).fill(0),touch=new Set
  let derived=!bc.some(i=>cnt[i]>1),s=0;for(const k of touch){const c=p.cages[k];if(c.sum==null){derived=false;continue}s+=c.sum;if(!c.cells.every(i=>bc.includes(i)))derived=false}
  const key='box'+(b+1),ck=cells.join(','),dsum=derived?45-s:null,g=p.groups&&p.groups[key];
  const stored=!!g&&g.cells===ck&&g.dsum===dsum;
- return {key,b,cells,ck,dsum,derived,stored,sum:derived?dsum:(stored?g.sum:null),elim:stored?g.elim:[]}}
+ return {key,b,cells,ck,dsum,derived,stored,sum:derived?dsum:(stored?g.sum:null),elim:stored?g.elim:[],bySum:stored?(g.bySum||{}):{}}}
 function ensureGroup(p,G){p.groups=p.groups||{};let g=p.groups[G.key];if(!g||g.cells!==G.ck||g.dsum!==G.dsum)g=p.groups[G.key]={cells:G.ck,dsum:G.dsum,sum:null,elim:[]};return g}
+// v73: Σ crossings remembered per total. g.elim is the crossed-out list for the CURRENT total (g.sum); crossings for other
+// totals typed earlier for the same cell set are parked in g.bySum[total], so changing the total and coming back restores them.
+function sumMemSwitch(g,nv){if(g.sum===nv)return;const m=g.bySum||{};
+ if(g.sum!=null){if(g.elim&&g.elim.length)m[g.sum]=g.elim;else delete m[g.sum]}
+ g.sum=nv;g.elim=(nv!=null&&m[nv])?m[nv]:[];if(nv!=null)delete m[nv];
+ if(Object.keys(m).length)g.bySum=m;else delete g.bySum}
+// Export / import tokens: current combos, then "@TOTAL" followed by that total's remembered combos.
+function sumMemToks(g){const out=[...(g.elim||[])],m=g.bySum||{};for(const t of Object.keys(m).sort((a,b)=>a-b))if(m[t]&&m[t].length)out.push('@'+t,...m[t]);return out}
+function sumMemParse(g,toks){g.elim=[];let slot=g.elim;for(const t of toks){const at=/^@(\d+)$/.exec(t);
+  if(at){const n=+at[1];if(n===g.sum)slot=g.elim;else{g.bySum=g.bySum||{};slot=g.bySum[n]=g.bySum[n]||[]}continue}
+  if(/^[1-9]+$/.test(t))slot.push(t)}
+ if(g.bySum){for(const k of Object.keys(g.bySum))if(!g.bySum[k].length)delete g.bySum[k];if(!Object.keys(g.bySum).length)delete g.bySum}}
 
 // ---------- Typed set sums (a line, or a 2+ cell subset of a cage) ----------
 // Stored in p.lineSums under the exact cell set (same key as v11 line sums) and only
@@ -427,7 +439,7 @@ for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.
 if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
 let P=DB[curId];
 let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
-const save=()=>{P.updated=Date.now();saveNow()};
+const save=()=>{P.updated=P.played=Date.now();saveNow()};
 
 // ---------- Geometry / peers ----------
 const ROW=i=>Math.floor(i/9),COL=i=>i%9,BOX=i=>Math.floor(ROW(i)/3)*3+Math.floor(COL(i)/3);
@@ -1346,13 +1358,13 @@ function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derive
  more:G.derived?'Every row, column and box sums to <b>45</b>. These cells are what is left of the box after the cages that stay inside it, so their sum is 45 minus those cage totals.':'A cage crosses this box, so the sum of these leftover cells can\'t be worked out for you. Type it above to list the combinations; tap one to cross it out.',
  elim:()=>{const g=P.groups[G.key];return g&&g.cells===G.ck&&g.dsum===G.dsum?g.elim:[]},
  toggle:x=>{const g=ensureGroup(P,G);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
- setSum:nv=>{const g=ensureGroup(P,G);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
+ setSum:nv=>{const g=ensureGroup(P,G);sumMemSwitch(g,nv);spec.sum=nv}};openCalc(spec)}
 function openLineCalc(L){const spec={cells:L.cells,sum:L.sum,editable:!L.derived,step:!L.derived,
  blurb:L.derived?'A whole row, column or box sums to <b>45</b>.':'Type a sum for these cells to list the combinations.',
  more:L.derived?'':(L.cage?'These cells are part of a cage. The sum you type is used as the Total only when you select this exact set again.':'The sum you type is used as the Total only when you select this exact set again.'),
  elim:()=>{const g=P.lineSums&&P.lineSums[L.ck];return (g&&g.elim)||[]},
  toggle:x=>{const g=ensureLine(L);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
- setSum:nv=>{const g=ensureLine(L);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
+ setSum:nv=>{const g=ensureLine(L);sumMemSwitch(g,nv);spec.sum=nv}};openCalc(spec)}
 // Thermo sheet: each cell's possible range from its position (bulb of n cells: 1..10-n), narrowed by
 // digits already placed on the thermo (each step up needs at least +1).
 function thermoRanges(t){const cs=t.cells,n=cs.length,lo=[],hi=[];
@@ -1575,7 +1587,7 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()})
 const fmtT=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 let lastTick=Date.now();
 setInterval(()=>{const now=Date.now(),dt=(now-lastTick)/1000;lastTick=now;
- if(!document.hidden&&!paused&&!P.solved&&!editing&&curScreen==='game'&&$('#menu').classList.contains('hidden')&&$('#visuals').classList.contains('hidden')&&dt<5){P.time+=dt;if(!saveT)saveT=setTimeout(saveNow,5000)}
+ if(!document.hidden&&!paused&&!P.solved&&!editing&&curScreen==='game'&&$('#menu').classList.contains('hidden')&&$('#visuals').classList.contains('hidden')&&dt<5){P.time+=dt;P.played=now;if(!saveT)saveT=setTimeout(saveNow,5000)}
  $('#timer').textContent=paused?'⏸ '+fmtT(P.time):fmtT(P.time);$('#timer').classList.toggle('paused',paused)},1000);
 $('#timer').onclick=()=>{paused=!paused;$('#timer').classList.toggle('paused',paused);$('#timer').textContent=paused?'⏸ '+fmtT(P.time):fmtT(P.time)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow();lastTick=Date.now()});
@@ -1586,16 +1598,26 @@ function progress(p){let f=0,g=0;for(let i=0;i<81;i++){if(p.givens[i])g++;else i
 // ---------- Screens (v23): game, home (main menu), list (select puzzle), add (add puzzle) ----------
 // Each move pushes a history entry, so a browser/Android back gesture works; the ‹ Menu buttons do the same.
 let curScreen='game',navDepth=0;
-function showScreen(s){if(s==='game'&&!DB[curId])s='home';endCeleb();closeMenu();if(typeof closeVisuals==='function')closeVisuals();if(curScreen==='game'&&s!=='game')saveNow();curScreen=s;
- for(const x of ['game','home','list','add'])$('#'+x).classList.toggle('hidden',x!==s);
+function showScreen(s){if(s==='add')s='list';if(s==='game'&&!DB[curId])s='home';endCeleb();closeMenu();if(typeof closeVisuals==='function')closeVisuals();if(curScreen==='game'&&s!=='game')saveNow();curScreen=s;document.body.classList.toggle('on-home',s==='home');
+ for(const x of ['game','home','list'])$('#'+x).classList.toggle('hidden',x!==s);
  if(s==='home')renderHome();else if(s==='list'){renderList();syncCatalog()}else if(s==='game')render();window.scrollTo(0,0)}
-function go(s){if(s===curScreen)return showScreen(s);showScreen(s);try{history.pushState({s},'');navDepth++}catch(e){}}
+let cameFrom=null;
+function go(s){if(s===curScreen)return showScreen(s);cameFrom=curScreen;showScreen(s);try{history.pushState({s},'');navDepth++}catch(e){}}
 function back(){if(navDepth>0)history.back();else go('home')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModal();showScreen((e.state&&e.state.s)||'home')});
 const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||p.time>=60)?'prog':'new';
 const STATUS_TXT={solved:'Solved ✓',prog:'In progress',new:'Not started'};
-function renderHome(){const p=DB[curId],cont=p&&!p.solved;$('#hCont').classList.toggle('hidden',!cont);$('#hSel').classList.toggle('prim',!cont);
- if(cont)$('#hContSub').textContent=`${displayName(p)} · ${fmtT(p.time)} · ${progress(p)}% filled`;
+// v73 backdrop: scattered pencil-mark digits (fixed pseudo-random layout so it never jumps), built once.
+function homeBackdrop(){const box=$('#home .hbg-digits');if(!box||box.childElementCount)return;let seed=73;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const out=[];for(let k=0;k<34;k++){const big=k%7===0,x=(rnd()*96+2).toFixed(1),y=(rnd()*96+2).toFixed(1),d=1+Math.floor(rnd()*9),t=['c','m','b'][k%3];
+  out.push(`<span class="pd ${big?'g':t}" style="left:${x}%;top:${y}%">${big?d:(t==='m'?[d,1+(d+3)%9].sort().join(''):d)}</span>`)}
+ box.innerHTML=out.join('')}
+// v73 main menu: Continue only for a puzzle that's been started and isn't solved (the one you were last in).
+// v73: the most recently PLAYED puzzle that is started and unsolved (p.played is stamped by edits and the running timer, never by merely opening one).
+function contPuzzle(){let best=null,bt=-1;for(const p of Object.values(DB)){if(p.solved||statusOf(p)!=='prog')continue;const t=p.played||p.updated||0;if(t>bt){bt=t;best=p}}return best}
+function renderHome(){const p=contPuzzle(),cont=!!p;$('#hCont').classList.toggle('hidden',!cont);$('#hSel').classList.toggle('prim',!cont);
+ if(cont)$('#hContSub').textContent=`${displayName(p)} · ${fmtT(p.time)}`;
+ if(typeof homeBackdrop==='function')homeBackdrop();
  const ps=Object.values(DB),n=ps.length,sv=ps.filter(x=>x.solved).length;$('#hSelSub').textContent=`${n} puzzle${n===1?'':'s'} · ${sv} solved`}
 function puzzleFingerprint(p){
  if(!p)return '';
@@ -1632,8 +1654,9 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
   if(a==='ren'){const n=prompt('Puzzle name',p.name);if(n&&n.trim()){p.name=n.trim();saveNow();closeModal();renderList()}return}
   if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);(p.renbans||[]).forEach(r=>r.elim=[]);(p.kropki||[]).forEach(d=>d.elim=[]);(p.xv||[]).forEach(d=>d.elim=[]);(p.rsls||[]).forEach(r=>{r.elim={};r.total=null});(p.zippers||[]).forEach(z=>{z.elim={};z.total=null});p.groups={};p.lineSums={};p.tipReveal=1;if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
   if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){if(p.catalog){const h=LS('sdk_catalog_hidden')||[];if(!h.includes(p.catalog)){h.push(p.catalog);SV('sdk_catalog_hidden',h)}}delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
-$('#hCont').onclick=()=>go('game');$('#hSel').onclick=()=>go('list');$('#hAdd').onclick=()=>go('add');$('#hHelp').onclick=showHelp;
-$('#lBack').onclick=back;$('#aBack').onclick=back;
+$('#hCont').onclick=()=>{const p=contPuzzle();if(!p)return;if(p.id!==curId)openPuzzle(p.id);else go('game')};$('#hSel').onclick=()=>go('list');$('#hHelp').onclick=showHelp;
+// Back from Select Puzzle always lands on the main menu (history.back when we came from it, so the back gesture stays tidy).
+$('#lBack').onclick=()=>{if(navDepth>0&&cameFrom==='home')history.back();else go('home')};
 function randomGenSeed(){return String(10000+Math.floor(Math.random()*90000))}
 // v65 generator pane: live preview (generated in a Web Worker, stale results ignored), 4 levels, a uniform grid of
 // mechanic chips (unimplemented ones greyed with a "soon" note), seed die + mechanics die. Play opens the previewed puzzle.
@@ -1831,8 +1854,8 @@ const HELP_CONTROLS=[
  {id:'colour',title:'Colours and letters',body:`<p>In Colour mode each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it.</p><p>Long-press a key, or use ◎ Select colour, to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>. Double-tap a cell that is one solid colour does the same for its colour.</p><p>The mode button beside Centre has two icons, a four-colour pie and a magenta <b>a</b> tile. The larger, brighter icon is the active one (Colour or Letter), the smaller dimmed icon is the other; when you are in another mode the button still shows the one you used last, and tapping it takes you back to that. Tap the button again while it is selected to swap to the other (the icons swap size), and once more to go back. In <b>Letter</b> mode the keys become <b>a b c d e f g ★ ◆</b>. Tap a letter to add or remove it on the selected cells (up to <b>4</b> per cell, the same cap as colours). Letters are drawn in alphabetical order (then the star and diamond) on deep-magenta tiles centred on the four diagonals from the cell centre to the corners: first top-left, then top-right, bottom-left, bottom-right. ☰ → Visuals has a Letters size slider (50–150%, 100% is the default). Use ◎ Select letter, or long-press a key, to select every cell that has that letter. Letters are saved with the puzzle, work with undo, and are cleared when you clear the cell.</p>`},
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations), a palindrome (the equal pairs), a zipper line (type the common total and list each pair's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
- {id:'generator',title:'Generate puzzle',body:`<p><b>Select puzzle → Generate puzzle…</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
- {id:'other',title:'Timer, edit, menus',body:`<p>Tap the timer to pause. ✎ opens the editor for cages, thermos, arrows, whispers, renbans, region-sum lines, zipper lines, palindromes, dots, odd/even and givens. In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The <b>main menu</b> has Continue (your current unsolved puzzle), Select puzzle (puzzles that come with the app, newest first, plus any you've added; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and Add puzzle (paste a code or start a blank one). The app opens straight into your puzzle if it isn't solved yet.</p>`},
+ {id:'generator',title:'Generate puzzle',body:`<p><b>Select Puzzle → Generate</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
+ {id:'other',title:'Timer, edit, menus',body:`<p>Tap the timer to pause. ✎ opens the editor for cages, thermos, arrows, whispers, renbans, region-sum lines, zipper lines, palindromes, dots, odd/even and givens. In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The app opens on the main menu: <b>Continue</b> (only when your last puzzle is started and not solved; it shows the name and time and resumes exactly where you left off) and <b>Select Puzzle</b>. Select Puzzle lists every puzzle (newest first; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and has <b>Generate</b>, <b>Paste</b> (a puzzle code) and <b>Create</b> (a blank puzzle in the editor) at the top. <b>☰ → Main menu</b> goes back to it from a game.</p>`},
 ];
 function showHelp(){
  const sec=h=>`<details class="hs" id="help-${h.id}"><summary>${esc(h.title)}</summary><div class="hb2">${h.body}</div></details>`;
@@ -1860,7 +1883,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=72;
+const APP_V=73;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
@@ -1946,5 +1969,5 @@ async function _syncCatalog(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncCatalog()});
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'});
-// Launch: straight into the current puzzle if it is unsolved, otherwise the main menu.
-{const s0=DB[curId]&&!DB[curId].solved?'game':'home';try{history.replaceState({s:s0},'')}catch(e){}showScreen(s0);syncCatalog()}
+// Launch (v73): always the main menu; Continue resumes the current puzzle exactly where it was left.
+{const s0='home';try{history.replaceState({s:s0},'')}catch(e){}showScreen(s0);syncCatalog()}

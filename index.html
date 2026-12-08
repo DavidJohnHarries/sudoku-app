@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=72">
+<link rel="stylesheet" href="style.css?v=73">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
@@ -73,22 +73,25 @@
  </div>
 </div>
 <div id="home" class="screen hidden">
- <div class="hhead"><div class="happ">Sudoku</div><div class="hsub">Killer &amp; variants</div></div>
- <button id="hCont" class="hcard prim"><span class="hl1">Continue</span><span class="hl2" id="hContSub"></span></button>
- <button id="hSel" class="hcard"><span class="hl1">Select puzzle</span><span class="hl2" id="hSelSub"></span></button>
- <button id="hAdd" class="hcard"><span class="hl1">Add puzzle</span><span class="hl2">Paste a puzzle code, or build one in the editor</span></button>
- <button id="hHelp" class="hlink">Help</button>
+ <div class="hbg" aria-hidden="true"><div class="hbg-drift"><svg class="hbg-grid" viewBox="0 0 90 90" preserveAspectRatio="xMidYMid slice"><path d="M10 0V90M20 0V90M40 0V90M50 0V90M70 0V90M80 0V90M0 10H90M0 20H90M0 40H90M0 50H90M0 70H90M0 80H90" class="thin"/><path d="M30 0V90M60 0V90M0 30H90M0 60H90" class="thick"/><rect x="31" y="31" width="18" height="18" rx="7" class="ring"/><path d="M52 12h16v6h-16z" class="cage"/></svg><div class="hbg-digits"></div></div></div>
+ <div class="hmain">
+  <div class="hhead"><div class="hlogo" aria-hidden="true"><span>5</span><span></span><span>3</span><span></span><span>9</span><span></span><span>1</span><span></span><span>7</span></div><div class="happ">Sudoku</div><div class="hsub">Killer &amp; variants</div></div>
+  <div class="hbtns">
+   <button id="hCont" class="hcard prim"><span class="hl1">Continue</span><span class="hl2" id="hContSub"></span></button>
+   <button id="hSel" class="hcard"><span class="hl1">Select Puzzle</span><span class="hl2" id="hSelSub"></span></button>
+  </div>
+  <div class="hfoot"><button id="hHelp" class="hlink">Help</button></div>
+ </div>
 </div>
 <div id="list" class="screen hidden">
- <header><button id="lBack" class="hb back" aria-label="Back to main menu">‹ Menu</button><span class="lt">Select puzzle</span></header>
- <button id="bGen" class="hcard"><span class="hl1">Generate puzzle…</span><span class="hl2">A first prototype: killer cages from a seed</span></button>
+ <header><button id="lBack" class="hb back" aria-label="Back to main menu">‹ Menu</button><span class="lt">Select Puzzle</span></header>
+ <div class="lacts">
+  <button id="bGen" class="lact"><span class="la1">Generate</span><span class="la2">Killer cages from a seed</span></button>
+  <button id="bPaste" class="lact"><span class="la1">Paste</span><span class="la2">A puzzle code (SUDOKU v1)</span></button>
+  <button id="bNew" class="lact"><span class="la1">Create</span><span class="la2">Blank puzzle in the editor</span></button>
+ </div>
  <div id="catStat" class="catstat" aria-live="polite"></div>
  <div id="items"></div>
-</div>
-<div id="add" class="screen hidden">
- <header><button id="aBack" class="hb back" aria-label="Back to main menu">‹ Menu</button><span class="lt">Add puzzle</span></header>
- <button id="bPaste" class="hcard"><span class="hl1">Paste puzzle code</span><span class="hl2">From Dev, or one you copied (starts with SUDOKU v1)</span></button>
- <button id="bNew" class="hcard"><span class="hl1">New blank puzzle</span><span class="hl2">Opens the editor: cages, thermos, arrows, whispers, renbans, RSL, zippers, palindromes, dots, odd/even, givens</span></button>
 </div>
 <div id="menu" class="hidden"><div class="mpop" role="menu" aria-label="Menu">
  <div class="mitems">
@@ -161,4 +164,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=72"></script><script src="puzzles/catalog.js?v=72"></script><script src="app.js?v=72"></script></body></html>
+<script src="tools/gen_killer.js?v=73"></script><script src="puzzles/catalog.js?v=73"></script><script src="app.js?v=73"></script></body></html>

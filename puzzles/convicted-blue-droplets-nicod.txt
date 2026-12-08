@@ -1,0 +1,48 @@
+SUDOKU v1
+name Convicted Blue Droplets
+# Author: NicoD (Nicolas Duhail)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SIS
+# Source: https://sudokupad.app/elpq3pjglo
+# Stars: 1 (LMD official); Rating: 96%; Solves: 408 (as of 8 Dec 2026)
+# Rules: normal sudoku; each 2×2 cage holds different digits that add up to its total; each cage also has a blue ring (a closed region-sum line) round it, and the box border through the ring splits it into two halves with the same sum, so each half is half the cage total. (Each ring is entered as two paths that meet at both ends, which the app joins into one closed line.)
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 398512746 416973825 275846139 684391257 139725468 752468913 841659372 967234581 523187694
+cage 28 r1c3 r1c4 r2c3 r2c4
+cage 18 r2c6 r2c7 r3c6 r3c7
+cage 24 r3c2 r3c3 r4c2 r4c3
+cage 24 r3c4 r3c5 r4c4 r4c5
+cage 24 r3c8 r3c9 r4c8 r4c9
+cage 12 r4c6 r4c7 r5c6 r5c7
+cage 22 r5c3 r5c4 r6c3 r6c4
+cage 24 r6c1 r6c2 r7c1 r7c2
+cage 28 r6c5 r6c6 r7c5 r7c6
+cage 20 r6c7 r6c8 r7c7 r7c8
+cage 16 r7c3 r7c4 r8c3 r8c4
+cage 22 r8c6 r8c7 r9c6 r9c7
+rsl r1c3 r1c4 r2c4
+rsl r2c4 r2c3 r1c3
+rsl r2c6 r2c7 r3c7
+rsl r3c7 r3c6 r2c6
+rsl r3c2 r3c3 r4c3
+rsl r4c3 r4c2 r3c2
+rsl r3c4 r3c5 r4c5
+rsl r4c5 r4c4 r3c4
+rsl r3c8 r3c9 r4c9
+rsl r4c9 r4c8 r3c8
+rsl r4c6 r4c7 r5c7
+rsl r5c7 r5c6 r4c6
+rsl r5c3 r5c4 r6c4
+rsl r6c4 r6c3 r5c3
+rsl r6c1 r6c2 r7c2
+rsl r7c2 r7c1 r6c1
+rsl r6c5 r6c6 r7c6
+rsl r7c6 r7c5 r6c5
+rsl r6c7 r6c8 r7c8
+rsl r7c8 r7c7 r6c7
+rsl r7c3 r7c4 r8c4
+rsl r8c4 r8c3 r7c3
+rsl r8c6 r8c7 r9c7
+rsl r9c7 r9c6 r8c6
+tip Start in rows 3 and 4. Each holds three 2-cell ring halves that must add to 12 (r3c2+r3c3, r3c4+r3c5, r3c8+r3c9, and the same columns in row 4). Three different pairs of different digits that each make 12 can only be 3+9, 4+8 and 5+7, so the other three cells of each row are 1, 2 and 6: r3c1, r3c6, r3c7 and r4c1, r4c6, r4c7. The 12 cage's halves are columns (r4c6+r5c6 = 6, r4c7+r5c7 = 6), so neither r4c6 nor r4c7 can be 6: r4c1 = 6, r4c6 and r4c7 are 1 and 2, and r5c6, r5c7 are 5 and 4.
+tip Middle: where is row 6's 1? Not in r6c1/r6c2 (they make 12), not r6c3/r6c4 (each adds to its partner in row 5 to make 11), not r6c5/r6c6 (they make 14). So it's in box 6, which makes r4c7 = 2, r4c6 = 1, r5c6 = 5, r5c7 = 4. The 28 cage's halves make 14, so it is 5+9 and 6+8; its 5 can't go in column 6 or box 5, so r7c5 = 5, r7c6 = 9, and r6c5, r6c6 are 6 and 8. Box 5 now needs 2, 3, 4, 7, 9: r4c4+r4c5 = 12 must be 3+9, and r5c4+r6c4 = 11 must be 4+7 with r5c5 = 2; row 5 already has its 4, so r5c4 = 7 and r6c4 = 4.
+tip Later: add up row 6. The halves make 12 (r6c1+r6c2), 14 (r6c5+r6c6) and 10 (r6c7+r6c8), plus r6c4 = 4, so r6c3 + r6c9 = 5, which means 2 and 3 (1 can't go in r6c3, and 4 is used). That leaves 1, 5, 7, 9 for the two halves: r6c1, r6c2 = 5, 7 and r6c7, r6c8 = 1, 9. Below them, row 7 already has its 5 and 9, so the 24 cage's other half is r7c1, r7c2 = 4, 8, and the 20 cage's is r7c7, r7c8 = 3, 7 (it can't reuse 1 or 9, and 2+8, 4+6 clash). Row 7's last cells r7c3, r7c4, r7c9 are 1, 2, 6; the 16 cage (r7c3+r8c3 = 8, r7c4+r8c4 = 8) and the 28 cage at the top (5+9 and 6+8 again) carry you home.

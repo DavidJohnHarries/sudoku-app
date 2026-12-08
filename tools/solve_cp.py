@@ -84,8 +84,46 @@ def segs(cs):
         if box(a)==box(b): out[-1].append(b)
         else: out.append([b])
     return out
-for line in rsls:
-    sg=segs(line)
+# v73: joined region-sum lines, as in the app (v72): paths sharing a cell are one line; its
+# segments are the connected pieces of the drawn line inside each box (edges = consecutive cells).
+def joined_lines(paths):
+    par=list(range(len(paths)))
+    def f(a):
+        while par[a]!=a: par[a]=par[par[a]]; a=par[a]
+        return a
+    owner={}
+    for k,pth in enumerate(paths):
+        for c in pth:
+            if c in owner:
+                a,b=f(k),f(owner[c])
+                if a!=b: par[max(a,b)]=min(a,b)
+            else: owner[c]=k
+    groups={}
+    for k in range(len(paths)): groups.setdefault(f(k),[]).append(k)
+    out=[]
+    for ks in groups.values():
+        cells=[];edges=set()
+        for k in ks:
+            for c in paths[k]:
+                if c not in cells: cells.append(c)
+            for a,b in zip(paths[k],paths[k][1:]):
+                if a!=b: edges.add((min(a,b),max(a,b)))
+        if len(ks)==1:
+            out.append(segs(paths[ks[0]]));continue
+        comp={};sg=[]
+        for c in cells:
+            if c in comp: continue
+            mem=[c];comp[c]=mem;q=[c]
+            while q:
+                x=q.pop()
+                for a,b in edges:
+                    y=b if a==x else a if b==x else -1
+                    if y<0 or y in comp or box(y)!=box(x): continue
+                    comp[y]=mem;mem.append(y);q.append(y)
+            sg.append(mem)
+        out.append(sg)
+    return out
+for sg in joined_lines(rsls):
     if len(sg)<2: continue
     sm=sum(x[i] for i in sg[0])
     for s in sg[1:]:

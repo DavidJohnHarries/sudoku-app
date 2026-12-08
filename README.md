@@ -306,6 +306,12 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v73: main menu, Σ memory per total, Convicted Blue Droplets
+- **Main menu:** the app always opens on it. **Continue** shows only for a started, unsolved puzzle, as "name · time", and resumes the most recently played one (digits, notes and the running timer stamp `played`; opening a puzzle does not). **Select Puzzle** opens the list, which now has Generate, Paste and Create buttons on top (the old Add puzzle screen is removed). Back from the list returns to the menu; the in-game ☰ still has Tips, Help, Main menu, Visuals. Backdrop: gradient, faint tilted grid with a ring and a cage, 34 pencil-style digits, 90 s transform-only drift (off for `prefers-reduced-motion`).
+- **Σ memory:** crossed-out combinations are remembered per total for the same selected cell set (`bySum`), saved with the puzzle, undoable, and exported as `elim line … COMBOS @TOTAL COMBOS`. Box leftover groups work the same way.
+- **New puzzle:** Convicted Blue Droplets (NicoD, LMD 000SIS). `tools/solve_cp.py` now joins region-sum paths that share cells, like the app.
+- Tests: `sdk_test73.js` (635 checks, WebKit and Chromium, 390×844 and 375×667).
+
 ## v72: joined region-sum lines
 - Fix: in **Diamond In The Rough** the main region-sum line (centre diamond plus four tails) is stored as two `rsl` paths that both pass through the diamond. Tapping it selected only one path (10 cells) and Σ listed 3 segments.
 - Stored region-sum paths that share at least one cell are treated as **one** region-sum line (loops, branches, or one line drawn as several strokes). Selection (double-tap), the status line ("Region-sum line (16 cells)"), the Σ panel and conflict checking use the union of cells; segments are the connected pieces of the drawn line inside each box, so a plain single path keeps exactly its old segments. Σ now shows "16 cells · 5 segments" (four 3-cell tails and the 4-cell diamond; r5c5 is not on the line). Rendering and the puzzle-file format are unchanged.
