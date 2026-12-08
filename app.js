@@ -262,6 +262,26 @@ function rslTwinOfPal(cs){return (P.rsls||[]).findIndex(r=>samePath(r.cells,cs))
 function palindromeConflicts(pl,out){const pairs=palindromePairs(pl.cells);let broke=false;
  for(const [a,b] of pairs){const va=valAt(a),vb=valAt(b);if(va&&vb&&va!==vb){out.add(a);out.add(b);broke=true}}
  return broke}
+// v72: joined region-sum lines. Stored rsl entries are paths; paths that share at least one cell (a loop, a branch, or one line
+// drawn as several strokes) are ONE region-sum line. Its segments are the connected pieces of the drawn line inside each box
+// (edges = consecutive cells along any path), so a single plain path gives exactly the old path-order segments.
+let rslLines=[]; // [{paths:[k…],rep:k,cells:[union],segs:[[…]]}]
+let rslLineOfPath=[],rslLinesOf=[];
+function rslLineOf(k){return rslLines[rslLineOfPath[k]]}
+function rebuildRslLines(){const R=P.rsls||[],n=R.length,par=R.map((_,k)=>k);
+ const find=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+ const owner=new Map();R.forEach((r,k)=>{for(const c of new Set(r.cells)){if(owner.has(c)){const a=find(k),b=find(owner.get(c));if(a!==b)par[Math.max(a,b)]=Math.min(a,b)}else owner.set(c,k)}});
+ const byRoot=new Map();rslLineOfPath=Array(n);
+ R.forEach((r,k)=>{const g=find(k);if(!byRoot.has(g))byRoot.set(g,{paths:[],cells:[],seen:new Set(),edges:new Set()});const o=byRoot.get(g);o.paths.push(k);
+  for(const c of r.cells)if(!o.seen.has(c)){o.seen.add(c);o.cells.push(c)}
+  for(let j=1;j<r.cells.length;j++){const a=r.cells[j-1],b=r.cells[j];if(a!==b)o.edges.add(a<b?a+','+b:b+','+a)}});
+ rslLines=[...byRoot.values()].map(o=>{const comp=new Map();
+  for(const c of o.cells){if(comp.has(c))continue;const mem=[c];comp.set(c,mem);const q=[c];
+   while(q.length){const x=q.pop();for(const e of o.edges){const [a,b]=e.split(',').map(Number);const y=a===x?b:b===x?a:-1;if(y<0||comp.has(y)||BOX(y)!==BOX(x))continue;comp.set(y,mem);mem.push(y);q.push(y)}}}
+  const segs=[];for(const c of o.cells){const m=comp.get(c);if(!segs.includes(m))segs.push(m)}
+  return {paths:o.paths,rep:o.paths[0],cells:o.cells,segs}});
+ rslLines.forEach((L,g)=>L.paths.forEach(k=>rslLineOfPath[k]=g));
+ rslLinesOf=Array.from({length:81},()=>[]);rslLines.forEach((L,g)=>L.cells.forEach(c=>rslLinesOf[c].push(g)))}
 function rslSegments(cs){if(!cs.length)return [];const out=[[cs[0]]];
  for(let k=1;k<cs.length;k++){if(BOX(cs[k])===BOX(cs[k-1]))out[out.length-1].push(cs[k]);else out.push([cs[k]])}return out}
 function rslRange(seg){let s=0,used=new Set(),e=0;for(const i of seg){const v=valAt(i);if(v){s+=v;used.add(v)}else e++}
@@ -269,7 +289,7 @@ function rslRange(seg){let s=0,used=new Set(),e=0;for(const i of seg){const v=va
  const left=[];for(let d=1;d<=9;d++)if(!used.has(d))left.push(d);
  const lo=s+left.slice(0,e).reduce((a,b)=>a+b,0),hi=s+left.slice(-e).reduce((a,b)=>a+b,0);
  return {lo,hi,full:false,sum:s,empty:e}}
-function rslConflicts(r,out){const segs=rslSegments(r.cells);if(segs.length<2)return false;
+function rslConflicts(r,out){const k=P.rsls.indexOf(r),LN=k>=0?rslLineOf(k):null;if(LN&&LN.paths.length>1&&LN.rep!==k){const t=new Set(),c=rslConflicts(P.rsls[LN.rep],t);if(c)r.cells.forEach(i=>{if(valAt(i))out.add(i)});return c}const segs=LN?LN.segs:rslSegments(r.cells);if(segs.length<2)return false;
  const rs=segs.map(rslRange),lo=Math.max(...rs.map(x=>x.lo)),hi=Math.min(...rs.map(x=>x.hi));
  if(lo>hi){r.cells.forEach(i=>{if(valAt(i))out.add(i)});return true}return false}
 function zipperConflicts(z,out){const cs=z.cells,pairs=zipperPairs(cs),mid=zipperMid(cs),mv=mid==null?null:valAt(mid);
@@ -363,7 +383,7 @@ function exactArrowOfSel(){if(sel.size<1)return -1;const i0=[...sel][0];for(cons
 // Whispers: an exact whisper selection, or one cell on a whisper that's not in a cage/thermo/arrow → WHISPER sheet.
 function exactWhisperOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of whispersOf[i0]||[]){const cs=[...new Set(P.whispers[k].cells)];if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
 function exactRenbanOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of renbansOf[i0]||[]){const cs=P.renbans[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
-function exactRslOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of rslsOf[i0]||[]){const cs=P.rsls[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
+function exactRslOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const g of rslLinesOf[i0]||[]){const cs=rslLines[g].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return rslLines[g].rep}return -1}
 function exactZipperOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of zippersOf[i0]||[]){const cs=P.zippers[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
 function exactPalindromeOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of palindromesOf[i0]||[]){const cs=P.palindromes[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
 function exactMechanicMatches(){
@@ -383,7 +403,7 @@ function exactMechanicMatches(){
  return out}
 function calcTargetFallback(){
  if(!sel.size)return null;
- if(sel.size===1){const i=[...sel][0],k=cageOfCells([i]);if(k>=0)return {type:'cage',k};const th=(thermosOf[i]||[])[0];if(th!=null)return {type:'thermo',k:th};const ar=(arrowsOf[i]||[])[0];if(ar!=null)return {type:'arrow',k:ar};const wh=(whispersOf[i]||[])[0];if(wh!=null)return {type:'whisper',k:wh};const rb=(renbansOf[i]||[])[0];if(rb!=null)return {type:'renban',k:rb};const pl=(palindromesOf[i]||[])[0];if(pl!=null)return {type:'palindrome',k:pl};const rs=(rslsOf[i]||[])[0];if(rs!=null)return {type:'rsl',k:rs};const zp=(zippersOf[i]||[])[0];if(zp!=null)return {type:'zipper',k:zp};const par=(P.parity||[])[i];return par==='o'?{type:'odd',i}:par==='e'?{type:'even',i}:null}
+ if(sel.size===1){const i=[...sel][0],k=cageOfCells([i]);if(k>=0)return {type:'cage',k};const th=(thermosOf[i]||[])[0];if(th!=null)return {type:'thermo',k:th};const ar=(arrowsOf[i]||[])[0];if(ar!=null)return {type:'arrow',k:ar};const wh=(whispersOf[i]||[])[0];if(wh!=null)return {type:'whisper',k:wh};const rb=(renbansOf[i]||[])[0];if(rb!=null)return {type:'renban',k:rb};const pl=(palindromesOf[i]||[])[0];if(pl!=null)return {type:'palindrome',k:pl};const rs=(rslLinesOf[i]||[])[0];if(rs!=null)return {type:'rsl',k:rslLines[rs].rep};const zp=(zippersOf[i]||[])[0];if(zp!=null)return {type:'zipper',k:zp};const par=(P.parity||[])[i];return par==='o'?{type:'odd',i}:par==='e'?{type:'even',i}:null}
  const G=selGroup();if(G)return {type:'group',G};
  const k=exactCageOfSel();if(k>=0)return {type:'cage',k};
  const th=exactThermoOfSel();if(th>=0)return {type:'thermo',k:th};
@@ -412,7 +432,7 @@ const save=()=>{P.updated=Date.now();saveNow()};
 // ---------- Geometry / peers ----------
 const ROW=i=>Math.floor(i/9),COL=i=>i%9,BOX=i=>Math.floor(ROW(i)/3)*3+Math.floor(COL(i)/3);
 const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push([...Array(9)].map((_,j)=>k*9+j));HOUSES.push([...Array(9)].map((_,j)=>j*9+k));HOUSES.push([...Array(9)].map((_,j)=>(Math.floor(k/3)*3+Math.floor(j/3))*9+(k%3)*3+j%3))}
-let cagesOf=[],thermosOf=[],arrowsOf=[],whispersOf=[],renbansOf=[],rslsOf=[],zippersOf=[],palindromesOf=[];function indexCages(){renbansOf=Array.from({length:81},()=>[]);(P.renbans||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!renbansOf[i].includes(k))renbansOf[i].push(k)}));rslsOf=Array.from({length:81},()=>[]);(P.rsls||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!rslsOf[i].includes(k))rslsOf[i].push(k)}));zippersOf=Array.from({length:81},()=>[]);(P.zippers||[]).forEach((z,k)=>z.cells.forEach(i=>{if(!zippersOf[i].includes(k))zippersOf[i].push(k)}));palindromesOf=Array.from({length:81},()=>[]);(P.palindromes||[]).forEach((pl,k)=>pl.cells.forEach(i=>{if(!palindromesOf[i].includes(k))palindromesOf[i].push(k)}));whispersOf=Array.from({length:81},()=>[]);(P.whispers||[]).forEach((w,k)=>w.cells.forEach(i=>{if(!whispersOf[i].includes(k))whispersOf[i].push(k)}));cagesOf=Array.from({length:81},()=>[]);thermosOf=Array.from({length:81},()=>[]);arrowsOf=Array.from({length:81},()=>[]);(P.arrows||[]).forEach((a,k)=>arrowAllCells(a).forEach(i=>{if(!arrowsOf[i].includes(k))arrowsOf[i].push(k)}));P.cages.forEach((c,k)=>c.cells.forEach(i=>cagesOf[i].push(k)));(P.thermos||[]).forEach((t,k)=>t.cells.forEach(i=>{if(!thermosOf[i].includes(k))thermosOf[i].push(k)}))}
+let cagesOf=[],thermosOf=[],arrowsOf=[],whispersOf=[],renbansOf=[],rslsOf=[],zippersOf=[],palindromesOf=[];function indexCages(){renbansOf=Array.from({length:81},()=>[]);(P.renbans||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!renbansOf[i].includes(k))renbansOf[i].push(k)}));rslsOf=Array.from({length:81},()=>[]);(P.rsls||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!rslsOf[i].includes(k))rslsOf[i].push(k)}));rebuildRslLines();zippersOf=Array.from({length:81},()=>[]);(P.zippers||[]).forEach((z,k)=>z.cells.forEach(i=>{if(!zippersOf[i].includes(k))zippersOf[i].push(k)}));palindromesOf=Array.from({length:81},()=>[]);(P.palindromes||[]).forEach((pl,k)=>pl.cells.forEach(i=>{if(!palindromesOf[i].includes(k))palindromesOf[i].push(k)}));whispersOf=Array.from({length:81},()=>[]);(P.whispers||[]).forEach((w,k)=>w.cells.forEach(i=>{if(!whispersOf[i].includes(k))whispersOf[i].push(k)}));cagesOf=Array.from({length:81},()=>[]);thermosOf=Array.from({length:81},()=>[]);arrowsOf=Array.from({length:81},()=>[]);(P.arrows||[]).forEach((a,k)=>arrowAllCells(a).forEach(i=>{if(!arrowsOf[i].includes(k))arrowsOf[i].push(k)}));P.cages.forEach((c,k)=>c.cells.forEach(i=>cagesOf[i].push(k)));(P.thermos||[]).forEach((t,k)=>t.cells.forEach(i=>{if(!thermosOf[i].includes(k))thermosOf[i].push(k)}))}
 function peers(i){const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||BOX(j)===BOX(i)))s.add(j);for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);for(const k of thermosOf[i]||[])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);for(const k of renbansOf[i]||[])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);return s}
 const valAt=i=>P.givens[i]||P.v[i];
 
@@ -800,7 +820,7 @@ function selInfoText(){
  if(T0&&T0.type==='kropki'){const d=P.kropki[T0.k];return `${d.t==='w'?'White':'Black'} dot — Σ for pairs`}
  if(T0&&T0.type==='renban'&&!(t.known&&sel.size>1))return `Renban (${P.renbans[T0.k].cells.length} cells) — Σ for runs`;
  if(T0&&T0.type==='palindrome'&&!(t.known&&sel.size>1))return `Palindrome (${P.palindromes[T0.k].cells.length} cells) — Σ for pairs`;
- if(T0&&T0.type==='rsl'&&!(t.known&&sel.size>1))return `Region-sum line (${P.rsls[T0.k].cells.length} cells) — Σ for sums`;
+ if(T0&&T0.type==='rsl'&&!(t.known&&sel.size>1))return `Region-sum line (${(rslLineOf(T0.k)||P.rsls[T0.k]).cells.length} cells) — Σ for sums`;
  if(T0&&T0.type==='zipper'&&!(t.known&&sel.size>1))return `Zipper line (${P.zippers[T0.k].cells.length} cells) — Σ for sums`;
  if(T0&&T0.type==='whisper'&&!(t.known&&sel.size>1))return `Whisper (${P.whispers[T0.k].cells.length} cells) — Σ for options`;
  if(T0&&T0.type==='arrow'&&!(t.known&&sel.size>1)){const a=P.arrows[T0.k],shs=arrowShafts(a),shN=shs.reduce((n,s)=>n+s.length,0);return shs.length>1?`Arrow (${shs.length} shafts) — Σ for sums`:`Arrow (circle + ${shN}) — Σ for sums`}
@@ -1114,7 +1134,7 @@ function tapGroups(i){const L=[];for(const k of cagesOf[i])L.push(P.cages[k].cel
  for(const k of whispersOf[i])L.push([...new Set(P.whispers[k].cells)]);
  for(const k of renbansOf[i])L.push(P.renbans[k].cells);
  for(const k of palindromesOf[i])L.push(P.palindromes[k].cells);
- for(const k of rslsOf[i])L.push(P.rsls[k].cells);
+ for(const g of rslLinesOf[i]||[])L.push(rslLines[g].cells);
  for(const k of zippersOf[i])L.push(P.zippers[k].cells);
  if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length));
  L.push(BOXCELLS(i));const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
@@ -1409,7 +1429,7 @@ function rslFitsCombo(seg,combo){const placed=seg.map(valAt).filter(Boolean).map
 function rslSizeRange(segs){if(!segs.length)return {lo:0,hi:0,ok:false};
  const lo=Math.max(...segs.map(s=>minSum(s.length))),hi=Math.min(...segs.map(s=>maxSum(s.length)));
  return {lo,hi,ok:lo<=hi&&lo>0}}
-function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};for(const sm of Object.keys(r.elim))if(Array.isArray(r.elim[sm]))r.elim[sm]={};const segs=rslSegments(r.cells),rs=segs.map(rslRange);
+function openRslCalc(k0){const LN=rslLineOf(k0);const k=LN&&LN.paths.length>1?LN.rep:k0;const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};for(const sm of Object.keys(r.elim))if(Array.isArray(r.elim[sm]))r.elim[sm]={};const segs=(LN&&LN.paths.length>1)?LN.segs:rslSegments(r.cells),rs=segs.map(rslRange);
  const lo=rs.length?Math.max(...rs.map(x=>x.lo)):0,hi=rs.length?Math.min(...rs.map(x=>x.hi)):0,bad=lo>hi;
   const common=bad?'no common sum works':lo===hi?`common sum is <b>${lo}</b>`:`common sum ${lo}–${hi}`;
  const elimOf=(sm,si)=>{const slot=r.elim[sm]=r.elim[sm]&&!Array.isArray(r.elim[sm])?r.elim[sm]:{};slot[si]=slot[si]||[];return slot[si]};
@@ -1419,7 +1439,7 @@ function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.e
   if(dn)dn.disabled=!size.ok||(t!=null&&t<=size.lo);
   if(up)up.disabled=!size.ok||(t!=null&&t>=size.hi)};
  const draw=()=>{const sum=r.total,inp=$('#cSum');if(inp&&inp.value!==(sum==null?'':String(sum)))inp.value=sum==null?'':String(sum);
-  $('#cMeta').innerHTML=`${r.cells.length} cells · ${segs.length} segment${segs.length>1?'s':''} · ${common}`;
+  $('#cMeta').innerHTML=`${(LN&&LN.paths.length>1?LN.cells:r.cells).length} cells · ${segs.length} segment${segs.length>1?'s':''} · ${common}`;
   syncStep();
   let html='';
   segs.forEach((seg,i)=>{const n=seg.length,rng=rs[i],list=sum?combos(n,sum):[];
@@ -1840,7 +1860,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=71;
+const APP_V=72;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

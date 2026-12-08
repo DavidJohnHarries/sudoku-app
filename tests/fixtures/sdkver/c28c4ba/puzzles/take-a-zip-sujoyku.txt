@@ -1,0 +1,28 @@
+SUDOKU v1
+name Take a Zip
+# Author: sujoyku
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OQE
+# Source: https://sudokupad.app/ghtow9r5km
+# Stars: 2 (LMD official); Rating: 96%; Solves: 250 (as of 1 Dec 2026)
+# Rules: normal sudoku; digits equidistant from the centre of a lavender zipper line sum to the same total; for odd-length lines that total is the centre digit; digits in a cage sum to the clue and do not repeat.
+givens .................................................................................
+solution 978643512 215897436 643215978 359724861 726189345 481356297 194572683 567938124 832461759
+zipper r2c1 r1c1 r1c2
+zipper r2c2 r3c2 r3c3
+zipper r2c8 r2c7 r1c7 r1c8 r1c9
+zipper r1c4 r2c5 r3c6 r4c7 r5c8 r6c9
+zipper r8c2 r8c1 r9c1 r9c2 r9c3
+zipper r7c7 r7c8 r8c8
+zipper r9c8 r9c9 r8c9
+cage 8 r1c2 r2c2
+cage 8 r2c1 r3c1
+cage 8 r2c3 r3c3
+cage 9 r5c2 r5c3 r5c4
+cage 20 r7c2 r7c3 r8c3
+cage 7 r7c7 r8c7
+cage 7 r8c8 r9c8
+cage 7 r7c9 r8c9
+cage 21 r2c9 r3c8 r3c9
+tip The three 8-cages in box 1 are two-cell cages, so they take the pairs {1,7}, {2,6} and {3,5}. That leaves {4,8,9} on r1c1, r1c3 and r3c2 — which include both zipper centres in the box. If a centre were 8, its pair would also sum to 8, and each pair cell's 8-cage partner would equal the other pair cell, clashing in a row. So neither centre is 8, r1c3 is 8, and the two centres r1c1 and r3c2 are 4 and 9 (in some order).
+tip The same idea in box 9: the three 7-cages take {1,6}, {2,5} and {3,4}, leaving {7,8,9} on r7c8, r9c7 and r9c9. If a zipper centre were 7, its pair would sum to 7 and the 7-cage partners would clash in a row. So r9c7 is 7, and the centres r7c8 and r9c9 are 8 and 9.
+tip That 7 in r9c7 settles the 4/9 question in box 1. The branch with r1c1=4 fills the rest of box 1 (including r3c2=9, r2c2=7 and r2c3=6). In box 3, 9 can only be the zipper centre r1c7 or r2c9 in the 21-cage. A centre of 9 would force the 21-cage to be {6,7,8} with r2c9=8 (6 and 7 already sit in row 2), putting 6 and 7 in r3 of the cage, so the two zipper pairs in box 3 would have to sum to 9 without 6 or 7 — only 4+5 is left, which can fill only one pair. So the centre is not 9 and r2c9 is 9; the 21-cage is {4,8,9}. The leftover digits in box 3 are {1,2,3,5,6,7}, and the only total that gives two different pairs is 7 (1+6 and 2+5). That would make r1c7=7, which clashes with r9c7. So r1c1 is not 4: r1c1 is 9 and r3c2 is 4.

@@ -1,0 +1,25 @@
+SUDOKU v1
+name Summation
+# Author: Chilly
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000T71
+# Source: https://sudokupad.app/kph9c65k80
+# Stars: 2 (LMD official); Rating: 96%; Solves: 162 (as of 3 Dec 2026)
+# Rules: normal sudoku; blue region-sum lines are split into segments by box borders, and the digits on each segment of a line have the same sum (different lines may have different sums; if a line re-enters a box, that visit is a new segment); digits on a thermometer strictly increase from the bulb to the tip.
+givens .................................................................................
+solution 765132498 438695127 291874536 317958642 584326971 629417853 152769384 946283715 873541269
+thermo r9c2 r9c1 r8c1
+thermo r1c3 r2c4
+thermo r1c7 r2c6
+thermo r7c9 r6c8
+thermo r6c5 r5c5 r5c4 r5c3
+thermo r3c1 r2c2
+thermo r8c8 r9c7
+thermo r8c4 r9c3
+thermo r7c1 r6c2
+thermo r3c6 r3c7
+thermo r4c3 r3c4
+rsl r8c4 r9c4 r9c5 r9c6 r8c6 r8c7 r7c8 r6c8 r6c9 r5c9 r4c9 r4c8
+rsl r2c6 r1c6 r1c5 r1c4 r2c4 r2c3 r3c2 r4c2 r4c1 r5c1 r6c1 r6c2
+tip Each blue line is a 5-cell segment, a 2-cell segment, and another 5-cell segment, all with the same sum. A 2-cell pair is at most 17 (8+9) and a 5-cell set is at least 15 (1+2+3+4+5), so each line sums to 15, 16 or 17.
+tip The 2-cell on the lower-right line (r8c7–r7c8) sits in box 9, so those two digits see each other: 69 or 78 (sum 15), 79 (sum 16), or 89 (sum 17). The 2-cell on the upper-left line (r2c3–r3c2) sits in box 1, so it is the same kind of pair.
+tip A 5-cell segment that sums to 15 must be 12345; 16 is 12346; 17 is 12347 or 12356. Several short thermos step onto those 5-cell segments (r1c3–r2c4, r1c7–r2c6, r7c1–r6c2, r7c9–r6c8, r8c4–r9c3), and the 4-cell thermo in the centre (bulb at r6c5) also limits which of 15–17 can work.

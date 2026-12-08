@@ -1,0 +1,350 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{touch-action:manipulation;-webkit-touch-callout:none}html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:#f3f4f6;color:#111827;padding:calc(max(env(safe-area-inset-top),10px) + 8px) 0 calc(24px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+button{font:inherit;border:0;border-radius:12px;cursor:pointer;color:inherit;background:#fff}
+button:disabled{opacity:.35}
+.hidden{display:none!important}.muted{color:#6b7280}
+#game,.screen{max-width:520px;margin:0 auto;padding:0 8px}
+header{display:flex;align-items:center;gap:6px;height:50px}
+.hb{background:#fff;min-width:44px;height:40px;font-size:20px;padding:0 10px;box-shadow:0 1px 2px #0002}
+.hb.tm{font-size:16px;font-variant-numeric:tabular-nums;min-width:70px}.hb.tm.paused{background:#fde68a}
+#pname{flex:1;min-width:0;font-weight:700;font-size:16px;line-height:1.15;padding-left:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+#info{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 4px;color:#374151;font-size:15px}
+#infoTxt{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;padding-right:8px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.calc{background:#1e3a8a;color:#fff;height:34px;padding:0 12px;font-weight:600;font-size:15px}
+#gridWrap{position:relative;width:min(100%,58vh);aspect-ratio:1;margin:0 auto;touch-action:none}
+#grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);background:#fff;touch-action:none;z-index:0}
+/* v31–v36: marks and placed digits are drawn in #ink as the same HTML (not a second SVG font),
+   hidden in #grid so we do not paint them twice. Stroke width is in em so it scales with the
+   actual font size (a fixed cqh stroke stayed heavy as long centre strings shrank). Marks use
+   calc(1.7em / 26) — 1.7cqh at the default 26cqh centre size. Placed digits use calc(1.5em / 66)
+   (≈1.5cqh). Halo colour is the cell colour at 60% opacity (cr6 option C).
+   v47: ink sits above arrows, renbans, region-sum lines, thermos and whispers, so the white
+   digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
+   under the ink (bulbs stay grey; the halo is the ink stroke). */
+#grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
+#grid,#renbans,#rsl,#zippers,#palindromes,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
+#renbans,#arrows,#rsl,#zippers,#palindromes,#parity,#thermo,#whispers{z-index:1}
+#ink{z-index:2;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);pointer-events:none}
+/* v44: all grid digit outlines are white (placed, givens, marks, highlighted/error). Opacity is
+   --outline-a (default 60%). At 200, marks are 5× and placed/given digits 4× the v40 width. */
+#ink .mn span{paint-order:stroke fill;-webkit-text-stroke-width:calc(1.7em / 26 * var(--mn-outline,1));-webkit-text-stroke-color:color-mix(in srgb,#fff var(--outline-a,60%),transparent)}
+#ink .cn span{paint-order:stroke fill;-webkit-text-stroke-width:calc(1.7em / 26 * var(--cn-outline,1));-webkit-text-stroke-color:color-mix(in srgb,#fff var(--outline-a,60%),transparent)}
+#ink .val{paint-order:stroke fill;-webkit-text-stroke-width:calc(1.5em / 66 * var(--val-outline,1));-webkit-text-stroke-color:color-mix(in srgb,#fff var(--outline-a,60%),transparent)}
+/* v47: thermos and whispers share z-index 1 with arrows/renbans/rsl; #ink (2) paints the white halo over them.
+   v48: #parity (odd circles / even squares) sits with those layers, under the ink, so the white halo cuts the grey shape. */
+#lines,#selsvg,#dots{z-index:4;width:100%;height:100%;pointer-events:none}
+/* v37: cage sums sit in #sums above the cage/grid lines, as they did in v28 (a white rounded
+   label covering the dashed corner). v33's z-index:4 on #lines painted those dashes over the
+   labels, which live in #grid (z-index auto) and could no longer stack above the lines. */
+#sums{z-index:5;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);pointer-events:none}
+.cell{position:relative;overflow:hidden;container-type:size}
+/* v54: cell colours live in #cellcol, behind the cells, in the grid stacking context. #lineko is a
+   white SVG of every constraint-line stroke (same paths, caps, joins and widths) painted on top of
+   the colours and under the cells' selection/highlight dimming. Lines then multiply with the white
+   cell — identical to an uncoloured grid — and the colour just surrounds them. */
+#cellcol{position:absolute;inset:0;z-index:-1;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);pointer-events:none}
+#cellcol .bg{background:transparent}
+#lineko{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.cell .bg{position:absolute;inset:0;z-index:0}
+.cell>span,.cell>div:not(.bg){z-index:2}
+.val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:66cqh;color:#2563eb;line-height:1}
+.cell.given .val{color:#111827}
+.cell.bad .val{color:#dc2626}
+.sum{position:absolute;left:3%;top:1%;font-size:21cqh;line-height:1;background:#fff;padding:0 2px;border-radius:2px;color:#111827;font-weight:600}
+.sum.bad{color:#fff;background:#dc2626}
+.cn{position:absolute;inset:6% 9%;display:flex;flex-direction:column;justify-content:space-between;font-size:23cqh;line-height:1;color:var(--cn-color,color-mix(in srgb,#222 50%,#374151))}
+/* v47: fixed slots — 1–5 along the top, 6–9 along the bottom; empty slots stay empty. */
+.cn-top,.cn-bot{display:grid;justify-items:center;align-items:center}
+.cn-top{grid-template-columns:repeat(5,1fr)}.cn-bot{grid-template-columns:repeat(4,1fr)}
+.cn.a .cn-top{padding-left:30%}
+.cn .cne{visibility:hidden}
+/* v40: centre-mark colour follows font size, not count. --mn-size is the only per-class size,
+   used for both font-size and the mix so they cannot drift. 1–4 stay 26cqh / #374151.
+   t = clamp((--mn-max - --mn-size) / (--mn-max - --mn-s6), 0, 1); 100% #222 at the 6-digit
+   size (19cqh) and smaller (7–9 are 16cqh). Colour is on .mn / .cn so .nh / .nh2 keep theirs. */
+.mn{--mn-max:26;--mn-s6:19;--mn-size:26;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--mn-size)*1cqh);color:color-mix(in srgb,var(--mn-dark,#222) calc(100% * clamp(0,(var(--mn-max) - var(--mn-size))/(var(--mn-max) - var(--mn-s6)),1)),var(--mn-light,#374151));letter-spacing:-.02em;text-align:center;padding:0 4%;word-break:break-all;line-height:1}
+.mn.m5{--mn-size:22}
+.mn.m6{--mn-size:19}
+.mn.m7,.mn.m8,.mn.m9{--mn-size:16}
+/* Mode bar (v15): a compact segmented control + a Multi toggle, deliberately unlike the big white
+   number keys — grey track, short, small icon beside a text label, active segment raised in white. */
+.modebar{display:flex;gap:8px;align-items:stretch;margin:10px 0 8px}
+.modes{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#d9dde3;border-radius:21px;padding:3px;min-width:0}
+.modes button{height:36px;border-radius:18px;background:transparent;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 2px;color:#4b5563;font-size:13px;font-weight:600;line-height:1;min-width:0;white-space:nowrap}
+.modes button.on{background:#fff;color:#1e3a8a;box-shadow:0 1px 3px #0003}
+.modes .ml{overflow:hidden;text-overflow:ellipsis}
+.mi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;font-weight:700}
+.mi.mv{font-size:11px}.mi.mc{font-size:6.5px;line-height:1.05;text-align:left;align-items:flex-start;justify-content:flex-start;padding:1.5px 2px;letter-spacing:-.02em}.mi.mm{font-size:8px;letter-spacing:-.03em}
+.mi.mk{box-shadow:none;border-radius:50%;width:15px;height:15px;background:conic-gradient(#f87171 0 33%,#4ade80 0 66%,#60a5fa 0)}
+.modebar .multi{flex:none;height:42px;border-radius:21px;padding:0 12px 0 10px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:transparent;color:#4b5563;box-shadow:inset 0 0 0 2px #c3c8d0}
+.mbx{display:inline-block;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;position:relative}
+.modebar .multi.on{background:#f59e0b;color:#111827;box-shadow:none}
+.multi.on .mbx,.kneg.on .mbx{background:currentColor}
+.multi.on .mbx::after,.kneg.on .mbx::after{content:'';position:absolute;left:4.5px;top:1.5px;width:3px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.multi.on .mbx::after{border-color:#f59e0b}
+@media (max-width:350px){.modes .mi{display:none}}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pad button{height:58px;font-size:28px;box-shadow:0 1px 2px #0002;position:relative}
+.pad.cmode button{font-size:0}.pad .sw{position:absolute;inset:8px;border-radius:9px}
+.pad button.act{font-size:15px;font-weight:600}
+.pad.cmode button.act{font-size:13px}
+.pad.nmode button{font-size:20px;color:#374151}
+.tools{display:flex;gap:6px;margin-top:6px}.tools button{flex:1;height:46px;box-shadow:0 1px 2px #0002;font-size:15px;padding:0 4px}
+/* v16: number keys as a 3×3 phone-style pad on the left (v17); Undo/Redo/Test/Erase in a column on the right. */
+.padrow{display:flex;gap:8px;align-items:stretch}
+#pad{flex:1;grid-template-columns:repeat(3,1fr);--kh:54px}
+@media (min-height:780px){#pad{--kh:60px}}
+#pad button{height:var(--kh)}
+.tools.side{flex:none;width:30%;flex-direction:column;margin-top:0;gap:6px}
+.tools.side button{flex:1;height:auto;min-height:38px;font-size:15px;background:#e9ecf1;color:#1f2937;box-shadow:none;border-radius:10px}
+/* Short screens (iPhone SE/8, 667pt): slightly shorter keys and gaps so the whole pad fits. */
+@media (max-height:700px){#pad{--kh:46px}.modebar{margin:6px 0}#info{height:36px}#gridWrap{width:min(100%,53vh)}.tools.side button{min-height:34px}}
+.btn{background:#1e3a8a;color:#fff;font-weight:600;padding:0 14px;min-height:44px}.btn.sec{background:#fff;color:#1e3a8a;box-shadow:inset 0 0 0 2px #1e3a8a}.btn.danger{background:#b91c1c}
+.tabs{display:flex;gap:6px;margin:10px 0 6px}.tabs button{flex:1;height:40px;box-shadow:0 1px 2px #0002}.tabs button.on{background:#1e3a8a;color:#fff}
+.sumrow{display:flex;align-items:center;gap:8px;margin-bottom:6px}#sumBuf{flex:1;font-size:26px;font-weight:700;background:#fff;border-radius:10px;height:44px;display:flex;align-items:center;padding:0 12px}
+.sumpad button{height:48px;font-size:24px}
+#warn{font-size:14px;margin-top:6px;color:#92400e;min-height:20px}#warn div{margin:2px 0}#warn .ok{color:#15803d}
+.lt{flex:1;font-weight:700;font-size:22px}
+#modal{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
+#modal.pin-top{align-items:flex-start;padding-top:max(12px, env(safe-area-inset-top, 0px))}
+.box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:85vh;overflow:auto;-webkit-user-select:text;user-select:text}
+.box h2{margin:0 0 4px;font-size:22px}.box textarea{width:100%;min-height:220px;font:13px ui-monospace,Menlo,monospace;border:1px solid #d1d5db;border-radius:10px;padding:10px;-webkit-user-select:text;user-select:text}
+.box .r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.box .r button{flex:1}
+.clist{display:grid;gap:6px;margin:8px 0}.clist.c1{grid-template-columns:1fr}.clist.c2{grid-template-columns:1fr 1fr}.clist.c3{grid-template-columns:1fr 1fr 1fr}
+.combo{display:flex;gap:14px;font-size:22px;font-weight:600;padding:7px 12px;background:#eef2ff;border-radius:10px;width:100%;justify-content:flex-start;font-variant-numeric:tabular-nums;line-height:1.2}
+.c2 .combo{font-size:19px;gap:9px;padding:7px 9px;justify-content:center}.c3 .combo{font-size:17px;gap:5px;padding:7px 4px;justify-content:center}
+.combo.off{opacity:.3;text-decoration:line-through}.combo.imp{background:#f3f4f6;color:#9ca3af}.c1 .combo.imp::after{content:'not possible';font-size:12px;font-weight:400;margin-left:auto;align-self:center}
+.err{color:#b91c1c;font-size:14px;white-space:pre-wrap}
+.toast{position:fixed;top:calc(4px + env(safe-area-inset-top));max-width:92vw;text-align:center;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;font-size:15px}
+.nudge{animation:nudge .25s}@keyframes nudge{0%,100%{transform:none}30%{transform:translateX(-4px)}70%{transform:translateX(4px)}}
+
+.calc.pick{background:#fff;color:#1e3a8a;box-shadow:inset 0 0 0 2px #1e3a8a}.calc.pick.on{background:#f59e0b;color:#111;box-shadow:none}
+.pad.picking button:not(.act){box-shadow:0 0 0 2px #f59e0b}
+.ib{display:flex;gap:6px}
+
+.ch{display:flex;align-items:center;gap:8px}.ch input{width:72px;font:inherit;font-size:22px;padding:2px 8px;border:2px solid #1e3a8a;border-radius:8px;text-align:center;-webkit-user-select:text;user-select:text}
+.ch input::placeholder{color:#9ca3af}
+/* v55: region-sum total stepper. Range text sits under the total box; arrows are 44px targets. */
+.rsltot{flex-wrap:wrap;align-items:center;gap:8px 10px}
+.rslttl{flex:none}
+.rslstep{display:flex;flex-direction:column;align-items:center;gap:2px}
+.rslrow{display:flex;align-items:center;gap:6px}
+.step{min-width:44px;min-height:44px;width:44px;height:44px;padding:0;flex:none;font-size:18px;line-height:1;background:#fff;color:#1e3a8a;box-shadow:inset 0 0 0 2px #1e3a8a;border-radius:8px}
+.step:disabled{opacity:.35;box-shadow:inset 0 0 0 2px #9ca3af;color:#9ca3af}
+.rslrange{font-size:12px;color:#6b7280;line-height:1.25;min-height:15px;font-weight:400}
+.cnote{font-size:12px;margin:6px 0 0}.box .r{margin-top:8px}
+
+.pad button.nsel{background:#1e3a8a;color:#fff;box-shadow:0 0 0 2px #93c5fd}
+
+/* Colour mode: each key is split into − (left) and + (right) halves. Full-height
+   targets stay close to 44px even though each half is only half the key wide. */
+.pad .cpm{display:none}
+.pad.cmode .cpm{display:flex;position:absolute;top:0;bottom:0;width:50%;z-index:2;align-items:center;font-size:22px;font-weight:700;color:#1f2937;text-shadow:0 0 3px #fff,0 0 6px #fff;line-height:1}
+.pad.cmode .cpm.minus{left:0;justify-content:flex-start;padding-left:7px}
+.pad.cmode .cpm.plus{right:0;justify-content:flex-end;padding-right:7px}
+.pad.picking .cpm{opacity:.35}
+
+/* No cell selected: the pad highlights a number instead of entering one. Keys get an
+   outlined look and a "Highlight" caption so it is obvious a tap will not place a note. */
+.pad.hlmode button:not(.act){background:#eef2ff;color:#1e3a8a;box-shadow:inset 0 0 0 2px #1e3a8a;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.pad.hlmode button:not(.act)::after{content:'Highlight';display:block;font-size:9px;font-weight:700;letter-spacing:0;margin-top:2px;text-transform:none}
+.pad.hlmode button.nsel{background:#1e3a8a;color:#fff;box-shadow:0 0 0 2px #93c5fd}
+.pad.hlmode.nmode button:not(.act){font-size:18px}
+
+
+/* Test: a brief tick / cross over centre-note cells, then fade. */
+.cell .testFx{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;font-size:72cqh;font-weight:800;line-height:1;pointer-events:none;animation:testFade 1.5s ease forwards}
+.cell .testFx.ok{color:#15803d;text-shadow:0 1px 0 #fff,0 0 8px #fff,0 0 14px #fff}
+.cell .testFx.bad{color:#b91c1c;text-shadow:0 1px 0 #fff,0 0 8px #fff,0 0 14px #fff}
+@keyframes testFade{0%{opacity:0;transform:scale(.55)}12%{opacity:1;transform:scale(1.12)}55%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.cell .testFx{animation:none;opacity:1}}
+/* Solved celebration (v10, longer in v12): ripple from the last-placed cell, glowing digits, then a card. */
+#celeb{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(20px + env(safe-area-inset-bottom));background:transparent;transition:background .45s ease}
+#celeb.card-on{background:rgba(17,24,39,.38)}
+#celebFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.celeb-card{position:relative;background:#fff;border-radius:20px;padding:22px 20px 16px;width:100%;max-width:340px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.22);opacity:0;transform:translateY(16px) scale(.97)}
+#celeb.card-on .celeb-card{animation:celebIn .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes celebIn{to{opacity:1;transform:none}}
+.celeb-kicker{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#b45309;margin-bottom:6px}
+.celeb-card h2{margin:0 0 6px;font-size:24px;line-height:1.2}
+.celeb-msg{margin:0 0 12px;font-size:17px;color:#374151}
+.celeb-time{font-variant-numeric:tabular-nums;font-size:28px;font-weight:700;color:#1e3a8a;margin:0 0 16px}
+.celeb-card .r{display:flex;gap:8px}.celeb-card .r button{flex:1}
+
+#grid.celeb-wave .cell{animation:cellRipple 1.25s ease both;animation-delay:var(--wave,0s)}
+@keyframes cellRipple{0%{box-shadow:inset 0 0 0 0 transparent}22%{box-shadow:inset 0 0 0 50px rgba(253,230,138,.85)}65%{box-shadow:inset 0 0 0 50px rgba(253,230,138,.35)}100%{box-shadow:inset 0 0 0 0 transparent}}
+#grid.celeb-wave .cell .val,#ink.celeb-wave .cell .val{animation:digitGlow 3s ease both;animation-delay:var(--wave,0s)}
+@keyframes digitGlow{0%{transform:scale(1);filter:none}16%{transform:scale(1.18);color:#b45309;filter:drop-shadow(0 0 6px #f59e0b)}42%{transform:scale(1.08);color:#b45309;filter:drop-shadow(0 0 4px #f59e0b)}62%{transform:scale(1.16);color:#b45309;filter:drop-shadow(0 0 6px #f59e0b)}100%{transform:scale(1);filter:none}}
+
+@media (prefers-reduced-motion:reduce){
+  #grid.celeb-wave .cell,#grid.celeb-wave .cell .val,#ink.celeb-wave .cell .val{animation:none}
+  #celeb.card-on .celeb-card{animation:none;opacity:1;transform:none}
+}
+
+/* Thermometers (v14): own SVG layer, multiplied so digits/notes/colours show through; cage lines draw above. */
+#thermo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+.tlist{margin:10px 0 4px;display:flex;flex-direction:column;gap:6px}
+.trow{display:flex;align-items:center;gap:10px;background:#eef2ff;border-radius:10px;padding:8px 12px;font-size:17px;font-variant-numeric:tabular-nums}
+.trow .tpos{width:56px;font-weight:700;color:#1e3a8a}.trow .tcell{width:48px;color:#6b7280;font-size:14px}.trow .trng{flex:1;text-align:right}
+.trow.tbad{background:#fee2e2;color:#b91c1c}
+.ehint{font-size:13px;margin:4px 2px}
+.tabs button{font-size:14px;padding:0 2px}
+/* v20: 6 editor tabs → two rows of three. */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+/* Help sheet */
+.box.help{max-height:88vh}
+.hgrp{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6b7280;margin:12px 0 4px}
+.hs{border-radius:10px;background:#f3f4f6;margin:6px 0}
+.hs summary{padding:10px 12px;font-weight:600;font-size:16px;cursor:pointer;list-style:none}
+.hs summary::-webkit-details-marker{display:none}
+.hs summary::before{content:'›';display:inline-block;width:16px;transition:transform .15s}.hs[open] summary::before{transform:rotate(90deg)}
+.hb2{padding:0 12px 10px;font-size:15px;line-height:1.4;color:#1f2937}.hb2 p{margin:4px 0 8px}.hb2 ul{margin:4px 0;padding-left:20px}.hb2 li{margin:3px 0}
+/* Kropki dots (v15): own SVG layer above cage lines, on the shared edge. */
+#dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.kneg{display:flex;align-items:center;gap:8px}.kneg.on{background:#1e3a8a;color:#fff;box-shadow:none}
+.hdots{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #111827;vertical-align:-1px;margin:0 2px}.hdots.b{background:#111827}
+.kneg.on .mbx::after{border-color:#1e3a8a}
+/* Arrows (v16): own SVG layer under the cage lines, multiplied like thermos so digits show through. */
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+.arow{display:flex;gap:10px;align-items:baseline;background:#eef2ff;border-radius:10px;padding:8px 12px;font-size:17px;font-variant-numeric:tabular-nums}
+.arow{cursor:pointer;align-items:center}
+.arow .av{flex:none;min-width:36px;min-height:36px;font-weight:800;color:#1e3a8a;font-size:20px;background:#fff;border-radius:8px;box-shadow:0 1px 2px #0002;padding:0}
+.arow .ac{flex:1;display:flex;flex-wrap:wrap;gap:6px}
+.arow .acb{background:#fff;border-radius:8px;padding:6px 9px;font-size:17px;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px #0002;white-space:nowrap;line-height:1.1}
+.arow .more{background:transparent;color:#1e3a8a;font-size:14px;padding:6px 4px;text-decoration:underline}
+/* Crossed out (v18): same look as ruled-out cage combos. */
+.arow .acb.off{opacity:.3;text-decoration:line-through}
+.arow.off{background:#f3f4f6}.arow.off .av{opacity:.35;text-decoration:line-through}
+/* German whispers (v20): thick translucent green line, multiplied under digits like thermos. */
+#whispers,#palindromes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+.wrow .trng{letter-spacing:.06em}
+
+/* ===== v23: one selection / highlight system (colours from JS: applyContrast, ☰ → UI contrast) =====
+   Selected: thin navy border + slightly brighter. Highlighted: no border, all other cells darken.
+   v25: the no-colour tint mode is gone; every grid uses this. */
+.cell::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:transparent}
+.cell.sel::after{background:var(--selw)}
+/* v24: selection outline on the grid lines, outer perimeter of each selected region only */
+#selsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#selPath{fill:none;stroke:#1e3a8a;stroke-width:var(--selsw);stroke-linecap:square}
+/* v24: coloured grid + selection → every unselected cell darkens (stacks with highlight darkening, and with blocked) */
+#grid.sdim .cell:not(.sel)::before{content:'';position:absolute;inset:0;background:var(--sdim);z-index:1}
+#grid.hlon .cell:not(.hl):not(.sel)::after{background:var(--dim)}
+#grid.hlon .cell.blocked:not(.sel)::before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 200px var(--blk);z-index:1}
+#grid.hlon .cell.same .val,#ink .cell.same .val{text-shadow:0 0 3px #fff,0 0 6px #fff}
+.nh{background:#b45309;color:#fff;border-radius:3px;padding:0 2px;font-weight:800;box-shadow:0 0 0 1px #fff;line-height:1}
+/* ☰ menu: a short sheet over the keypad. Visuals is a taller, internally-scrollable sheet capped so the grid stays visible. */
+#menu{position:fixed;inset:0;z-index:25}
+.mpop{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);width:min(504px,calc(100vw - 16px));background:#fff;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.05);padding:8px}
+.mrow{padding:6px 8px 8px;border-bottom:1px solid #e5e7eb;margin-bottom:4px}
+.mlab{display:flex;justify-content:space-between;font-weight:600;font-size:16px}.mlab span:last-child{color:#6b7280;font-variant-numeric:tabular-nums;font-weight:500}
+#kSlider,#visuals input[type=range]{width:100%;margin:6px 0 6px;accent-color:#1e3a8a;height:28px}
+.kprev{display:flex;gap:6px;justify-content:space-between}.kprev>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}.kprev small{font-size:11px;color:#6b7280}
+/* v41 Visuals pane: bottom sheet, max-height set in JS from the grid's bottom edge so the whole grid stays visible. */
+#visuals{position:fixed;inset:0;z-index:26}
+.vpop{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:min(504px,calc(100vw - 16px));max-height:calc(100% - var(--vis-top,60vh) - env(safe-area-inset-bottom,0px) - 8px);background:#fff;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.05);padding:8px 12px 10px;display:flex;flex-direction:column;min-height:0}
+.vhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;margin:0 0 2px}
+.vhead h2{margin:0;font-size:18px;font-weight:700;color:#111827}
+.vhead-actions{display:flex;align-items:center;gap:8px;flex:none}
+.vdone{background:#1e3a8a;color:#fff;font-weight:600;height:36px;padding:0 14px;border-radius:10px;min-height:auto}
+.vscroll{overflow:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0;padding:0 2px 4px;overscroll-behavior:contain}
+.vgrp{padding:6px 0 2px;border-bottom:1px solid #e5e7eb}
+.vgrp:last-child{border-bottom:0}
+.vgt{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;margin-bottom:2px}
+.vrow{margin:0 0 2px}
+.vlab{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:15px}
+.vlab span:last-child{color:#6b7280;font-variant-numeric:tabular-nums;font-weight:500}
+#visuals input[type=range]{margin:0 0 4px}
+.vreset{flex:none;margin:0;width:auto;height:36px;padding:0 10px;background:transparent;font-weight:600;color:#1e3a8a;min-height:auto}
+.kc{position:relative;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#2563eb;background:#93c5fd;border-radius:3px;overflow:hidden}
+.kc::after{content:'';position:absolute;inset:0;border-radius:3px}
+.kc.ksel::after{background:var(--selw);box-shadow:inset 0 0 0 var(--selbw) #1e3a8a}.kc.kdim::after{background:var(--dim)}
+.mnote{font-size:12px;color:#6b7280;margin-top:6px}
+.mitem{display:block;width:100%;text-align:left;height:44px;padding:0 12px;font-size:17px;border-radius:10px;background:transparent}
+.mitem:active{background:#f3f4f6}
+/* Main menu / Select puzzle / Add puzzle screens */
+.screen{padding-top:6px}
+.hhead{text-align:center;margin:8vh 0 26px}.happ{font-size:34px;font-weight:800;color:#1e3a8a;letter-spacing:-.01em}.hsub{color:#6b7280;font-size:15px;margin-top:2px}
+.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;padding:15px 16px;margin:0 0 10px;border-radius:16px;box-shadow:0 1px 3px #0002;min-height:64px}
+.hcard .hl1{font-size:19px;font-weight:700}.hcard .hl2{font-size:14px;color:#6b7280;line-height:1.3}
+.hcard.prim{background:#1e3a8a;color:#fff}.hcard.prim .hl2{color:#c7d2fe}
+.hcard:active{transform:scale(.99)}
+.hlink{display:block;margin:14px auto 0;background:transparent;color:#1e3a8a;font-weight:600;height:44px;padding:0 20px}
+.hb.back{font-size:16px;font-weight:600;color:#1e3a8a;min-width:auto}
+.item{display:flex;align-items:stretch;background:#fff;border-radius:14px;margin:8px 0;box-shadow:0 1px 2px #0002;overflow:hidden}
+.item.cur{box-shadow:inset 0 0 0 2px #1e3a8a}
+.iopen{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 4px 12px 14px;background:transparent;border-radius:0}
+.iopen .t{font-weight:700;font-size:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iopen .s{font-size:14px;color:#374151;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.iopen .s2{font-size:12px;color:#6b7280}
+.chip{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#e5e7eb;color:#374151}.chip.solved{background:#dcfce7;color:#166534}.chip.prog{background:#fef3c7;color:#92400e}
+.imore{flex:none;width:52px;font-size:24px;font-weight:700;color:#4b5563;background:transparent;border-radius:0;border-left:1px solid #f3f4f6}
+.sheet{display:flex;flex-direction:column;gap:6px}.sheet button{height:46px;text-align:left;padding:0 14px;background:#f3f4f6;font-size:16px}.sheet button.btn{background:#1e3a8a;color:#fff}.sheet .del{color:#b91c1c}.sheet .cx{text-align:center;background:#fff;box-shadow:inset 0 0 0 1px #d1d5db;margin-top:4px}
+.mitems{display:flex;flex-direction:column;gap:4px}.mitems .mitem{width:100%;text-align:center;background:#f3f4f6;color:#111827;font-weight:600;font-size:17px;height:44px;padding:0 12px;border-radius:10px}
+.kc b{position:relative;z-index:1;font-weight:400}
+/* v26 Renban: thick translucent pink-violet line, multiplied under digits like whispers. 8 editor tabs → 4 + 4 (RSL). */
+/* v38: pencil marks went to #222 (were #374151); weight stays 400. Renban stroke is #dd9ff3 (was #d68af0), opacity still 0.8.
+   Halos, .nh chips and .nh2 (CR1 grey-bold corner twin) are unchanged.
+   v39: centre marks ramped #374151 → #222 by count (superseded by v40).
+   v40: centre-mark colour follows font size (1–4 stay #374151; 100% #222 at the 6-digit 19cqh size and smaller). Corner marks stay a 50% mix (fixed 23cqh). Weight/halos/.nh/.nh2/renban unchanged.
+   v41: ☰ → Visuals pane; CSS vars --mn-light/--mn-dark/--cn-color and --*-outline scale those colours and halo widths. Defaults (100) reproduce v40.
+   v42: mark halo is always white (opacity --mark-halo-a, default 60%); 200 = 5× mark / 4× placed outline.
+   v44: every digit outline is white (placed, givens, marks); opacity is --outline-a, default 60%, shared. */
+#renbans{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+.tabs{grid-template-columns:repeat(5,1fr)} /* v48: 5 + 4 (Odd/Even tab) */
+
+/* v28: CR1 corner twin of a highlighted centre mark; CR3 disabled Tips item */
+.nh2{font-weight:800;color:#111827}
+.mitem:disabled{opacity:.4;pointer-events:none}
+.mitems .mitem{white-space:nowrap}
+
+/* Region-sum lines (v46): thick translucent cyan line, same layer as renbans/arrows so white digit halos cut the stroke. */
+#rsl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+#zippers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+
+/* v47 Region-sum Σ pane: a total box at the top, then per-segment combo lists. */
+.rslseg{margin:10px 0 4px;font-size:14px;color:#374151}
+.rslseg b{font-weight:600}
+.rslimp{color:#b91c1c;font-size:14px;margin:4px 0 8px}
+
+.mech{font-size:15px;margin:6px 0 4px;color:#1f2937;line-height:1.35}
+#parity{pointer-events:none;mix-blend-mode:multiply}
+
+/* v51: letter tiles are 22cqh (double v50) with 17cqh type, centred on the true
+   diagonals from the cell centre to each corner (27% in on both axes). --let-scale
+   (Visuals → Letters size, 0.5–1.5, default 1) scales the tile. A thin white rim
+   and slightly translucent magenta keep them readable where they meet pencil marks
+   (unavoidable at this size in the gap between corner and centre marks). */
+.lets{position:absolute;inset:0;pointer-events:none;z-index:3;line-height:1}
+.lets span{position:absolute;display:flex;align-items:center;justify-content:center;width:calc(22cqh * var(--let-scale,1));height:calc(22cqh * var(--let-scale,1));border-radius:calc(5cqh * var(--let-scale,1));background:color-mix(in srgb,#9d174d 88%,transparent);color:#fff;font-weight:700;font-size:calc(17cqh * var(--let-scale,1));line-height:1;transform:translate(-50%,-50%);box-shadow:0 0 0 calc(1.4cqh * var(--let-scale,1)) #fff}
+.lets span.tl{top:27%;left:27%}
+.lets span.tr{top:27%;left:73%}
+.lets span.bl{top:73%;left:27%}
+.lets span.br{top:73%;left:73%}
+.cell .cn,.cell .mn{z-index:2}
+.cell .lets{z-index:3}
+.cell .val{z-index:4}
+.pad.lmode button{font-size:0}
+.pad .lg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#1f2937;pointer-events:none;z-index:3}
+
+/* v52: solid strip across the very top. iOS 26+ standalone web apps blur whatever is near the top edge unless a pinned,
+   plain-coloured, full-width element sits there; this makes the status-bar area solid page-colour. Body padding keeps the UI below it. */
+#topstrip{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top),10px);background:#f3f4f6;z-index:1}
+.moreb{background:none;border:0;padding:2px 4px;margin:0;font:inherit;font-size:15px;color:#1e3a8a;text-decoration:underline;cursor:pointer;min-height:28px}
+.mechmore{font-size:14px;line-height:1.4;color:#374151;background:#f3f4f6;border-radius:8px;padding:8px 10px;margin:2px 0 6px}
+.mechmore.hidden{display:none}
+.arow.auto{cursor:default}.arow.auto .av{text-decoration:line-through}
+
+/* v59: all 9 of a digit placed correctly — slight grey, button still works. */
+.pad button.done{opacity:.7}
+.pad button.done.nsel{opacity:.82}
+.pad.hlmode button.done:not(.act):not(.nsel){background:#e8eaf0;color:#6b7280}
+
+/* v60 generator dialog */
+.seedrow{display:flex;gap:8px;align-items:center;margin:6px 0 12px}
+.seedrow input{flex:1;min-height:44px;font-size:18px;padding:8px 12px;border-radius:10px;border:0;box-shadow:inset 0 0 0 2px #1e3a8a;background:#fff;color:#111827}
+#gDice{flex:none;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;font-size:22px;line-height:1;background:#fff;color:#1e3a8a;box-shadow:inset 0 0 0 2px #1e3a8a;border-radius:10px}
+.diffs{display:flex;gap:8px;margin:6px 0 12px}
+.diffs button{flex:1;min-height:44px;border-radius:10px;background:#fff;color:#1e3a8a;box-shadow:inset 0 0 0 2px #1e3a8a;font-size:16px;font-weight:700}
+.diffs button.on{background:#1e3a8a;color:#fff}
+#list #bGen{margin:12px 16px 4px;width:auto}

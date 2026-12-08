@@ -1,0 +1,1754 @@
+'use strict';
+// ===== Sudoku (killer) solving tool — plain JS, localStorage, no build step =====
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},SV=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const RC=i=>`r${Math.floor(i/9)+1}c${i%9+1}`;
+const COLOURS=['#fca5a5','#fdba74','#fde047','#86efac','#5eead4','#93c5fd','#c4b5fd','#f9a8d4','#cbd5e1'];
+const MAXCOL=4,MAXLET=4;
+const LETTERS=['a','b','c','d','e','f','g','★','◆'];
+// Feature flags / hooks for later variants (thermometers, arrows, kropki...): add a parser section + a draw layer.
+const FEATURES={calculator:true,thermo:true,kropki:true,arrows:true,whispers:true,renban:true,rsl:true,zipper:true,palindrome:true,xv:true,parity:true,letters:true};
+// Colours: up to 4 per cell, drawn in palette order as pie wedges. At most one may be boosted
+// (2/3 of the pie; the others share the remaining 1/3 equally). No boost = equal shares.
+function normCol(x){
+ let ids=[],boost=0;
+ if(Array.isArray(x))ids=x;
+ else if(x&&typeof x==='object'){ids=x.c||[];boost=x.b||0}
+ const seen=new Set(),c=[];
+ for(const x of ids){const d=+x;if(d>=1&&d<=9&&!seen.has(d)){seen.add(d);c.push(d)}}
+ c.sort((a,b)=>a-b);if(c.length>MAXCOL)c.length=MAXCOL;
+ if(!c.includes(boost))boost=0;
+ return {c,b:boost}
+}
+function parseColourToks(toks){
+ const s=toks.join('');let boost=0,ids=[];
+ for(let i=0;i<s.length;i++){
+  if(/[1-9]/.test(s[i])){const d=+s[i];ids.push(d);if(s[i+1]==='*'){boost=d;i++}}
+ }
+ return normCol({c:ids,b:boost})
+}
+function fmtColour(o){o=normCol(o);return o.c.map(d=>o.b===d?d+'*':String(d)).join(' ')}
+function normLetters(s){const seen=new Set(),out=[];for(const ch of String(s||'')){if(LETTERS.includes(ch)&&!seen.has(ch)){seen.add(ch);out.push(ch)}}
+ out.sort((a,b)=>LETTERS.indexOf(a)-LETTERS.indexOf(b));if(out.length>MAXLET)out.length=MAXLET;return out.join('')}
+function fmtLetters(s){return normLetters(s).split('').join(' ')}
+const SAMPLE=`SUDOKU v1
+name Sample killer
+givens .................................................................................
+cage 19 r1c1 r2c1 r3c1
+cage 15 r1c2 r1c3 r2c2 r3c2
+cage 20 r1c4 r2c3 r2c4
+cage 12 r1c5 r1c6 r2c6
+cage 8 r1c7 r2c7
+cage 12 r1c8 r1c9 r2c8
+cage 5 r2c5
+cage 8 r2c9
+cage 11 r3c3 r3c4 r4c3
+cage 10 r3c5 r4c5
+cage 6 r3c6
+cage 23 r3c7 r4c7 r5c7 r6c6 r6c7
+cage 12 r3c8 r4c8
+cage 20 r3c9 r4c9 r5c8 r5c9
+cage 17 r4c1 r4c2
+cage 2 r4c4
+cage 14 r4c6 r5c5 r5c6
+cage 15 r5c1 r6c1 r6c2
+cage 4 r5c2
+cage 8 r5c3 r6c3
+cage 15 r5c4 r6c4
+cage 4 r6c5
+cage 9 r6c8 r7c8
+cage 10 r6c9 r7c9
+cage 20 r7c1 r7c2 r8c2
+cage 23 r7c3 r7c4 r8c3 r8c4
+cage 18 r7c5 r8c5 r9c4 r9c5
+cage 10 r7c6 r7c7
+cage 6 r8c1 r9c1 r9c2
+cage 7 r8c6
+cage 30 r8c7 r8c8 r9c6 r9c7 r9c8
+cage 8 r8c9 r9c9
+cage 4 r9c3`;
+
+// ---------- Puzzle format (see README) ----------
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],renbans:[],rsls:[],zippers:[],palindromes:[],kropki:[],kropkiNeg:false,xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now()}}
+function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
+function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
+function parsePuzzle(text){
+ const lines=text.replace(/\r/g,'').split('\n');const errs=[],p=blankPuzzle();let i=0;
+ while(i<lines.length&&!lines[i].trim())i++;
+ const hdr=(lines[i]||'').trim().split(/\s+/);
+ if(hdr[0].toUpperCase()!=='SUDOKU'||!/^v\d+$/i.test(hdr[1]||''))return {errs:['First line must be "SUDOKU v1"']};
+ const ver=+hdr[1].slice(1);if(ver>1)errs.push(`Note: format v${ver} is newer than this app (v1); unknown lines are kept but ignored.`);
+ const cageByAnchor={},pend=[];
+ for(i++;i<lines.length;i++){
+  let raw=lines[i];const ln=i+1;const line=raw.replace(/#.*$/,'').trim();if(!line)continue;
+  const sp=line.indexOf(' ');const kw=(sp<0?line:line.slice(0,sp)).toLowerCase(),rest=sp<0?'':line.slice(sp+1).trim();
+  const toks=rest.split(/\s+/).filter(Boolean);
+  const grabGrid=()=>{let s=rest;while(s.replace(/[\s|]/g,'').length<81&&i+1<lines.length&&/^[\s.0-9|]+$/.test(lines[i+1])&&lines[i+1].trim()){i++;s+=lines[i]}return parseGrid81(s)};
+  if(kw==='tip'){const t=raw.trim().slice(3).trim();if(t)p.tips.push(t);continue} // v28: tips keep the full raw text, '#' included
+  if(kw==='name')p.name=rest||p.name;
+  else if(kw==='givens'||kw==='values'||kw==='solution'){const g=grabGrid();if(!g){errs.push(`Line ${ln}: ${kw} needs 81 characters of 1-9 or . (0 also = empty)`);continue}if(kw==='givens')p.givens=g;else if(kw==='values')p.v=g;else p.sol=g}
+  else if(kw==='cage'){let sum=null,cells;
+   if(!toks.length){errs.push(`Line ${ln}: expected "cage SUM r1c1 r1c2 ..." or "cage r1c1 r1c2 ..." (no total)`);continue}
+   if(/^[rR]\d/.test(toks[0])||toks[0]==='-'||toks[0]==='.')cells=toks.filter(t=>t!=='-'&&t!=='.').map(parseCell);
+   else{sum=+toks[0];cells=toks.slice(1).map(parseCell);if(!Number.isInteger(sum)||sum<1||sum>45){errs.push(`Line ${ln}: expected "cage SUM r1c1 r1c2 ..." or "cage r1c1 r1c2 ..." (no total)`);continue}}
+   if(!cells.length||cells.some(c=>c<0)){errs.push(`Line ${ln}: expected "cage SUM r1c1 r1c2 ..." or "cage r1c1 r1c2 ..." (no total)`);continue}
+   const cg={sum,cells:[...new Set(cells)].sort((a,b)=>a-b),elim:[]};p.cages.push(cg);cageByAnchor[cg.cells[0]]=cg}
+  else if(kw==='thermo'){const cs=toks.map(parseCell);
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "thermo BULB r1c2 r1c3 ..." (2+ cells, bulb first)`);continue}
+   const why=thermoProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.thermos.push({cells:cs})}
+  else if(kw==='whisper'||kw==='whispers'||kw==='gw'){const cs=toks.map(parseCell);
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "whisper r1c1 r1c2 r2c3 ..." (2+ cells in order along the line)`);continue}
+   const why=whisperProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.whispers.push({cells:cs})}
+  else if(kw==='renban'){const cs=toks.map(parseCell);
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "renban r1c1 r1c2 r2c3 ..." (2+ cells in order along the line)`);continue}
+   const why=renbanProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.renbans.push({cells:cs,elim:[]})}
+  else if(kw==='zipper'||kw==='zippers'||kw==='zip'){const cs=toks.map(parseCell);
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "zipper r1c1 r1c2 ..."`);continue}
+   const why=zipperProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.zippers.push({cells:cs})}
+  else if(kw==='palindrome'||kw==='palindromes'||kw==='pal'){const cs=toks.map(parseCell);
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "palindrome r1c1 r1c2 ..."`);continue}
+   const why=palindromeProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.palindromes.push({cells:cs})}
+  else if(kw==='rsl'||kw==='regionsum'||kw==='region-sum'||kw==='region_sum'){const cs=toks.map(parseCell);
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "rsl r1c1 r1c2 r2c3 ..." (2+ cells in order along the line)`);continue}
+   const why=rslProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.rsls.push({cells:cs})}
+  else if(kw==='arrow'){const parts=[],cur=[];for(const t of toks){if(t==='|'){parts.push(cur.splice(0,cur.length))}else cur.push(t)}parts.push(cur);
+   const first=parts[0]||[],gt=first.indexOf('>'),circ=(gt>=0?first.slice(0,gt):first.slice(0,1)).map(parseCell),sh=(gt>=0?first.slice(gt+1):first.slice(1)).map(parseCell);
+   const forks=parts.slice(1).map(p=>p.filter(t=>t!=='>').map(parseCell));
+   if(!circ.length||circ.length>3||!sh.length||circ.some(c=>c<0)||sh.some(c=>c<0)||forks.some(f=>!f.length||f.some(c=>c<0))){errs.push(`Line ${ln}: expected "arrow CIRCLE r1c2 r1c3 ..." (circle first, then the shaft to the arrowhead; a 2–3 cell circle: "arrow r1c1 r1c2 > r2c3 ..."; extra shafts: " ... | r2c6 r3c6")`);continue}
+   const a={cells:[...circ,...sh],b:circ.length,forks,elim:[]},why=arrowProblem(a);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.arrows.push(a)}
+  else if(kw==='kropki'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
+   if(!(t==='w'||t==='b')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "kropki w r1c1 r1c2" (w = white, b = black)`);continue}
+   if(!orthAdj(a,b)){errs.push(`Line ${ln}: kropki cells ${RC(a)} and ${RC(b)} must share an edge`);continue}
+   setDot(p,a,b,t)}
+  else if(kw==='kropki-negative'||kw==='kropkinegative')p.kropkiNeg=true;
+  else if(kw==='xv'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
+   if(!(t==='x'||t==='v')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "xv x r1c1 r1c2" or "xv v r1c1 r1c2"`);continue}
+   if(!orthAdj(a,b)){errs.push(`Line ${ln}: XV cells ${RC(a)} and ${RC(b)} must share an edge`);continue}
+   setXV(p,a,b,t)}
+  else if(kw==='xv-negative'||kw==='xvnegative'){const t=(toks[0]||'').toLowerCase();
+   if(!t||t==='xv'||t==='both'){p.xvNegX=true;p.xvNegV=true}
+   else if(t==='x')p.xvNegX=true;
+   else if(t==='v')p.xvNegV=true;
+   else{errs.push(`Line ${ln}: expected "xv-negative", "xv-negative x" or "xv-negative v"`);continue}}
+  else if(kw==='odd'||kw==='even'){const mark=kw==='odd'?'o':'e';
+   if(!toks.length){errs.push(`Line ${ln}: expected "${kw} r1c1 r1c2 ..."`);continue}
+   p.parity=p.parity||Array(81).fill('');
+   for(const t of toks){const c=parseCell(t);if(c<0){errs.push(`Line ${ln}: expected "${kw} r1c1 r1c2 ..."`);continue}p.parity[c]=mark}}
+  else if(kw==='colour'||kw==='color'){const c=parseCell(toks[0]||'');
+   if(c<0){errs.push(`Line ${ln}: expected "${kw} r1c1 COLOURS"`);continue}
+   p.col[c]=parseColourToks(toks.slice(1))}
+  else if(kw==='letter'||kw==='letters'){const c=parseCell(toks[0]||'');
+   if(c<0){errs.push(`Line ${ln}: expected "letter r1c1 a c ★"`);continue}
+   p.lt=p.lt||Array(81).fill('');p.lt[c]=normLetters(toks.slice(1).join(''))}
+  else if(kw==='corner'||kw==='centre'||kw==='center'){const c=parseCell(toks[0]||''),d=(toks.slice(1).join('')).replace(/[^1-9]/g,'');
+   if(c<0){errs.push(`Line ${ln}: expected "${kw} r1c1 DIGITS"`);continue}
+   const u=[...new Set(d)];if(kw==='corner')p.cn[c]=u.sort().join('');else p.mn[c]=u.sort().join('')}
+  else if(kw==='elim'||kw==='groupsum'||kw==='linesum')pend.push([ln,toks,kw]);
+  else if(kw==='time'){p.time=Math.max(0,parseInt(toks[0])||0)}
+  else if(kw==='tipreveal'){p.tipReveal=Math.max(1,parseInt(toks[0])||1)}
+  else if(kw==='zipsum'){const c=parseCell(toks[0]||''),z=p.zippers.find(x=>x.cells[0]===c),tot=parseInt(toks[1]);if(!z){errs.push(`Line ${ln}: "zipsum" must name a zipper line's first cell`);continue}if(!(tot>=1&&tot<=18)){errs.push(`Line ${ln}: expected "zipsum r1c1 TOTAL"`);continue}z.total=tot}
+  else if(kw==='rslsum'){const c=parseCell(toks[0]||''),r=p.rsls.find(x=>x.cells[0]===c),t=parseInt(toks[1]);if(!r){errs.push(`Line ${ln}: "rslsum" must name a region-sum line's first cell`);continue}if(!(t>=1&&t<=45)){errs.push(`Line ${ln}: expected "rslsum r1c1 SUM"`);continue}r.total=t}
+  else if(kw==='solved')p.solved=true;
+  else {p.extra.push(raw.trim());if(!errs.some(e=>e.includes(`"${kw}"`)))errs.push(`Note: "${kw}" lines aren't supported yet; kept and ignored.`)}
+ }
+ for(const [ln,toks,kw] of pend){const bm=/^box([1-9])$/i.exec(toks[0]||'');
+  if(bm){const G=groupOf(p,bm[1]-1);if(!G){errs.push(`Line ${ln}: box${bm[1]} has no uncaged cells`);continue}const g=ensureGroup(p,G);
+   if(kw==='groupsum'){const n=parseInt(toks[1]);if(n>=1&&n<=45&&!G.derived)g.sum=n}else g.elim=toks.slice(1).filter(t=>/^[1-9]+$/.test(t));continue}
+  if(kw==='elim'&&/^xv$/i.test(toks[0]||'')){const a=parseCell(toks[1]||''),b=parseCell(toks[2]||''),k=a>=0&&b>=0?xvAt(p,a,b):-1;if(k<0){errs.push(`Line ${ln}: "elim xv" must name the two cells of an X or V`);continue}
+   p.xv[k].elim=toks.slice(3).filter(t=>/^[1-9]{2}$/.test(t));continue}
+  if(kw==='elim'&&/^kropki$/i.test(toks[0]||'')){const a=parseCell(toks[1]||''),b=parseCell(toks[2]||''),k=a>=0&&b>=0?dotAt(p,a,b):-1;if(k<0){errs.push(`Line ${ln}: "elim kropki" must name the two cells of a dot`);continue}
+   p.kropki[k].elim=toks.slice(3).filter(t=>/^[1-9]{2}$/.test(t));continue}
+  if(kw==='elim'&&/^renban$/i.test(toks[0]||'')){const c=parseCell(toks[1]||''),r=p.renbans.find(x=>x.cells[0]===c);if(!r){errs.push(`Line ${ln}: "elim renban" must name a renban's first cell`);continue}
+   r.elim=toks.slice(2).filter(t=>/^[1-9]+$/.test(t));continue}
+  if(kw==='elim'&&/^arrow$/i.test(toks[0]||'')){const c=parseCell(toks[1]||''),a=p.arrows.find(x=>x.cells[0]===c);if(!a){errs.push(`Line ${ln}: "elim arrow" must name an arrow's circle cell`);continue}
+   a.elim=toks.slice(2).filter(t=>/^\d+(:[1-9](\+[1-9])*)?$/.test(t));continue}
+  if(kw==='elim'&&/^rsl$/i.test(toks[0]||'')){const c=parseCell(toks[1]||''),r=p.rsls.find(x=>x.cells[0]===c);if(!r){errs.push(`Line ${ln}: "elim rsl" must name a region-sum line's first cell`);continue}
+   r.elim=r.elim||{};for(const t of toks.slice(2)){const neu=/^(\d+):(\d+):([1-9]+)$/.exec(t);if(neu){const sm=neu[1],si=+neu[2]-1;if(si<0)continue;const slot=r.elim[sm]=r.elim[sm]&&!Array.isArray(r.elim[sm])?r.elim[sm]:{};(slot[si]=slot[si]||[]).push(neu[3])}}continue}
+  if(kw==='elim'&&/^zipper$/i.test(toks[0]||'')){const c=parseCell(toks[1]||''),z=p.zippers.find(x=>x.cells[0]===c);if(!z){errs.push(`Line ${ln}: "elim zipper" must name a zipper line's first cell`);continue}
+   z.elim=z.elim||{};for(const t of toks.slice(2)){const neu=/^(\d+):(\d+):([1-9]+)$/.exec(t);if(neu){const sm=neu[1],pi=+neu[2]-1;if(pi<0)continue;const slot=z.elim[sm]=z.elim[sm]&&!Array.isArray(z.elim[sm])?z.elim[sm]:{};(slot[pi]=slot[pi]||[]).push(neu[3])}}continue}
+  if(kw==='linesum'||(kw==='elim'&&/^line$/i.test(toks[0]||''))){
+   const src=kw==='elim'?toks.slice(1):toks,cells=[],rest=[];
+   for(const t of src){const c=parseCell(t);if(c>=0)cells.push(c);else rest.push(t)}
+   const uniq=[...new Set(cells)].sort((a,b)=>a-b);
+   const onLine=uniq.length>=2&&(uniq.every(i=>Math.floor(i/9)===Math.floor(uniq[0]/9))||uniq.every(i=>i%9===uniq[0]%9));
+   const inCage=uniq.length>=2&&p.cages.some(c=>uniq.every(i=>c.cells.includes(i)));
+   const bx=i=>Math.floor(i/27)*3+Math.floor(i%9/3),inBox=uniq.length>=2&&uniq.every(i=>bx(i)===bx(uniq[0]));
+   if(!onLine&&!inCage&&!inBox){errs.push(`Line ${ln}: expected "${kw==='linesum'?'linesum SUM r1c1 r1c2 ...':'elim line r1c1 r1c2 ... COMBOS'}" (cells must share a row, a column, a box, or a cage)`);continue}
+   if(kw==='linesum'){const n=parseInt(rest[0]);if(!(n>=1&&n<=45)||rest.length!==1){errs.push(`Line ${ln}: expected "linesum SUM r1c1 r1c2 ..."`);continue}
+    if(uniq.length<9){p.lineSums=p.lineSums||{};const L=p.lineSums[uniq.join(',')]=p.lineSums[uniq.join(',')]||{sum:null,elim:[]};L.sum=n}}
+   else{p.lineSums=p.lineSums||{};const L=p.lineSums[uniq.join(',')]=p.lineSums[uniq.join(',')]||{sum:null,elim:[]};L.elim=rest.filter(t=>/^[1-9]+$/.test(t))}
+   continue}
+  if(kw==='groupsum'){errs.push(`Line ${ln}: expected "groupsum boxN SUM"`);continue}
+  const c=parseCell(toks[0]||'');const cg=cageByAnchor[c];if(!cg){errs.push(`Line ${ln}: elim must name a cage's top-left cell`);continue}cg.elim=toks.slice(1).filter(t=>/^[1-9]+$/.test(t))}
+ for(let k=0;k<81;k++)if(p.givens[k])p.v[k]=0;
+ return {p,errs};
+}
+// Kropki dots: {t:'w'|'b',a,b} with a<b orthogonal neighbours (b=a+1 or a+9). One dot per edge.
+// White = consecutive, black = one digit is double the other (1–2 satisfies either).
+// kropkiNeg: all dots are given, so neighbours without a dot are neither consecutive nor double.
+const orthAdj=(a,b)=>{const d=Math.abs(a-b);return d===9||(d===1&&Math.floor(a/9)===Math.floor(b/9))};
+const dotOK=(t,x,y)=>t==='w'?Math.abs(x-y)===1:(x===2*y||y===2*x);
+const dotAny=(x,y)=>dotOK('w',x,y)||dotOK('b',x,y);
+function dotAt(p,a,b){const lo=Math.min(a,b),hi=Math.max(a,b);return (p.kropki||[]).findIndex(d=>d.a===lo&&d.b===hi)}
+function setDot(p,a,b,t){p.kropki=p.kropki||[];const lo=Math.min(a,b),hi=Math.max(a,b),k=dotAt(p,lo,hi);
+ if(k>=0){if(t){if(p.kropki[k].t!==t)p.kropki[k].elim=[];p.kropki[k].t=t}else p.kropki.splice(k,1)}else if(t)p.kropki.push({t,a:lo,b:hi,elim:[]});
+ p.kropki.sort((x,y)=>x.a-y.a||x.b-y.b)}
+function xvAt(p,a,b){const lo=Math.min(a,b),hi=Math.max(a,b);return (p.xv||[]).findIndex(d=>d.a===lo&&d.b===hi)}
+function setXV(p,a,b,t){p.xv=p.xv||[];const lo=Math.min(a,b),hi=Math.max(a,b),k=xvAt(p,lo,hi);
+ if(k>=0){if(t){if(p.xv[k].t!==t)p.xv[k].elim=[];p.xv[k].t=t}else p.xv.splice(k,1)}else if(t)p.xv.push({t,a:lo,b:hi,elim:[]});
+ p.xv.sort((x,y)=>x.a-y.a||x.b-y.b)}
+function xvOK(t,x,y){return t==='x'?x+y===10:x+y===5}
+function xvPairsOf(t){return t==='x'?['19','28','37','46']:['14','23']}
+// Thermometer cells are kept in order, bulb first. Each step must be to a king-move neighbour.
+const kingAdj=(a,b)=>a!==b&&Math.abs(Math.floor(a/9)-Math.floor(b/9))<=1&&Math.abs(a%9-b%9)<=1;
+function thermoProblem(cs){if(cs.length<2)return 'a thermo needs at least 2 cells';if(cs.length>9)return `thermo at ${RC(cs[0])} has ${cs.length} cells (max 9)`;
+ if(new Set(cs).size<cs.length)return `thermo at ${RC(cs[0])} visits a cell twice`;
+ for(let k=1;k<cs.length;k++)if(!kingAdj(cs[k-1],cs[k]))return `thermo at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`;return ''}
+// Arrows (v16/v49): {cells:[circle…, first shaft…], b, forks:[[shaft2…],…]}. The first b cells
+// (1, or a 2–3 cell "pill" read as a number left-to-right / top-to-bottom) are the circle; each
+// shaft is a path from a neighbour of the circle to its arrowhead. Each shaft sums to the circle
+// on its own (a fork is not a combined total). Digits may repeat on an arrow if sudoku rules
+// allow. Forks: extra shafts from the same circle (`arrow r1c6 r1c5 r1c4 | r2c6 r3c6`).
+function arrowShafts(a){const b=a.b||1;return [a.cells.slice(b),...(a.forks||[])].filter(s=>s&&s.length)}
+function arrowAllCells(a){const b=a.b||1,out=a.cells.slice(0,b);for(const sh of arrowShafts(a))for(const i of sh)if(!out.includes(i))out.push(i);return out}
+function arrowShaftProblem(circ,sh,at){if(!sh.length)return `arrow at ${at} has an empty shaft`;
+ if(!circ.some(c=>kingAdj(c,sh[0])))return `arrow at ${at}: a shaft must start next to the circle`;
+ for(let k=1;k<sh.length;k++)if(!kingAdj(sh[k-1],sh[k]))return `arrow at ${at}: ${RC(sh[k-1])} → ${RC(sh[k])} aren't neighbours`;return ''}
+function arrowProblem(a,b){
+ // Accept an arrow object, or the old (cells, b) form used by the editor when creating a single shaft.
+ if(Array.isArray(a))a={cells:a,b:b||1,forks:[]};
+ b=a.b||1;const cs=a.cells||[],at=cs.length?RC(cs[0]):'';
+ if(cs.length<b+1)return 'an arrow needs a circle and at least 1 shaft cell';
+ const circ=cs.slice(0,b),r0=Math.floor(circ[0]/9),c0=circ[0]%9;
+ for(let k=1;k<b;k++)if(!orthAdj(circ[k-1],circ[k])||!(circ.every(i=>Math.floor(i/9)===r0)||circ.every(i=>i%9===c0)))return `arrow circle at ${at} must be cells side by side in a straight line`;
+ const shafts=arrowShafts(a),all=[...circ,...shafts.flat()];
+ if(new Set(all).size<all.length)return `arrow at ${at} visits a cell twice`;
+ for(const sh of shafts){const why=arrowShaftProblem(circ,sh,at);if(why)return why}
+ return ''}
+// German whispers (v20): {cells} in order along the line; neighbours on the line differ by at least 5.
+// Digits may repeat (unless sudoku rules forbid); 5 can never be on a whisper.
+const WGAP=5;
+function whisperProblem(cs){if(cs.length<2)return 'a whisper needs at least 2 cells';
+ for(let k=1;k<cs.length;k++){if(cs[k]===cs[k-1])return `whisper at ${RC(cs[0])} repeats ${RC(cs[k])}`;if(!kingAdj(cs[k-1],cs[k]))return `whisper at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`}return ''}
+// Renban (v26): {cells (path order), elim:[run strings like "345"]}. The digits form a set of consecutive,
+// non-repeating digits in any order, so a renban acts like a small house (no repeats) and spans exactly n−1.
+function renbanProblem(cs){if(cs.length<2)return 'a renban needs at least 2 cells';if(new Set(cs).size!==cs.length)return `renban at ${RC(cs[0])} visits a cell twice`;if(cs.length>9)return `renban at ${RC(cs[0])} has ${cs.length} cells (max 9)`;
+ for(let k=1;k<cs.length;k++)if(!kingAdj(cs[k-1],cs[k]))return `renban at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`;return ''}
+// Region-sum lines (v46): {cells} in path order. Box borders split a line into segments; the digits
+// on each segment of a line have the same sum. Different lines may have different sums. If a line
+// re-enters a box, that visit is a new segment. Digits may repeat if sudoku rules allow.
+function rslProblem(cs){if(cs.length<2)return 'a region-sum line needs at least 2 cells';if(new Set(cs).size!==cs.length)return `region-sum line at ${RC(cs[0])} visits a cell twice`;
+ for(let k=1;k<cs.length;k++)if(!kingAdj(cs[k-1],cs[k]))return `region-sum line at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`;return ''}
+// Zipper lines (v56): {cells} in path order. Pairs of cells the same distance from the
+// centre sum to the same total. For an odd-length line that total is the centre digit.
+// Digits may repeat if sudoku rules allow (e.g. 2+2). Even-length lines have no centre cell.
+function zipperProblem(cs){if(cs.length<2)return 'a zipper line needs at least 2 cells';if(new Set(cs).size!==cs.length)return `zipper line at ${RC(cs[0])} visits a cell twice`;
+ for(let k=1;k<cs.length;k++)if(!kingAdj(cs[k-1],cs[k]))return `zipper line at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`;return ''}
+function zipperMid(cs){return cs.length%2===1?cs[(cs.length-1)/2]:null}
+function zipperPairs(cs){const n=cs.length,out=[];if(n%2===1){const m=(n-1)/2;for(let d=1;d<=m;d++)out.push([cs[m-d],cs[m+d]])}else{for(let d=0;d<n/2;d++)out.push([cs[d],cs[n-1-d]])}return out}
+// Size-only total range: odd lines are capped by the centre digit (2–9); even lines 2–18.
+function zipperSizeRange(cs){if(!cs||cs.length<2)return {lo:0,hi:0,ok:false};return cs.length%2===1?{lo:2,hi:9,ok:true}:{lo:2,hi:18,ok:true}}
+// Palindrome lines (v59): {cells} in path order. Digits the same distance from the ends are equal.
+function palindromeProblem(cs){if(cs.length<2)return 'a palindrome line needs at least 2 cells';if(new Set(cs).size!==cs.length)return `palindrome at ${RC(cs[0])} visits a cell twice`;
+ for(let k=1;k<cs.length;k++)if(!kingAdj(cs[k-1],cs[k]))return `palindrome at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`;return ''}
+function palindromePairs(cs){const n=cs.length,out=[];for(let i=0;i<Math.floor(n/2);i++)out.push([cs[i],cs[n-1-i]]);return out}
+function samePath(a,b){if(!a||!b||a.length!==b.length)return false;if(a.every((x,i)=>x===b[i]))return true;return a.every((x,i)=>x===b[b.length-1-i])}
+function rslHiddenByPal(cs){return (P.palindromes||[]).some(pl=>samePath(pl.cells,cs))}
+function rslTwinOfPal(cs){return (P.rsls||[]).findIndex(r=>samePath(r.cells,cs))}
+function palindromeConflicts(pl,out){const pairs=palindromePairs(pl.cells);let broke=false;
+ for(const [a,b] of pairs){const va=valAt(a),vb=valAt(b);if(va&&vb&&va!==vb){out.add(a);out.add(b);broke=true}}
+ return broke}
+function rslSegments(cs){if(!cs.length)return [];const out=[[cs[0]]];
+ for(let k=1;k<cs.length;k++){if(BOX(cs[k])===BOX(cs[k-1]))out[out.length-1].push(cs[k]);else out.push([cs[k]])}return out}
+function rslRange(seg){let s=0,used=new Set(),e=0;for(const i of seg){const v=valAt(i);if(v){s+=v;used.add(v)}else e++}
+ if(!e)return {lo:s,hi:s,full:true,sum:s,empty:0};
+ const left=[];for(let d=1;d<=9;d++)if(!used.has(d))left.push(d);
+ const lo=s+left.slice(0,e).reduce((a,b)=>a+b,0),hi=s+left.slice(-e).reduce((a,b)=>a+b,0);
+ return {lo,hi,full:false,sum:s,empty:e}}
+function rslConflicts(r,out){const segs=rslSegments(r.cells);if(segs.length<2)return false;
+ const rs=segs.map(rslRange),lo=Math.max(...rs.map(x=>x.lo)),hi=Math.min(...rs.map(x=>x.hi));
+ if(lo>hi){r.cells.forEach(i=>{if(valAt(i))out.add(i)});return true}return false}
+function zipperConflicts(z,out){const cs=z.cells,pairs=zipperPairs(cs),mid=zipperMid(cs),mv=mid==null?null:valAt(mid);
+ const sums=[];for(const [a,b] of pairs){const va=valAt(a),vb=valAt(b);if(va&&vb)sums.push({s:va+vb,a,b})}
+ if(!sums.length&&mv==null)return false;
+ const ts=sums.map(x=>x.s);
+ if(mv!=null)ts.push(mv);
+ const lo=Math.min(...ts),hi=Math.max(...ts);
+ if(lo!==hi){if(mv!=null&&valAt(mid))out.add(mid);for(const x of sums){out.add(x.a);out.add(x.b)}return true}
+ return false}
+function fmtArrow(a){const b=a.b||1,c=a.cells.map(RC),head='arrow '+(b>1?c.slice(0,b).join(' ')+' > ':c[0]+' ')+c.slice(b).join(' ');
+ const extra=(a.forks||[]).filter(s=>s&&s.length).map(s=>' | '+s.map(RC).join(' ')).join('');return head+extra}
+function gridStr(a){let s='';for(let r=0;r<9;r++)s+=(r?' ':'')+a.slice(r*9,r*9+9).map(x=>x||'.').join('');return s}
+function exportPuzzle(p,state){
+ const L=['SUDOKU v1','name '+p.name,'givens '+gridStr(p.givens)];
+ if(p.sol&&p.sol.some(x=>x))L.push('solution '+gridStr(p.sol));
+ for(const c of p.cages)L.push((c.sum!=null?`cage ${c.sum} `:'cage ')+c.cells.map(RC).join(' '));
+ for(const t of p.thermos||[])L.push('thermo '+t.cells.map(RC).join(' '));
+ for(const a of p.arrows||[])L.push(fmtArrow(a));
+ for(const w of p.whispers||[])L.push('whisper '+w.cells.map(RC).join(' '));
+ for(const r of p.renbans||[])L.push('renban '+r.cells.map(RC).join(' '));
+ for(const r of p.rsls||[])L.push('rsl '+r.cells.map(RC).join(' '));
+ for(const z of p.zippers||[])L.push('zipper '+z.cells.map(RC).join(' '));
+ for(const pl of p.palindromes||[])L.push('palindrome '+pl.cells.map(RC).join(' '));
+ for(const d of p.kropki||[])L.push(`kropki ${d.t} ${RC(d.a)} ${RC(d.b)}`);
+ if(p.kropkiNeg)L.push('kropki-negative');
+ const odd=[],even=[];for(let i=0;i<81;i++){if((p.parity||[])[i]==='o')odd.push(RC(i));if((p.parity||[])[i]==='e')even.push(RC(i))}
+ if(odd.length)L.push('odd '+odd.join(' '));if(even.length)L.push('even '+even.join(' '));
+ for(const d of p.xv||[])L.push(`xv ${d.t} ${RC(d.a)} ${RC(d.b)}`);
+ if(p.xvNegX&&p.xvNegV)L.push('xv-negative');else if(p.xvNegX)L.push('xv-negative x');else if(p.xvNegV)L.push('xv-negative v');
+ for(const t of p.tips||[])L.push('tip '+t);
+ L.push(...p.extra);
+ if(state){
+  if(p.v.some(x=>x))L.push('values '+gridStr(p.v));
+  for(let i=0;i<81;i++){if(p.cn[i])L.push(`corner ${RC(i)} ${p.cn[i]}`);if(p.mn[i])L.push(`centre ${RC(i)} ${p.mn[i]}`);const co=normCol(p.col[i]);if(co.c.length)L.push(`colour ${RC(i)} ${fmtColour(co)}`);if((p.lt||[])[i])L.push(`letter ${RC(i)} ${fmtLetters(p.lt[i])}`)}
+  for(const c of p.cages)if(c.elim&&c.elim.length)L.push(`elim ${RC(c.cells[0])} ${c.elim.join(' ')}`);
+  for(const a of p.arrows||[])if(a.elim&&a.elim.length)L.push(`elim arrow ${RC(a.cells[0])} ${a.elim.join(' ')}`);
+  for(const d of p.kropki||[])if(d.elim&&d.elim.length)L.push(`elim kropki ${RC(d.a)} ${RC(d.b)} ${d.elim.join(' ')}`);
+  for(const d of p.xv||[])if(d.elim&&d.elim.length)L.push(`elim xv ${RC(d.a)} ${RC(d.b)} ${d.elim.join(' ')}`);
+  for(const r of p.renbans||[])if(r.elim&&r.elim.length)L.push(`elim renban ${RC(r.cells[0])} ${r.elim.join(' ')}`);
+  for(const r of p.rsls||[]){if(r.total)L.push(`rslsum ${RC(r.cells[0])} ${r.total}`);const e=r.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b)){const slot=e[sm];if(!slot||Array.isArray(slot))continue;for(const si of Object.keys(slot).sort((a,b)=>+a-+b))for(const c of slot[si]||[])keys.push(sm+':'+(+si+1)+':'+c)}if(keys.length)L.push(`elim rsl ${RC(r.cells[0])} ${keys.join(' ')}`)}
+  for(const z of p.zippers||[]){if(z.total)L.push(`zipsum ${RC(z.cells[0])} ${z.total}`);const e=z.elim||{},keys=[];for(const sm of Object.keys(e).sort((a,b)=>+a-+b)){const slot=e[sm];if(!slot||Array.isArray(slot))continue;for(const pi of Object.keys(slot).sort((a,b)=>+a-+b))for(const c of slot[pi]||[])keys.push(sm+':'+(+pi+1)+':'+c)}if(keys.length)L.push(`elim zipper ${RC(z.cells[0])} ${keys.join(' ')}`)}
+  if((p.tipReveal||1)>1)L.push('tipreveal '+p.tipReveal);
+  for(let b=0;b<9;b++){const G=groupOf(p,b);if(!G||!G.stored)continue;if(!G.derived&&G.sum)L.push(`groupsum ${G.key} ${G.sum}`);if(G.elim.length)L.push(`elim ${G.key} ${G.elim.join(' ')}`)}
+  const ls=p.lineSums||{};for(const ck of Object.keys(ls).sort()){const g=ls[ck],cells=ck.split(',').map(Number);
+   if(g.sum)L.push(`linesum ${g.sum} `+cells.map(RC).join(' '));if(g.elim&&g.elim.length)L.push(`elim line `+cells.map(RC).join(' ')+' '+g.elim.join(' '))}
+  L.push('time '+Math.floor(p.time));if(p.solved)L.push('solved');
+ }
+ return L.join('\n')+'\n';
+}
+
+// ---------- Uncaged groups (uncaged cells of a 3x3 box) ----------
+// Sum is 45 minus the box's cages when every cage touching the box lies inside it; otherwise typed by the user.
+// Memory (typed sum, ruled-out combos) is kept per box in p.groups[boxN] and reset if the group's cells or derived sum change.
+function boxCellsOf(b){const r0=Math.floor(b/3)*3,c0=(b%3)*3,o=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++)o.push((r0+r)*9+c0+c);return o}
+function groupOf(p,b){const bc=boxCellsOf(b),cnt=Array(81).fill(0),touch=new Set();
+ p.cages.forEach((c,k)=>c.cells.forEach(i=>{cnt[i]++;if(bc.includes(i))touch.add(k)}));
+ const cells=bc.filter(i=>!cnt[i]);if(!cells.length)return null;
+ let derived=!bc.some(i=>cnt[i]>1),s=0;for(const k of touch){const c=p.cages[k];if(c.sum==null){derived=false;continue}s+=c.sum;if(!c.cells.every(i=>bc.includes(i)))derived=false}
+ const key='box'+(b+1),ck=cells.join(','),dsum=derived?45-s:null,g=p.groups&&p.groups[key];
+ const stored=!!g&&g.cells===ck&&g.dsum===dsum;
+ return {key,b,cells,ck,dsum,derived,stored,sum:derived?dsum:(stored?g.sum:null),elim:stored?g.elim:[]}}
+function ensureGroup(p,G){p.groups=p.groups||{};let g=p.groups[G.key];if(!g||g.cells!==G.ck||g.dsum!==G.dsum)g=p.groups[G.key]={cells:G.ck,dsum:G.dsum,sum:null,elim:[]};return g}
+
+// ---------- Typed set sums (a line, or a 2+ cell subset of a cage) ----------
+// Stored in p.lineSums under the exact cell set (same key as v11 line sums) and only
+// used when that same set is selected again. A full row, column or box is 45 (v19: boxes count like lines).
+function cellsOnLine(cells){return cells.length>=2&&(cells.every(i=>ROW(i)===ROW(cells[0]))||cells.every(i=>COL(i)===COL(cells[0])))}
+// A "house" set: 2+ cells sharing a row, column or 3×3 box — digits can't repeat, so Σ works like a line.
+function cellsInHouse(cells){return cellsOnLine(cells)||(cells.length>=2&&cells.every(i=>BOX(i)===BOX(cells[0])))}
+function cageOfCells(cells){if(!cells.length)return -1;const ks=cagesOf[cells[0]]||[];for(const k of ks)if(cells.every(i=>cagesOf[i].includes(k)))return k;return -1}
+function exactCageOfSel(){if(!sel.size)return -1;const k=cageOfCells([...sel]);return k>=0&&P.cages[k].cells.length===sel.size?k:-1}
+function setOfSel(){
+ if(sel.size<2)return null;
+ const cells=[...sel].sort((a,b)=>a-b);
+ const k=cageOfCells(cells);
+ if(k<0&&!cellsInHouse(cells))return null;
+ const ck=cells.join(','),derived=cellsInHouse(cells)&&cells.length===9?45:null,g=P.lineSums&&P.lineSums[ck];
+ return {ck,cells,cageK:k,cage:k>=0?P.cages[k]:null,derived:derived!=null,sum:derived!=null?derived:(g&&g.sum!=null?g.sum:null),elim:(g&&g.elim)||[]}}
+function ensureLine(L){P.lineSums=P.lineSums||{};let g=P.lineSums[L.ck];if(!g)g=P.lineSums[L.ck]={sum:null,elim:[]};return g}
+// Σ target: one caged cell → the whole cage; an exact uncaged group (double-tap) or an
+// exact whole cage → that group/cage; 2+ cells all in one cage, line or box (v19) → just
+// those cells (typed sum). Anything else → disabled.
+// Thermos: an exact thermo selection (or one uncaged cell on a thermo) → the thermo's range sheet.
+// Checked after exact cages/groups and before line/cage-subset sets.
+function exactThermoOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of thermosOf[i0]||[]){const t=P.thermos[k];if(t.cells.length===sel.size&&t.cells.every(i=>sel.has(i)))return k}return -1}
+// Arrows: an exact arrow (circle + shaft) or exact shaft selection, or one uncaged, non-thermo arrow cell → the ARROW sheet.
+function exactArrowOfSel(){if(sel.size<1)return -1;const i0=[...sel][0];for(const k of arrowsOf[i0]||[]){const a=P.arrows[k],all=arrowAllCells(a),sh=all.slice(a.b||1);
+ for(const cs of [all,sh])if(cs.length===sel.size&&cs.every(i=>sel.has(i))&&(sel.size>1||cs===sh))return k}return -1}
+// Whispers: an exact whisper selection, or one cell on a whisper that's not in a cage/thermo/arrow → WHISPER sheet.
+function exactWhisperOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of whispersOf[i0]||[]){const cs=[...new Set(P.whispers[k].cells)];if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
+function exactRenbanOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of renbansOf[i0]||[]){const cs=P.renbans[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
+function exactRslOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of rslsOf[i0]||[]){const cs=P.rsls[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
+function exactZipperOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of zippersOf[i0]||[]){const cs=P.zippers[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
+function exactPalindromeOfSel(){if(sel.size<2)return -1;const i0=[...sel][0];for(const k of palindromesOf[i0]||[]){const cs=P.palindromes[k].cells;if(cs.length===sel.size&&cs.every(i=>sel.has(i)))return k}return -1}
+function exactMechanicMatches(){
+ // Mechanics whose cells are exactly the current selection, in the current Σ priority order.
+ const out=[];
+ const G=selGroup();if(G)out.push({type:'group',G});
+ const k=exactCageOfSel();if(k>=0)out.push({type:'cage',k});
+ const th=exactThermoOfSel();if(th>=0)out.push({type:'thermo',k:th});
+ const ar=exactArrowOfSel();if(ar>=0)out.push({type:'arrow',k:ar});
+ const wh=exactWhisperOfSel();if(wh>=0)out.push({type:'whisper',k:wh});
+ const rb=exactRenbanOfSel();if(rb>=0)out.push({type:'renban',k:rb});
+ const pl=exactPalindromeOfSel();if(pl>=0)out.push({type:'palindrome',k:pl});
+ const rs=exactRslOfSel();if(rs>=0)out.push({type:'rsl',k:rs});
+ const zp=exactZipperOfSel();if(zp>=0)out.push({type:'zipper',k:zp});
+ if(sel.size===2){const [a,b]=[...sel],kd=dotAt(P,a,b);if(kd>=0)out.push({type:'kropki',k:kd});const xv=xvAt(P,a,b);if(xv>=0)out.push({type:'xv',k:xv})}
+ if(sel.size===1){const i=[...sel][0],par=(P.parity||[])[i];if(par==='o')out.push({type:'odd',i});else if(par==='e')out.push({type:'even',i})}
+ return out}
+function calcTargetFallback(){
+ if(!sel.size)return null;
+ if(sel.size===1){const i=[...sel][0],k=cageOfCells([i]);if(k>=0)return {type:'cage',k};const th=(thermosOf[i]||[])[0];if(th!=null)return {type:'thermo',k:th};const ar=(arrowsOf[i]||[])[0];if(ar!=null)return {type:'arrow',k:ar};const wh=(whispersOf[i]||[])[0];if(wh!=null)return {type:'whisper',k:wh};const rb=(renbansOf[i]||[])[0];if(rb!=null)return {type:'renban',k:rb};const pl=(palindromesOf[i]||[])[0];if(pl!=null)return {type:'palindrome',k:pl};const rs=(rslsOf[i]||[])[0];if(rs!=null)return {type:'rsl',k:rs};const zp=(zippersOf[i]||[])[0];if(zp!=null)return {type:'zipper',k:zp};const par=(P.parity||[])[i];return par==='o'?{type:'odd',i}:par==='e'?{type:'even',i}:null}
+ const G=selGroup();if(G)return {type:'group',G};
+ const k=exactCageOfSel();if(k>=0)return {type:'cage',k};
+ const th=exactThermoOfSel();if(th>=0)return {type:'thermo',k:th};
+ const ar=exactArrowOfSel();if(ar>=0)return {type:'arrow',k:ar};
+ const wh=exactWhisperOfSel();if(wh>=0)return {type:'whisper',k:wh};
+ const rb=exactRenbanOfSel();if(rb>=0)return {type:'renban',k:rb};
+ const rs=exactRslOfSel();if(rs>=0)return {type:'rsl',k:rs};
+ const zp=exactZipperOfSel();if(zp>=0)return {type:'zipper',k:zp};
+ if(sel.size===2){const [a,b]=[...sel],kd=dotAt(P,a,b);if(kd>=0)return {type:'kropki',k:kd};const xv=xvAt(P,a,b);if(xv>=0)return {type:'xv',k:xv}}
+ const L=setOfSel();return L?{type:'set',L}:null}
+function calcTarget(){
+ if(!sel.size)return null;
+ // v49: in non-multi, an exact match (one odd/even cell, both cells of an X/V, a whole cage or line) wins.
+ if(!multi){const exact=exactMechanicMatches();if(exact.length)return exact[0]}
+ return calcTargetFallback()}
+
+// ---------- Storage ----------
+let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
+if(!Object.keys(DB).length){const {p}=parsePuzzle(SAMPLE);DB[p.id]=p;curId=p.id}
+for(const p of Object.values(DB)){p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=p.thermos||[];p.whispers=p.whispers||[];p.renbans=(p.renbans||[]).map(r=>({cells:r.cells,elim:r.elim||[]}));p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
+if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
+let P=DB[curId];
+let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
+const save=()=>{P.updated=Date.now();saveNow()};
+
+// ---------- Geometry / peers ----------
+const ROW=i=>Math.floor(i/9),COL=i=>i%9,BOX=i=>Math.floor(ROW(i)/3)*3+Math.floor(COL(i)/3);
+const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push([...Array(9)].map((_,j)=>k*9+j));HOUSES.push([...Array(9)].map((_,j)=>j*9+k));HOUSES.push([...Array(9)].map((_,j)=>(Math.floor(k/3)*3+Math.floor(j/3))*9+(k%3)*3+j%3))}
+let cagesOf=[],thermosOf=[],arrowsOf=[],whispersOf=[],renbansOf=[],rslsOf=[],zippersOf=[],palindromesOf=[];function indexCages(){renbansOf=Array.from({length:81},()=>[]);(P.renbans||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!renbansOf[i].includes(k))renbansOf[i].push(k)}));rslsOf=Array.from({length:81},()=>[]);(P.rsls||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!rslsOf[i].includes(k))rslsOf[i].push(k)}));zippersOf=Array.from({length:81},()=>[]);(P.zippers||[]).forEach((z,k)=>z.cells.forEach(i=>{if(!zippersOf[i].includes(k))zippersOf[i].push(k)}));palindromesOf=Array.from({length:81},()=>[]);(P.palindromes||[]).forEach((pl,k)=>pl.cells.forEach(i=>{if(!palindromesOf[i].includes(k))palindromesOf[i].push(k)}));whispersOf=Array.from({length:81},()=>[]);(P.whispers||[]).forEach((w,k)=>w.cells.forEach(i=>{if(!whispersOf[i].includes(k))whispersOf[i].push(k)}));cagesOf=Array.from({length:81},()=>[]);thermosOf=Array.from({length:81},()=>[]);arrowsOf=Array.from({length:81},()=>[]);(P.arrows||[]).forEach((a,k)=>arrowAllCells(a).forEach(i=>{if(!arrowsOf[i].includes(k))arrowsOf[i].push(k)}));P.cages.forEach((c,k)=>c.cells.forEach(i=>cagesOf[i].push(k)));(P.thermos||[]).forEach((t,k)=>t.cells.forEach(i=>{if(!thermosOf[i].includes(k))thermosOf[i].push(k)}))}
+function peers(i){const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||BOX(j)===BOX(i)))s.add(j);for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);for(const k of thermosOf[i]||[])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);for(const k of renbansOf[i]||[])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);return s}
+const valAt=i=>P.givens[i]||P.v[i];
+
+// ---------- UI state ----------
+let colHl=0; // v23: Colour-mode highlight — cells containing any of this colour
+let sel=new Set(),mode='v',editing=false,etab='cage',sumBuf='',editCage=-1,editLine=-1,arrowB=1,paused=false,numSel=0;let lastDotEdge=null;
+let undoS=[],redoS=[];
+// v23 UI contrast (☰ menu slider, saved per device): one factor k scales how strongly
+// non-highlighted cells darken and how strong the selection border / brightening is.
+try{localStorage.removeItem('sdk_hlstyle')}catch(e){} // v22 setting retired
+let uiK=(()=>{const v=+LS('sdk_contrast');return v>=.3&&v<=2?v:1})();
+// v25: slider S% now gives the strength the v24 slider gave at 0.7*S% (David's 70% became the new 100%). Stored values are not migrated.
+const K_SCALE=.7;
+function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a=(x,m)=>Math.min(m,x).toFixed(3);
+ st.setProperty('--dim',`rgba(17,24,39,${a(.2*k,.55)})`);       // darkening of non-highlighted cells
+ st.setProperty('--blk',`rgba(17,24,39,${a(.12*k,.35)})`);      // extra darkening where the number can't go
+ st.setProperty('--selw',`rgba(255,255,255,${a(.24*k,.6)})`);   // selected: brighter
+ st.setProperty('--selbw',(1+k).toFixed(2)+'px');               // selected: navy outline (preview swatch)
+ st.setProperty('--selsw',(4.5+2.5*k).toFixed(2));              // selected: outline on the grid lines, in grid units (box lines are 5, cell lines 1.5)
+ st.setProperty('--sdim',`rgba(17,24,39,${a(.17*k,.5)})`)}     // a selection darkens every unselected cell
+
+// v42 Visuals pane: sliders 0–200 (100 = v40 default); mark outline opacity 0–100 (60 = v40). Darkness scales both ends of a colour
+// toward #d1d5db (0) or black (200). Centre-mark --mn-light/#374151 and --mn-dark/#222 keep
+// the size-based ramp; only the endpoints move. Outline vars multiply halo width (alpha stays 60%).
+const VIS_KEYS=['cnDark','cnOut','mnDark','mnOut','cageDark','line','valOut'];
+const VIS_DEF=Object.fromEntries(VIS_KEYS.map(k=>[k,100]));
+VIS_DEF.markOutA=60;VIS_DEF.letSize=100;VIS_DEF.koMargin=0;
+function loadVis(){
+ const o=LS('sdk_visuals')||{},out={};
+ for(const k of VIS_KEYS){const v=+o[k];out[k]=(v>=0&&v<=200)?v:100}
+ const a=+o.markOutA;out.markOutA=(a>=0&&a<=100)?a:60;
+ const ls=+o.letSize;out.letSize=(ls>=50&&ls<=150)?ls:100;
+ const km=+o.koMargin;out.koMargin=(km>=-40&&km<=40)?km:0;
+ return out}
+let vis=loadVis();
+function hexRgb(h){h=String(h).replace('#','');if(h.length===3)h=[...h].map(c=>c+c).join('');const n=parseInt(h,16);return [n>>16&255,n>>8&255,n&255]}
+function rgbCss(r,g,b){return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`}
+function shadeRgb(rgb,pct){const t=pct/100;if(Math.abs(t-1)<1e-9)return rgb;if(t<=1){const f=[209,213,219];return rgb.map((x,i)=>x*t+f[i]*(1-t))}const u=t-1;return rgb.map(x=>x*(1-u))}
+function shadeHex(hex,pct){return rgbCss(...shadeRgb(hexRgb(hex),pct))}
+function hexToHsl(hex){
+ const [r,g,b]=hexRgb(hex).map(x=>x/255);
+ const max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2;
+ let h=0,s=0;
+ if(max!==min){const d=max-min;s=l>0.5?d/(2-max-min):d/(max+min);
+  h=(max===r?((g-b)/d+(g<b?6:0)):max===g?((b-r)/d+2):((r-g)/d+4))/6}
+ return [h*360,s*100,l*100]}
+function hslToRgb(h,s,l){
+ h/=360;s/=100;l/=100;
+ if(s<1e-9){const v=l*255;return [v,v,v]}
+ const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p};
+ const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;
+ return [hue2rgb(p,q,h+1/3)*255,hue2rgb(p,q,h)*255,hue2rgb(p,q,h-1/3)*255]}
+// t=0 keeps the colour; t=1 pushes HSL saturation to 100% at the same lightness (no shift toward black).
+function saturateHex(hex,t){const [h,s,l]=hexToHsl(hex);return rgbCss(...hslToRgb(h,s+(100-s)*t,l))}
+// Near-grey / very dark strokes (arrows, thermos, kropki, …): low chroma or very dark.
+function isNeutralLine(hex){const [h,s,l]=hexToHsl(hex),[r,g,b]=hexRgb(hex);return s<35||l<20||Math.max(r,g,b)-Math.min(r,g,b)<40}
+// t=0 keeps the colour; t=1 is black, with saturation and lightness both falling so there is no hue shift (no blue cast).
+function darkenNeutralHex(hex,t){const [h,s,l]=hexToHsl(hex);return rgbCss(...hslToRgb(h,0,l*(1-t)))}
+// Outline sliders: 0 = none, 100 = v40 width (var unset), 200 = maxAt200 × the v40 width.
+function outlineMult(pct,maxAt200){if(pct===100)return null;if(pct<=100)return pct/100;return 1+(pct-100)/100*(maxAt200-1)}
+function setOutlineVar(st,name,pct,maxAt200){const m=outlineMult(pct,maxAt200);if(m===null)st.removeProperty(name);else st.setProperty(name,String(m))}
+// Idle constraint-line colour/opacity. At 100, returns the v40 values unchanged (pixel-identical).
+// Below 100, fade opacity. Above 100, opacity rises toward 1; coloured lines saturate, near-grey/dark lines darken toward black with no hue shift.
+function lineStyle(col,op){if(vis.line===100)return {col,op};const s=vis.line/100;if(s<=1)return {col,op:op*s};const t=s-1;return {col:(isNeutralLine(col)?darkenNeutralHex:saturateHex)(col,t),op:op+(1-op)*t}}
+function applyVisuals(paint){
+ const st=document.documentElement.style;
+ // At default, leave the vars unset so the stylesheet is the v40 path (pixel-identical on uncoloured cells).
+ setOutlineVar(st,'--mn-outline',vis.mnOut,5);
+ setOutlineVar(st,'--cn-outline',vis.cnOut,5);
+ setOutlineVar(st,'--val-outline',vis.valOut,4);
+ if(vis.markOutA===60)st.removeProperty('--outline-a');else st.setProperty('--outline-a',vis.markOutA+'%');
+ if(vis.mnDark===100){st.removeProperty('--mn-light');st.removeProperty('--mn-dark')}
+ else{st.setProperty('--mn-light',shadeHex('#374151',vis.mnDark));st.setProperty('--mn-dark',shadeHex('#222222',vis.mnDark))}
+ if(vis.cnDark===100)st.removeProperty('--cn-color');
+ else st.setProperty('--cn-color',rgbCss(...shadeRgb([44.5,49.5,57.5],vis.cnDark)));
+ if(vis.letSize===100)st.removeProperty('--let-scale');else st.setProperty('--let-scale',String(vis.letSize/100));
+ applyContrast();
+ if(paint&&typeof renderLines==='function'&&typeof P!=='undefined'&&P){
+  renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderArrows();renderParity();renderDots();if(typeof renderKnockout==='function')renderKnockout()}
+}
+function saveVis(){SV('sdk_visuals',vis);SV('sdk_contrast',uiK)}
+
+applyContrast();
+applyVisuals(false);
+const snap=()=>JSON.stringify({rb:P.renbans,rs:P.rsls,zp:P.zippers,pl:P.palindromes,wh:P.whispers,ar:P.arrows,kd:P.kropki,kn:P.kropkiNeg,xv:P.xv,xnX:P.xvNegX,xnV:P.xvNegV,par:P.parity,th:P.thermos,gr:P.groups,ls:P.lineSums,g:P.givens,c:P.cages,v:P.v,cn:P.cn,mn:P.mn,col:P.col,lt:P.lt,s:P.solved});
+function restore(s){const o=JSON.parse(s);Object.assign(P,{renbans:o.rb||[],rsls:o.rs||[],zippers:'zp' in o?o.zp||[]:(P.zippers||[]),palindromes:'pl' in o?o.pl||[]:(P.palindromes||[]),whispers:o.wh||[],arrows:o.ar||[],kropki:o.kd||[],kropkiNeg:!!o.kn,xv:o.xv||[],xvNegX:!!o.xnX,xvNegV:!!o.xnV,parity:o.par&&o.par.length===81?o.par:Array(81).fill(''),thermos:o.th||[],groups:o.gr||{},lineSums:o.ls||{},givens:o.g,cages:o.c,v:o.v,cn:o.cn,mn:o.mn,col:o.col,lt:o.lt&&o.lt.length===81?o.lt.map(normLetters):Array(81).fill(''),solved:o.s})}
+function act(fn){const before=snap();fn();const after=snap();if(after!==before){undoS.push(before);if(undoS.length>500)undoS.shift();redoS=[];save()}render()}
+function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());save();editCage=-1;editLine=-1;render()}
+function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());save();editCage=-1;editLine=-1;render()}
+
+// ---------- Build static DOM (never rebuilt mid-tap) ----------
+const grid=$('#grid'),ink=$('#ink'),sumLayer=$('#sums'),cellcol=$('#cellcol'),cells=[],inkCells=[],sumCells=[],colCells=[];
+for(let i=0;i<81;i++){const d=document.createElement('div');d.className='cell';cells.push(d);grid.appendChild(d);const e=document.createElement('div');e.className='cell';inkCells.push(e);ink.appendChild(e);const s=document.createElement('div');s.className='cell';sumCells.push(s);sumLayer.appendChild(s);const bg=document.createElement('div');bg.className='bg';colCells.push(bg);cellcol.appendChild(bg)}
+const pad=$('#pad');const padBtns=[];
+for(let d=1;d<=9;d++){const b=document.createElement('button');b.dataset.d=d;b.innerHTML=`<span class="sw"></span><span class="n">${d}</span><span class="cpm minus" data-op="-">−</span><span class="cpm plus" data-op="+">+</span>`;pad.appendChild(b);padBtns.push(b)}
+const sumPad=$('#sumPad');[1,2,3,4,5,6,7,8,9,0].forEach(d=>{const b=document.createElement('button');b.dataset.s=d;b.textContent=d;sumPad.appendChild(b)});
+const sb=document.createElement('button');sb.dataset.s='bk';sb.textContent='⌫';sumPad.appendChild(sb);sumPad.style.gridTemplateColumns='repeat(6,1fr)';
+const givPad=$('#givPad');for(let d=1;d<=9;d++){const b=document.createElement('button');b.dataset.g=d;b.textContent=d;givPad.appendChild(b)}
+{const b=document.createElement('button');b.dataset.g=0;b.className='act';b.textContent='⌫ Clear';givPad.appendChild(b)}
+
+// ---------- Rendering ----------
+function pie(o){o=normCol(o);const cs=o.c;if(!cs.length)return'transparent';if(cs.length===1)return COLOURS[cs[0]-1];
+ const n=cs.length,boost=o.b&&cs.includes(o.b)?o.b:0;
+ const share=id=>boost?(id===boost?2/3:(1/3)/(n-1)):1/n;
+ let acc=0;const stops=cs.map((id,k)=>{const a=acc;acc+=share(id);return `${COLOURS[id-1]} ${a*100}% ${k===cs.length-1?100:acc*100}%`});
+ // Start 30° clockwise from 12 o'clock so a 50-50 split has its dividing line 30° from vertical; all pies use this start.
+ return 'conic-gradient(from 30deg,'+stops.join(',')+')'}
+let bad=new Set(),cageBad=new Set(),thermoBad=new Set(),arrowBad=new Set(),whisperBad=new Set(),renbanBad=new Set(),rslBad=new Set(),zipperBad=new Set(),palindromeBad=new Set(),dotBad=new Set(),negBad=[],xvBad=new Set(),xvNegBad=[],parityBad=new Set();
+// Thermo: digits at positions a<b need v[b]-v[a] >= b-a, and position k (of n) can only hold k+1 .. 9-(n-1-k).
+function thermoConflicts(t,out){const cs=t.cells,n=cs.length;let broke=false;
+ for(let a=0;a<n;a++){const va=valAt(cs[a]);if(!va)continue;
+  if(va<a+1||va>9-(n-1-a)){out.add(cs[a]);broke=true}
+  for(let b=a+1;b<n;b++){const vb=valAt(cs[b]);if(vb&&vb-va<b-a){out.add(cs[a]);out.add(cs[b]);broke=true}}}
+ return broke}
+// Arrow: unknown circle digits count as 1..9, empty shaft cells as 1..9. Broken when the shaft's
+// smallest possible total is above the circle's largest, or its largest is below the circle's smallest
+// (so a full arrow with the wrong sum, or a shaft that already adds up to the circle or more with cells left).
+function arrowConflicts(a,out){const b=a.b||1,circ=a.cells.slice(0,b);let lo=0,hi=0;
+ for(const i of circ){const v=valAt(i);lo=lo*10+(v||1);hi=hi*10+(v||9)}
+ // Each shaft sums to the circle independently; a conflict is when no circle value in [lo,hi] can be a sum of every shaft.
+ let slo=lo,shi=hi;
+ for(const sh of arrowShafts(a)){let s=0,e=0;for(const i of sh){const v=valAt(i);if(v)s+=v;else e++}slo=Math.max(slo,s+e);shi=Math.min(shi,s+9*e)}
+ if(slo<=shi)return false;
+ for(const i of arrowAllCells(a))if(valAt(i))out.add(i);return true}
+// Whisper: two neighbours on the line with placed digits less than 5 apart, or a 5 anywhere on the line.
+function whisperConflicts(w,out){const cs=w.cells;let broke=false;
+ for(let k=0;k<cs.length;k++){const v=valAt(cs[k]);if(v===5){out.add(cs[k]);broke=true}
+  if(k&&v){const u=valAt(cs[k-1]);if(u&&Math.abs(u-v)<WGAP){out.add(cs[k]);out.add(cs[k-1]);broke=true}}}
+ return broke}
+// Renban: a repeated digit on the line, or placed digits spread wider than the line allows (max − min > n − 1).
+function renbanConflicts(r,out){const cs=r.cells,vs=cs.map(valAt),pl=vs.filter(Boolean);if(!pl.length)return false;
+ const rep=new Set(pl).size<pl.length,wide=Math.max(...pl)-Math.min(...pl)>cs.length-1;if(!rep&&!wide)return false;
+ if(rep){const m={};cs.forEach((i,k)=>{if(vs[k])(m[vs[k]]=m[vs[k]]||[]).push(i)});for(const d in m)if(m[d].length>1)m[d].forEach(i=>out.add(i))}
+ if(wide)cs.forEach((i,k)=>{if(vs[k])out.add(i)});return true}
+function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();arrowBad=new Set();
+ (P.arrows||[]).forEach((a,k)=>{if(arrowConflicts(a,bad))arrowBad.add(k)});
+ whisperBad=new Set();(P.whispers||[]).forEach((w,k)=>{if(whisperConflicts(w,bad))whisperBad.add(k)});
+ renbanBad=new Set();(P.renbans||[]).forEach((r,k)=>{if(renbanConflicts(r,bad))renbanBad.add(k)});rslBad=new Set();(P.rsls||[]).forEach((r,k)=>{if(rslConflicts(r,bad))rslBad.add(k)});zipperBad=new Set();(P.zippers||[]).forEach((z,k)=>{if(zipperConflicts(z,bad))zipperBad.add(k)});palindromeBad=new Set();(P.palindromes||[]).forEach((pl,k)=>{if(palindromeConflicts(pl,bad))palindromeBad.add(k)});dotBad=new Set();negBad=[];
+ (P.kropki||[]).forEach((d,k)=>{const x=valAt(d.a),y=valAt(d.b);if(x&&y&&!dotOK(d.t,x,y)){dotBad.add(k);bad.add(d.a);bad.add(d.b)}});
+ if(P.kropkiNeg)for(let i=0;i<81;i++)for(const j of [COL(i)<8?i+1:-1,i<72?i+9:-1]){if(j<0||dotAt(P,i,j)>=0)continue;const x=valAt(i),y=valAt(j);if(x&&y&&dotAny(x,y)){bad.add(i);bad.add(j);negBad.push([i,j])}}
+ (P.thermos||[]).forEach((t,k)=>{if(thermoConflicts(t,bad))thermoBad.add(k)});
+ const units=HOUSES.concat(P.cages.map(c=>c.cells));
+ for(const u of units){const m={};for(const i of u){const v=valAt(i);if(v)(m[v]=m[v]||[]).push(i)}for(const k in m)if(m[k].length>1)m[k].forEach(i=>bad.add(i))}
+ P.cages.forEach((c,k)=>{let s=0,f=0;for(const i of c.cells){const v=valAt(i);if(v){s+=v;f++}}if(c.sum!=null&&(s>c.sum||(f===c.cells.length&&s!==c.sum)))cageBad.add(k)})
+ xvBad=new Set();xvNegBad=[];
+ (P.xv||[]).forEach((d,k)=>{const x=valAt(d.a),y=valAt(d.b);if(x&&y&&!xvOK(d.t,x,y)){xvBad.add(k);bad.add(d.a);bad.add(d.b)}});
+ if(P.xvNegX||P.xvNegV)for(let i=0;i<81;i++)for(const j of [COL(i)<8?i+1:-1,i<72?i+9:-1]){
+  if(j<0||xvAt(P,i,j)>=0)continue;const x=valAt(i),y=valAt(j);if(!x||!y)continue;
+  if((P.xvNegX&&x+y===10)||(P.xvNegV&&x+y===5)){bad.add(i);bad.add(j);xvNegBad.push([i,j])}}
+ parityBad=new Set();
+ (P.parity||[]).forEach((m,i)=>{const v=valAt(i);if(!m||!v)return;if((m==='o'&&v%2===0)||(m==='e'&&v%2===1)){parityBad.add(i);bad.add(i)}})}
+function noteMark(d,weak){return numSel&&+d===numSel?(weak===true?`<span class="nh2">${d}</span>`:`<span class="nh">${d}</span>`):`<span>${d}</span>`}
+function lettersHTML(i){
+ const lets=normLetters((P.lt||[])[i]);if(!lets)return '';
+ const slots=['tl','tr','bl','br'];
+ return `<div class="lets n${lets.length}${valAt(i)?' onval':''}">${[...lets].map((ch,k)=>`<span class="${slots[k]}">${ch}</span>`).join('')}</div>`}
+function marksHTML(i){
+ if(valAt(i))return '';
+ let h='';
+ const anc=cagesOf[i].find(k=>P.cages[k].cells[0]===i);
+ if(P.cn[i]){const have=new Set([...P.cn[i]]),w=!!(P.mn[i]&&P.mn[i].includes(String(numSel))); // v47: fixed slots 1–5 top, 6–9 bottom
+  const slot=d=>have.has(String(d))?noteMark(String(d),w):'<span class="cne"></span>';
+  h+=`<div class="cn${anc!==undefined?' a':''}"><div class="cn-top">${[1,2,3,4,5].map(slot).join('')}</div><div class="cn-bot">${[6,7,8,9].map(slot).join('')}</div></div>`}
+ if(P.mn[i])h+=`<span class="mn m${P.mn[i].length}">${[...P.mn[i]].map(x=>noteMark(x)).join('')}</span>`; // v29: pass only the digit — .map(noteMark) was feeding the index as `weak`
+ return h}
+function inkHTML(i){const v=valAt(i);return (v?`<span class="val">${v}</span>`:marksHTML(i))+lettersHTML(i)}
+function sumHTML(i){
+ const anc=cagesOf[i].find(k=>P.cages[k].cells[0]===i);
+ return anc===undefined||P.cages[anc].sum==null?'':`<span class="sum${cageBad.has(anc)?' bad':''}">${P.cages[anc].sum}</span>`}
+function cellHTML(i){
+ let h='';const v=valAt(i);
+ if(v)h+=`<span class="val">${v}</span>`;
+ else h+=marksHTML(i);
+ return h+lettersHTML(i)}
+let cellCache=Array(81).fill(null),sumCache=Array(81).fill(null),colCache=Array(81).fill(null);
+const solWrong=i=>!!(P.sol&&P.v[i]&&P.sol[i]&&P.v[i]!==P.sol[i]);
+function renderColors(){
+ for(let i=0;i<81;i++){const bg=normCol(P.col[i]).c.length?pie(P.col[i]):'';if(colCache[i]===bg)continue;colCache[i]=bg;colCells[i].style.background=bg||''}
+}
+function renderCells(){computeConflicts();renderColors();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',bad.has(i)||solWrong(i));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
+function renderLines(){
+ const S=100,d=7;let g='';
+ P.cages.forEach((c,k)=>{const set=new Set(c.cells);const IN=(r,cc)=>r>=0&&r<9&&cc>=0&&cc<9&&set.has(r*9+cc);let p='';
+  for(const i of c.cells){const r=ROW(i),cc=COL(i),x0=cc*S,y0=r*S;
+   if(!IN(r-1,cc)){const xs=IN(r,cc-1)?(IN(r-1,cc-1)?x0-d:x0):x0+d,xe=IN(r,cc+1)?(IN(r-1,cc+1)?x0+S+d:x0+S):x0+S-d;p+=`M${xs} ${y0+d}H${xe}`}
+   if(!IN(r+1,cc)){const xs=IN(r,cc-1)?(IN(r+1,cc-1)?x0-d:x0):x0+d,xe=IN(r,cc+1)?(IN(r+1,cc+1)?x0+S+d:x0+S):x0+S-d;p+=`M${xs} ${y0+S-d}H${xe}`}
+   if(!IN(r,cc-1)){const ys=IN(r-1,cc)?(IN(r-1,cc-1)?y0-d:y0):y0+d,ye=IN(r+1,cc)?(IN(r+1,cc-1)?y0+S+d:y0+S):y0+S-d;p+=`M${x0+d} ${ys}V${ye}`}
+   if(!IN(r,cc+1)){const ys=IN(r-1,cc)?(IN(r-1,cc+1)?y0-d:y0):y0+d,ye=IN(r+1,cc)?(IN(r+1,cc+1)?y0+S+d:y0+S):y0+S-d;p+=`M${x0+S-d} ${ys}V${ye}`}}
+  const hot=editing&&k===editCage,badc=cageBad.has(k);
+  const cageCol=vis.cageDark===100?'#374151':shadeHex('#374151',vis.cageDark);
+  g+=`<path d="${p}" fill="none" stroke="${hot?'#2563eb':badc?'#dc2626':cageCol}" stroke-width="${hot?5:2.6}" stroke-dasharray="${hot?'':'7 6'}"/>`});
+ for(let k=1;k<9;k++){const w=k%3?1.5:5,c=k%3?'#9ca3af':'#111827';g+=`<path d="M${k*S} 0V900M0 ${k*S}H900" stroke="${c}" stroke-width="${w}"/>`}
+ g+='<rect x="2.5" y="2.5" width="895" height="895" fill="none" stroke="#111827" stroke-width="5"/>';
+ $('#lines').innerHTML=g}
+// Kropki: small circles centred on the shared edge, in their own SVG above the cage lines.
+// r=10 of a 100-unit cell, so they stay clear of the central digit and most notes.
+function dotXY(d){return d.b-d.a===1?[COL(d.b)*100,ROW(d.a)*100+50]:[COL(d.a)*100+50,ROW(d.b)*100]}
+function renderDots(){const el=$('#dots');if(!el)return;let g='';
+ const L=lineStyle('#111827',1),sw=vis.line===100?2.6:2.6*Math.max(vis.line/100,0.15);
+ (P.kropki||[]).forEach((d,k)=>{const [x,y]=dotXY(d),bd=dotBad.has(k),hot=editing&&etab==='kropki'&&lastDotEdge&&lastDotEdge[0]===d.a&&lastDotEdge[1]===d.b;
+  const fill=d.t==='b'?(bd?'#dc2626':L.col):'#fff',stroke=bd?'#dc2626':L.col,wd=bd?4:sw;
+  if(hot)g+=`<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="#2563eb" stroke-width="4"/>`;
+  g+=`<circle cx="${x}" cy="${y}" r="10" fill="${fill}" stroke="${stroke}" stroke-width="${wd}"${bd||hot||vis.line===100?'':` opacity="${L.op}"`}/>`});
+ (P.xv||[]).forEach((d,k)=>{const [x,y]=dotXY(d),bd=xvBad.has(k),hot=editing&&etab==='kropki'&&lastDotEdge&&lastDotEdge[0]===d.a&&lastDotEdge[1]===d.b;
+  const col=bd?'#dc2626':L.col,op=bd||hot||vis.line===100?1:L.op;
+  if(hot)g+=`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#2563eb" stroke-width="4"/>`;
+  g+=`<rect x="${x-13}" y="${y-13}" width="26" height="26" rx="4" fill="#fff" opacity="${op}"/>`;
+  g+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="22" font-weight="700" font-family="system-ui,sans-serif" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke fill" opacity="${op}">${d.t==='x'?'X':'V'}</text>`});
+ for(const [a,b] of negBad){const [x,y]=dotXY({a,b});g+=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#dc2626" stroke-width="3" stroke-dasharray="4 3"/>`}
+ for(const [a,b] of (typeof xvNegBad!=='undefined'?xvNegBad:[])){const [x,y]=dotXY({a,b});g+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="18" font-weight="700" fill="#dc2626">?</text>`}
+ if(editing&&etab==='kropki'&&lastDotEdge&&dotAt(P,lastDotEdge[0],lastDotEdge[1])<0&&xvAt(P,lastDotEdge[0],lastDotEdge[1])<0){const [x,y]=dotXY({a:lastDotEdge[0],b:lastDotEdge[1]});g+=`<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="#2563eb" stroke-width="4" stroke-dasharray="6 5"/>`}
+ el.innerHTML=g}
+function renderParity(){const el=$('#parity');if(!el)return;let g='';
+ const fill='#b8bcc2',hotF='#93c5fd',badF='#fca5a5';
+ (P.parity||[]).forEach((m,i)=>{if(!m)return;
+  const x=COL(i)*100+50,y=ROW(i)*100+50,hot=editing&&etab==='parity'&&sel.has(i),col=parityBad.has(i)?badF:hot?hotF:fill;
+  if(m==='o')g+=`<circle cx="${x}" cy="${y}" r="34" fill="${col}"/>`;
+  else g+=`<rect x="${x-30}" y="${y-30}" width="60" height="60" rx="6" fill="${col}"/>`});
+ el.innerHTML=g}
+// Thermometers: a grey bulb + rounded line through cell centres, in their own SVG layer above the
+// cells with mix-blend-mode:multiply (so digits, notes and colours show through) and below the cage outlines.
+function thermoPath(cs){return cs.map((i,k)=>`${k?'L':'M'}${COL(i)*100+50} ${ROW(i)*100+50}`).join('')}
+function thermoSVG(cs,col,op){if(!cs.length)return '';const b=cs[0];
+ return `<g opacity="${op}"><circle cx="${COL(b)*100+50}" cy="${ROW(b)*100+50}" r="33" fill="${col}"/>`+(cs.length>1?`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>`:'')+'</g>'}
+// Arrows: SudokuPad-style grey ring (or pill) around the circle and a thin line with an open
+// arrowhead through the shaft cell centres, under the cage outlines, multiplied so digits show through.
+const AR_R=37;
+function arrowSVG(cs,b,col,op,forks){if(!cs.length)return '';const wrap=op!=null&&op<1?o=>`<g opacity="${op}">`+o+'</g>':o=>o;b=Math.min(b||1,cs.length);const X=i=>COL(i)*100+50,Y=i=>ROW(i)*100+50;
+ const circ=cs.slice(0,b),shafts=[cs.slice(b),...(forks||[])].filter(sh=>sh&&sh.length);let g='';
+ const xs=circ.map(X),ys=circ.map(Y),x0=Math.min(...xs)-AR_R,y0=Math.min(...ys)-AR_R,w=Math.max(...xs)-Math.min(...xs)+2*AR_R,h=Math.max(...ys)-Math.min(...ys)+2*AR_R;
+ g+=`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${AR_R}" ry="${AR_R}" fill="none" stroke="${col}" stroke-width="5"/>`;
+ for(const sh of shafts){let best=circ[0],bd=1e9;for(const c of circ){const d=Math.hypot(X(c)-X(sh[0]),Y(c)-Y(sh[0]));if(d<bd){bd=d;best=c}}
+  const dx=X(sh[0])-X(best),dy=Y(sh[0])-Y(best),L=Math.hypot(dx,dy)||1,sx=X(best)+dx/L*AR_R,sy=Y(best)+dy/L*AR_R;
+  const pts=[[sx,sy],...sh.map(i=>[X(i),Y(i)])];
+  g+=`<path d="${pts.map((p,k)=>(k?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const [ex,ey]=pts[pts.length-1],[px,py]=pts[pts.length-2],ang=Math.atan2(ey-py,ex-px),hl=24,sp=0.62;
+  const hp=s=>[ex-hl*Math.cos(ang+s*sp),ey-hl*Math.sin(ang+s*sp)];const [ax,ay]=hp(1),[bx,by]=hp(-1);
+  g+=`<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex} ${ey}L${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="${col}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`}
+ return wrap(g)}
+// Whispers: SudokuPad-style thick translucent green line through cell centres.
+function whisperSVG(cs,col,op){if(cs.length<1)return '';if(cs.length===1)return `<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="12" fill="${col}" opacity="${op}"/>`;
+ return `<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>`}
+function renderWhispers(){const el=$('#whispers');if(!el)return;let g='';
+ (P.whispers||[]).forEach((w,k)=>{const hot=editing&&etab==='whisper'&&k===editLine,L=lineStyle('#5fd35f',.75);g+=whisperSVG(w.cells,hot?'#60a5fa':whisperBad.has(k)?'#f87171':L.col,hot?.9:L.op)});
+ if(editing&&etab==='whisper'&&sel.size&&editLine<0)g+=whisperSVG([...sel],'#60a5fa',.9);
+ el.innerHTML=g}
+// Renban: SudokuPad-style thick translucent pink-violet line through cell centres (own layer, multiplied).
+// v38: stroke is #dd9ff3 (was #d68af0); opacity still 0.8. Editor/conflict colours unchanged.
+function renderRenbans(){const el=$('#renbans');if(!el)return;let g='';
+ (P.renbans||[]).forEach((r,k)=>{const hot=editing&&etab==='renban'&&k===editLine,L=lineStyle('#dd9ff3',.8);g+=whisperSVG(r.cells,hot?'#60a5fa':renbanBad.has(k)?'#f87171':L.col,hot?.9:L.op)});
+ if(editing&&etab==='renban'&&sel.size&&editLine<0)g+=whisperSVG([...sel],'#60a5fa',.9);
+ el.innerHTML=g}
+function renderRsl(){const el=$('#rsl');if(!el)return;let g='';
+ (P.rsls||[]).forEach((r,k)=>{if(!editing&&rslHiddenByPal(r.cells))return;if(editing&&etab!=='rsl'&&rslHiddenByPal(r.cells))return;const hot=editing&&etab==='rsl'&&k===editLine,L=lineStyle('#2ecbff',.8);g+=whisperSVG(r.cells,hot?'#60a5fa':rslBad.has(k)?'#f87171':L.col,hot?.9:L.op)});
+ if(editing&&etab==='rsl'&&sel.size&&editLine<0)g+=whisperSVG([...sel],'#60a5fa',.9);
+ el.innerHTML=g}
+// v56: zipper lines — a thinner lavender stroke than whispers/renban/RSL, with a centre spot
+// (the middle cell on an odd-length line, or the midpoint of the two central cells on an even one).
+function zipperSVG(cs,col,op){if(!cs||cs.length<1)return '';
+ let g='';
+ if(cs.length===1)g+=`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="10" fill="${col}" opacity="${op}"/>`;
+ else g+=`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`;
+ if(cs.length>=2){let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}
+  g+=`<circle cx="${cx}" cy="${cy}" r="15" fill="${col}" fill-opacity="${op}"/>`}
+ return g}
+function palindromeSVG(cs,col,op){return whisperSVG(cs,col,op)}
+function renderPalindromes(){const el=$('#palindromes');if(!el)return;let g='';
+ (P.palindromes||[]).forEach((pl,k)=>{const hot=editing&&etab==='palindrome'&&k===editLine,L=lineStyle('#b4b4b4',.85);const twin=rslTwinOfPal(pl.cells),broke=palindromeBad.has(k)||(twin>=0&&rslBad.has(twin));g+=palindromeSVG(pl.cells,hot?'#60a5fa':broke?'#f87171':L.col,hot?.9:L.op)});
+ if(editing&&etab==='palindrome'&&sel.size&&editLine<0)g+=palindromeSVG([...sel],'#60a5fa',.9);
+ el.innerHTML=g}
+function renderZippers(){const el=$('#zippers');if(!el)return;let g='';
+ (P.zippers||[]).forEach((z,k)=>{const hot=editing&&etab==='zipper'&&k===editLine,L=lineStyle('#ceb6e3',.9);g+=zipperSVG(z.cells,hot?'#60a5fa':zipperBad.has(k)?'#f87171':L.col,hot?.95:L.op)});
+ if(editing&&etab==='zipper'&&sel.size&&editLine<0)g+=zipperSVG([...sel],'#60a5fa',.95);
+ el.innerHTML=g}
+// v32/v33: no SVG text mask. Placed digits and pencil marks are painted in #ink as the real
+// HTML, with a background-coloured text-stroke so the gap cannot drift on iOS Safari the way
+// the old SVG <text> mask did. v47: ink sits above arrows, renbans, region-sum lines, thermos
+// and whispers, so the white halo cuts every constraint line.
+function renderArrows(){const el=$('#arrows');if(!el)return;let g='';
+ (P.arrows||[]).forEach((a,k)=>{const hot=editing&&etab==='arrow'&&k===editLine,L=lineStyle('#9ca3af',1);g+=arrowSVG(a.cells,a.b,hot?'#3b82f6':arrowBad.has(k)?'#ef4444':L.col,hot||arrowBad.has(k)?1:L.op,a.forks)});
+ if(editing&&etab==='arrow'&&sel.size&&editLine<0)g+=arrowSVG([...sel],arrowB,'#3b82f6');
+ el.innerHTML=g}
+function renderThermos(){const el=$('#thermo');if(!el)return;let g='';
+ (P.thermos||[]).forEach((t,k)=>{const hot=editing&&etab==='thermo'&&k===editLine,L=lineStyle('#c8ccd2',1);g+=thermoSVG(t.cells,hot?'#93c5fd':thermoBad.has(k)?'#fca5a5':L.col,hot||thermoBad.has(k)?1:L.op)});
+ if(editing&&etab==='thermo'&&sel.size&&editLine<0)g+=thermoSVG([...sel],'#93c5fd',1);
+ el.innerHTML=g}
+// v54: white under-stroke of every constraint-line (same paths, caps, joins and widths as the
+// painted lines), in #lineko on top of #cellcol and under the cells' dimming. The line then
+// multiplies with the white cell, identical to the no-colour case. vis.koMargin is a percent of
+// that line's width (−40…+40, default 0 = exact cut). Negative shrinks the hole (a fine blended
+// outline of colour along the edges); positive widens it.
+function knockoutShapes(col){
+ const m=(+vis.koMargin||0)/100,W=w=>+(w*(1+m)).toFixed(3),C=col||'#fff';
+ const bits=[];
+ const stroke=(d,w)=>{if(d)bits.push(`<path d="${d}" fill="none" stroke="${C}" stroke-width="${W(w)}" stroke-linecap="round" stroke-linejoin="round"/>`)};
+ const koWhisper=cs=>{if(!cs||!cs.length)return;
+  if(cs.length===1){bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${W(12)}" fill="${C}"/>`);return}
+  stroke(thermoPath(cs),24)};
+ const koZipper=cs=>{if(!cs||!cs.length)return;
+  if(cs.length===1){bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${W(10)}" fill="${C}"/>`);return}
+  stroke(thermoPath(cs),16);
+  if(cs.length>=2){let cx,cy;if(cs.length%2){const i=cs[(cs.length-1)/2];cx=COL(i)*100+50;cy=ROW(i)*100+50}else{const a=cs[cs.length/2-1],b=cs[cs.length/2];cx=(COL(a)+COL(b))*50+50;cy=(ROW(a)+ROW(b))*50+50}
+   bits.push(`<circle cx="${cx}" cy="${cy}" r="${W(15)}" fill="${C}"/>`)}};
+ const koThermo=cs=>{if(!cs||!cs.length)return;
+  bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${(33+24*m/2).toFixed(3)}" fill="${C}"/>`);
+  if(cs.length>1)stroke(thermoPath(cs),24)};
+ const koArrow=(cs,b,forks)=>{if(!cs||!cs.length)return;
+  b=Math.min(b||1,cs.length);const X=i=>COL(i)*100+50,Y=i=>ROW(i)*100+50;
+  const circ=cs.slice(0,b),shafts=[cs.slice(b),...(forks||[])].filter(sh=>sh&&sh.length);
+  const xs=circ.map(X),ys=circ.map(Y),x0=Math.min(...xs)-AR_R,y0=Math.min(...ys)-AR_R,w=Math.max(...xs)-Math.min(...xs)+2*AR_R,h=Math.max(...ys)-Math.min(...ys)+2*AR_R;
+  bits.push(`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${AR_R}" ry="${AR_R}" fill="none" stroke="${C}" stroke-width="${W(5)}"/>`);
+  for(const sh of shafts){let best=circ[0],bd=1e9;for(const c of circ){const d=Math.hypot(X(c)-X(sh[0]),Y(c)-Y(sh[0]));if(d<bd){bd=d;best=c}}
+   const dx=X(sh[0])-X(best),dy=Y(sh[0])-Y(best),L=Math.hypot(dx,dy)||1,sx=X(best)+dx/L*AR_R,sy=Y(best)+dy/L*AR_R;
+   const pts=[[sx,sy],...sh.map(i=>[X(i),Y(i)])];
+   stroke(pts.map((p,k)=>(k?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(''),5);
+   const [ex,ey]=pts[pts.length-1],[px,py]=pts[pts.length-2],ang=Math.atan2(ey-py,ex-px),hl=24,sp=0.62;
+   const hp=s=>[ex-hl*Math.cos(ang+s*sp),ey-hl*Math.sin(ang+s*sp)];const [ax,ay]=hp(1),[bx,by]=hp(-1);
+   stroke(`M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex} ${ey}L${bx.toFixed(1)} ${by.toFixed(1)}`,5)}};
+ (P.whispers||[]).forEach(w=>koWhisper(w.cells));
+ (P.renbans||[]).forEach(r=>koWhisper(r.cells));
+ (P.rsls||[]).forEach(r=>{if(!rslHiddenByPal(r.cells))koWhisper(r.cells)});
+ (P.zippers||[]).forEach(z=>koZipper(z.cells));
+ (P.palindromes||[]).forEach(pl=>koWhisper(pl.cells));
+ (P.thermos||[]).forEach(t=>koThermo(t.cells));
+ (P.arrows||[]).forEach(a=>koArrow(a.cells,a.b,a.forks));
+ if(typeof editing!=='undefined'&&editing){
+  if(etab==='whisper'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='renban'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='rsl'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='zipper'&&sel.size&&editLine<0)koZipper([...sel]);
+  if(etab==='palindrome'&&sel.size&&editLine<0)koWhisper([...sel]);
+  if(etab==='thermo'&&sel.size&&editLine<0)koThermo([...sel]);
+  if(etab==='arrow'&&sel.size&&editLine<0)koArrow([...sel],arrowB)}
+ return bits.join('')}
+function renderKnockout(){const el=$('#lineko');if(!el)return;el.innerHTML=(colCache&&colCache.some(Boolean))?knockoutShapes('#fff'):''}
+function selGroup(){if(!sel.size)return null;const b=BOX([...sel][0]);const G=groupOf(P,b);if(!G||G.cells.length!==sel.size||!G.cells.every(i=>sel.has(i)))return null;return G}
+// Total follows the Σ target when there is one, so a single caged cell uses the cage
+// sum (and the cage's size) rather than that one cell's digit. An exact typed set-sum
+// (line or cage subset) is used alone, never added to cage or group totals. Otherwise:
+//  • each fully-selected cage contributes its cage sum
+//  • each fully-selected uncaged group with a known sum (derived or typed) contributes that sum
+//  • any leftover selected cell (partial cage, or uncaged without a group total) contributes its placed digit
+function selTotal(){
+ const n=sel.size;if(!n)return {n:0,sum:null,known:false};
+ const T=calcTarget();
+ if(T&&T.type==='cage'){const c=P.cages[T.k];return {n:c.cells.length,sum:c.sum,known:c.sum!=null}}
+ if(T&&T.type==='group'&&T.G.sum!=null)return {n,sum:T.G.sum,known:true};
+ if(T&&T.type==='set'&&T.L.sum!=null)return {n,sum:T.L.sum,known:true};
+ const covered=new Set();let sum=0;
+ for(const c of P.cages)if(c.cells.every(i=>sel.has(i))){if(c.sum!=null)sum+=c.sum;c.cells.forEach(i=>covered.add(i))}
+ for(let b=0;b<9;b++){const G=groupOf(P,b);if(!G||G.sum==null||!G.cells.every(i=>sel.has(i)))continue;
+  if(G.cells.some(i=>covered.has(i)))continue;sum+=G.sum;G.cells.forEach(i=>covered.add(i))}
+ for(const i of sel){if(covered.has(i))continue;const v=valAt(i);if(!v)return {n,sum:null,known:false};sum+=v}
+ return {n,sum,known:true}}
+function near45(sum){
+ if(sum%45===0)return sum===45?'= 45':`= ${sum/45}×45`;
+ if(sum<45)return `45−${45-sum}`;
+ const lo=Math.floor(sum/45)*45,hi=lo+45;
+ return `${lo}+${sum-lo} · ${hi}−${hi-sum}`}
+// v27: Σ button says what the sheet will show.
+const SIGMA_LABEL={cage:'Σ Combos',group:'Σ Combos',set:'Σ Combos',thermo:'Σ Ranges',arrow:'Σ Sums',whisper:'Σ Digits',renban:'Σ Runs',rsl:'Σ Sums',palindrome:'Σ Pairs',kropki:'Σ Pairs',xv:'Σ Pairs',odd:'Σ Odd',even:'Σ Even'};
+function selInfoText(){
+ if(!sel.size)return numSel?(multi?`Number ${numSel} locked (Multi) — tap ${numSel} to clear`:`Number ${numSel} — tap ${numSel} again to clear`):(P.kropkiNeg||P.xvNegX||P.xvNegV?'Tap a cell · '+[P.kropkiNeg?'all dots given':'', (P.xvNegX&&P.xvNegV)?'all X/V given':P.xvNegX?'all X given':P.xvNegV?'all V given':''].filter(Boolean).join(' · '):'Tap a cell to select');
+ const t=selTotal(),T0=calcTarget();
+ if(T0&&T0.type==='thermo'&&!(t.known&&sel.size>1))return `Thermo (${P.thermos[T0.k].cells.length} cells) — Σ for ranges`;
+ if(T0&&T0.type==='kropki'){const d=P.kropki[T0.k];return `${d.t==='w'?'White':'Black'} dot — Σ for pairs`}
+ if(T0&&T0.type==='renban'&&!(t.known&&sel.size>1))return `Renban (${P.renbans[T0.k].cells.length} cells) — Σ for runs`;
+ if(T0&&T0.type==='palindrome'&&!(t.known&&sel.size>1))return `Palindrome (${P.palindromes[T0.k].cells.length} cells) — Σ for pairs`;
+ if(T0&&T0.type==='rsl'&&!(t.known&&sel.size>1))return `Region-sum line (${P.rsls[T0.k].cells.length} cells) — Σ for sums`;
+ if(T0&&T0.type==='zipper'&&!(t.known&&sel.size>1))return `Zipper line (${P.zippers[T0.k].cells.length} cells) — Σ for sums`;
+ if(T0&&T0.type==='whisper'&&!(t.known&&sel.size>1))return `Whisper (${P.whispers[T0.k].cells.length} cells) — Σ for options`;
+ if(T0&&T0.type==='arrow'&&!(t.known&&sel.size>1)){const a=P.arrows[T0.k],shs=arrowShafts(a),shN=shs.reduce((n,s)=>n+s.length,0);return shs.length>1?`Arrow (${shs.length} shafts) — Σ for sums`:`Arrow (circle + ${shN}) — Σ for sums`}
+ if(t.known)return `Total ${t.sum} (${t.n} cell${t.n>1?'s':''})  ${near45(t.sum)}`;
+ if(T0)return `${sel.size} cell${sel.size>1?'s':''} — ${SIGMA_LABEL[T0.type]||'Σ'}`;
+ return `${sel.size} cell${sel.size>1?'s':''}`}
+function fitInfo(){const el=$('#infoTxt');el.style.fontSize='';let fs=15;while(el.scrollWidth>el.clientWidth&&fs>11){fs--;el.style.fontSize=fs+'px'}}
+// Number selection (digit highlight): numSel is 1–9 or 0.
+// It turns on when you tap a cell that already has a given or placed digit, when you
+// tap the already-selected cell after placing a digit, or when you tap a pad key with
+// no cell selected. Placing a digit into a selected cell does not turn it on.
+// Multi-select or a single empty cell clears it. An empty selection from the status
+// line or the pad leaves numSel alone.
+// Multi on (v16) = highlight lock: selecting cells never changes numSel; only the pad (with no
+// cells selected) sets or clears it, and placing digits keeps it.
+function syncNumSel(){
+ if(editing){numSel=0;return}
+ if(multi)return;
+ if(sel.size>1)numSel=0;
+ else if(sel.size===1&&!valAt([...sel][0]))numSel=0}
+function blockedCells(){const s=new Set();if(!numSel)return s;
+ for(let i=0;i<81;i++)if(valAt(i)===numSel){
+  for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||BOX(j)===BOX(i)))s.add(j);
+  for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);
+  for(const k of thermosOf[i])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);
+  for(const k of renbansOf[i])for(const j of P.renbans[k].cells)if(j!==i)s.add(j)}
+ for(let i=0;i<81;i++)if(valAt(i)===numSel)s.delete(i);return s}
+function hasPencil(i,n){if(!n||valAt(i))return false;const d=String(n);return P.cn[i].includes(d)||P.mn[i].includes(d)}
+function parseRgba(s){if(!s)return null;s=String(s).trim();
+ let m=/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(s);
+ if(m)return [+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]];
+ m=/^#([0-9a-f]{6})$/i.exec(s);if(m){const n=parseInt(m[1],16);return [n>>16&255,n>>8&255,n&255,1]}
+ return null}
+function blendOver(base,ov){const a=ov[3];return [base[0]*(1-a)+ov[0]*a,base[1]*(1-a)+ov[1]*a,base[2]*(1-a)+ov[2]*a]}
+function haloColor(i){
+ const o=normCol(P.col[i]);
+ // A single stroke cannot match a split-colour cell; a white ring was visible on the pie.
+ if(o.c.length>1)return 'transparent';
+ let rgb=[255,255,255];
+ if(o.c.length===1){const p=parseRgba(COLOURS[o.c[0]-1]);if(p)rgb=p.slice(0,3)}
+ const cl=cells[i].classList,varc=n=>parseRgba(getComputedStyle(document.documentElement).getPropertyValue(n));
+ if(grid.classList.contains('sdim')&&!cl.contains('sel')){const ov=varc('--sdim');if(ov)rgb=blendOver(rgb,ov)}
+ if(grid.classList.contains('hlon')&&cl.contains('blocked')&&!cl.contains('sel')){const ov=varc('--blk');if(ov)rgb=blendOver(rgb,ov)}
+ if(grid.classList.contains('hlon')&&!cl.contains('hl')&&!cl.contains('sel')){const ov=varc('--dim');if(ov)rgb=blendOver(rgb,ov)}
+ if(cl.contains('sel')){const ov=varc('--selw');if(ov)rgb=blendOver(rgb,ov)}
+ return `rgb(${rgb[0].toFixed(1)},${rgb[1].toFixed(1)},${rgb[2].toFixed(1)})`}
+let inkCache=Array(81).fill(null);
+function renderInk(){
+ for(let i=0;i<81;i++){const h=inkHTML(i);if(inkCache[i]!==h){inkCells[i].innerHTML=h;inkCache[i]=h}
+  const cl=cells[i].classList;
+  inkCells[i].style.setProperty('--halo',haloColor(i));
+  inkCells[i].classList.toggle('given',cl.contains('given'));
+  inkCells[i].classList.toggle('bad',cl.contains('bad'));
+  inkCells[i].classList.toggle('same',cl.contains('same'));}
+}
+let paintedNum=-1;
+function renderSel(){
+ syncNumSel();
+ if(paintedNum!==numSel){renderCells();paintedNum=numSel}
+ const blocked=blockedCells();
+ // v23 one system. Selection = thin navy border + slightly brighter. Highlight = no border, every
+ // other cell darkens a little. Tints (blue selection, amber/yellow highlight) only when the grid
+ // has no coloured cells at all — one rule for the whole grid.
+ if(editing||mode!=='k'||!sel.size)colHl=0;
+ const hlOn=!editing&&(numSel>0||colHl>0);
+ for(let i=0;i<81;i++){const same=!!numSel&&valAt(i)===numSel,nm=hasPencil(i,numSel),inCol=colHl>0&&normCol(P.col[i]).c.includes(colHl);
+  const c=cells[i].classList;c.toggle('sel',sel.has(i));c.toggle('same',same);c.toggle('nmark',nm);c.toggle('hl',hlOn&&(colHl?inCol:same||nm));c.toggle('blocked',!colHl&&blocked.has(i))}
+ padBtns.forEach((b,k)=>{b.classList.toggle('nsel',mode!=='k'&&mode!=='l'&&!editing&&numSel===k+1);b.classList.toggle('done',!editing&&mode!=='k'&&mode!=='l'&&digitComplete(k+1))});
+ grid.classList.toggle('hlon',hlOn);
+ // v24/v25: a selection darkens every unselected cell (every grid since v25: the tint mode is gone); this stacks with the highlight darkening.
+ grid.classList.toggle('sdim',!editing&&sel.size>0);
+ renderInk();
+ drawSelOutline();
+ pad.classList.toggle('hlmode',!editing&&mode!=='k'&&mode!=='l'&&!sel.size);
+ if(editing){if(etab==='thermo')renderThermos();if(etab==='arrow')renderArrows();if(etab==='whisper')renderWhispers();if(etab==='renban')renderRenbans();if(etab==='rsl')renderRsl();if(etab==='zipper')renderZippers();if(etab==='palindrome')renderPalindromes();$('#bPick').classList.add('hidden');$('#infoTxt').textContent=etab==='kropki'?`${(P.kropki||[]).length} dot${(P.kropki||[]).length===1?'':'s'} · ${(P.xv||[]).length} X/V — tap an edge to cycle`:etab==='parity'?'Tap a cell to cycle: none → odd (circle) → even (square)':etab==='thermo'?(sel.size?(editLine>=0?`Editing thermo: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} · bulb ${RC([...sel][0])}`):'Drag from the bulb to the tip'):etab==='renban'?(sel.size?(editLine>=0?`Editing renban: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the renban line'):etab==='whisper'?(sel.size?(editLine>=0?`Editing whisper: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the whisper line'):etab==='arrow'?(sel.size?(editLine>=0?`Editing arrow: ${sel.size} cells — tap cells to extend`:sel.size<=arrowB?`Circle ${[...sel].map(RC).join(' ')} — now the shaft`:`Circle ${RC([...sel][0])} · shaft ${sel.size-arrowB}`):'Tap the circle, then the shaft'):etab==='rsl'?(sel.size?(editLine>=0?`Editing region-sum line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the region-sum line'):etab==='zipper'?(sel.size?(editLine>=0?`Editing zipper line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the zipper line'):etab==='palindrome'?(sel.size?(editLine>=0?`Editing palindrome: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the palindrome line'):sel.size?`${sel.size} cell${sel.size>1?'s':''} selected`:'Drag across cells to make a cage';$('#bCalc').classList.add('hidden');$('#bTest').disabled=true;return}
+ $('#bCalc').classList.toggle('hidden',!FEATURES.calculator||mode==='k'||mode==='l');$('#bPick').classList.toggle('hidden',mode!=='k'&&mode!=='l');
+ $('#infoTxt').textContent=selInfoText();
+ {const T=calcTarget();$('#bCalc').disabled=!T;$('#bCalc').textContent=SIGMA_LABEL[T?T.type:'']||'Σ'}
+ $('#bTest').disabled=!canTest();
+ fitInfo();
+}
+// v24: the selection outline sits on the grid lines (centred, like a thicker coloured grid line) and is drawn
+// only around the outside of each connected selected region — edges shared by two selected cells are left as normal grid lines.
+// The outer frame line is centred 2.5 units in from the edge, so outline edges on the frame use that too.
+const SL=v=>v===0?2.5:v===900?897.5:v;
+function drawSelOutline(){let d='';for(const i of sel){const r=ROW(i),c=COL(i),x0=c*100,y0=r*100,x=SL(x0),y=SL(y0),X=SL(x0+100),Y=SL(y0+100);
+  if(r===0||!sel.has(i-9))d+=`M${x} ${y}H${X}`;
+  if(r===8||!sel.has(i+9))d+=`M${x} ${Y}H${X}`;
+  if(c===0||!sel.has(i-1))d+=`M${x} ${y}V${Y}`;
+  if(c===8||!sel.has(i+1))d+=`M${X} ${y}V${Y}`}
+ const p=$('#selPath');if(p.getAttribute('d')!==d)p.setAttribute('d',d)}
+
+// v59: a digit button is slightly greyed once all 9 are placed correctly (solution if known; otherwise 9 placed with no house clashes). Visual only.
+function digitComplete(d){const placed=[];for(let i=0;i<81;i++)if(valAt(i)===d)placed.push(i);if(placed.length!==9)return false;
+ if(P.sol&&P.sol.some(x=>x))return placed.every(i=>P.sol[i]===d);
+ const rows=new Set(),cols=new Set(),boxes=new Set();
+ for(const i of placed){const r=ROW(i),c=COL(i),b=BOX(i);if(rows.has(r)||cols.has(c)||boxes.has(b))return false;rows.add(r);cols.add(c);boxes.add(b)}
+ return true}
+function renderControls(){
+ $$('.modes button').forEach(b=>{const on=b.dataset.m===mode||(b.dataset.m==='k'&&mode==='l');b.classList.toggle('on',on);
+  if(b.dataset.m==='k'){const ml=b.querySelector('.ml');if(ml)ml.textContent=mode==='l'?'Letter':'Colour'}});
+ pad.classList.toggle('cmode',mode==='k');pad.classList.toggle('lmode',mode==='l');pad.classList.toggle('nmode',mode==='c'||mode==='m'||mode==='l');pad.classList.toggle('hlmode',!editing&&mode!=='k'&&mode!=='l'&&!sel.size);
+ padBtns.forEach((b,k)=>{b.classList.toggle('done',!editing&&mode!=='k'&&mode!=='l'&&digitComplete(k+1));b.querySelector('.sw').style.background=mode==='k'?COLOURS[k]:'transparent';
+  let lg=b.querySelector('.lg');if(mode==='l'){if(!lg){lg=document.createElement('span');lg.className='lg';b.appendChild(lg)}lg.textContent=LETTERS[k]}else if(lg)lg.remove()});
+ $('#bErase').textContent=mode==='k'?'⌫ Colours':mode==='l'?'⌫ Letters':'⌫ Erase';
+ $('#play').classList.toggle('hidden',editing);$('#edit').classList.toggle('hidden',!editing);
+ $('#bEdit').textContent=editing?'✓':'✎';
+ $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===etab));
+ $('#eCage').classList.toggle('hidden',etab!=='cage');$('#eKropki').classList.toggle('hidden',etab!=='kropki');$('#eParity').classList.toggle('hidden',etab!=='parity');$('#bKNeg').classList.toggle('on',!!P.kropkiNeg);$('#bKNeg').setAttribute('aria-pressed',P.kropkiNeg?'true':'false');$('#bXVNeg').classList.toggle('on',!!(P.xvNegX&&P.xvNegV));$('#bXVNeg').setAttribute('aria-pressed',(P.xvNegX&&P.xvNegV)?'true':'false');$('#eThermo').classList.toggle('hidden',etab!=='thermo');$('#eArrow').classList.toggle('hidden',etab!=='arrow');$('#eWhisper').classList.toggle('hidden',etab!=='whisper');$('#eRenban').classList.toggle('hidden',etab!=='renban');$('#eRsl').classList.toggle('hidden',etab!=='rsl');if($('#eZipper'))$('#eZipper').classList.toggle('hidden',etab!=='zipper');if($('#ePalindrome'))$('#ePalindrome').classList.toggle('hidden',etab!=='palindrome');$('#bRbCreate').textContent=editLine>=0?'Update renban':'Create renban';$('#bRbDel').classList.toggle('hidden',editLine<0||etab!=='renban');$('#bRslCreate').textContent=editLine>=0?'Update region-sum line':'Create region-sum line';$('#bRslDel').classList.toggle('hidden',editLine<0||etab!=='rsl');if($('#bZpCreate'))$('#bZpCreate').textContent=editLine>=0?'Update zipper line':'Create zipper line';if($('#bZpDel'))$('#bZpDel').classList.toggle('hidden',editLine<0||etab!=='zipper');if($('#bPalCreate'))$('#bPalCreate').textContent=editLine>=0?'Update palindrome':'Create palindrome';if($('#bPalDel'))$('#bPalDel').classList.toggle('hidden',editLine<0||etab!=='palindrome');$('#bWhCreate').textContent=editLine>=0?'Update whisper':'Create whisper';$('#bWhDel').classList.toggle('hidden',editLine<0||etab!=='whisper');$('#bArCreate').textContent=editLine>=0?'Update arrow':'Create arrow';$('#bArDel').classList.toggle('hidden',editLine<0||etab!=='arrow');if($('#bArFork'))$('#bArFork').classList.toggle('hidden',editLine<0||etab!=='arrow');$('#bArB').textContent='Circle: '+arrowB;
+ $('#bThCreate').textContent=editLine>=0?'Update thermo':'Create thermo';$('#bThDel').classList.toggle('hidden',editLine<0);$('#eGiv').classList.toggle('hidden',etab!=='giv');
+ $('#sumBuf').textContent=sumBuf||'–';
+ $('#bCreate').textContent=editCage>=0?'Update cage':'Create cage';$('#bDelCage').classList.toggle('hidden',editCage<0);
+ $('#bUndo').disabled=$('#eUndo').disabled=!undoS.length;$('#bRedo').disabled=$('#eRedo').disabled=!redoS.length;
+ $('#pname').textContent=P.name;
+}
+function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderArrows();renderParity();renderDots();renderKnockout();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
+
+// ---------- Cage validation ----------
+const minSum=n=>n*(n+1)/2,maxSum=n=>n*(19-n)/2;
+function contiguous(cs){const s=new Set(cs),seen=new Set([cs[0]]),q=[cs[0]];while(q.length){const i=q.pop();for(const j of [i-9,i+9,COL(i)?i-1:-1,COL(i)<8?i+1:-1])if(s.has(j)&&!seen.has(j)){seen.add(j);q.push(j)}}return seen.size===s.size}
+function cageWarnings(){const w=[];let caged=0,total=0;
+ const over=[];for(let i=0;i<81;i++){if(cagesOf[i].length)caged++;if(cagesOf[i].length>1)over.push(RC(i))}
+ if(over.length)w.push(`Cells in two cages: ${over.join(' ')}`);
+ P.cages.forEach(c=>{if(c.sum!=null)total+=c.sum;const n=c.cells.length,a=RC(c.cells[0]);
+  if(!contiguous(c.cells))w.push(`Cage${c.sum!=null?' '+c.sum:''} at ${a} isn't joined up`);
+  if(n>9)w.push(`Cage at ${a} has ${n} cells (max 9)`);else if(c.sum!=null&&(c.sum<minSum(n)||c.sum>maxSum(n)))w.push(`Cage at ${a}: ${n} cells can't make ${c.sum} (range ${minSum(n)}–${maxSum(n)})`);
+  const gv=c.cells.map(i=>P.givens[i]).filter(Boolean);if(new Set(gv).size<gv.length)w.push(`Cage${c.sum!=null?' '+c.sum:''} at ${a} repeats a given`)});
+ if(caged===81&&!over.length&&total!==405)w.push(`Cage sums total ${total}, should be 405`);
+ (P.kropki||[]).forEach(d=>{const x=P.givens[d.a],y=P.givens[d.b];if(x&&y&&!dotOK(d.t,x,y))w.push(`${d.t==='w'?'White':'Black'} dot ${RC(d.a)}–${RC(d.b)} doesn't fit the givens`)});
+ (P.thermos||[]).forEach(t=>{const why=thermoProblem(t.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.whispers||[]).forEach(x=>{const why=whisperProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.renbans||[]).forEach(x=>{const why=renbanProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.rsls||[]).forEach(x=>{const why=rslProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.zippers||[]).forEach(x=>{const why=zipperProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.palindromes||[]).forEach(x=>{const why=palindromeProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.arrows||[]).forEach(a=>{const why=arrowProblem(a);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ return {w,caged,total}}
+function renderWarn(){const {w,caged,total}=cageWarnings();
+ $('#warn').innerHTML=w.map(x=>`<div>⚠️ ${esc(x)}</div>`).join('')+`<div class="${caged===81&&!w.length?'ok':'muted'}">${P.cages.length} cages${P.thermos.length?` · ${P.thermos.length} thermo${P.thermos.length>1?'s':''}`:''}${(P.arrows||[]).length?` · ${P.arrows.length} arrow${P.arrows.length>1?'s':''}`:''}${(P.whispers||[]).length?` · ${P.whispers.length} whisper${P.whispers.length>1?'s':''}`:''}${(P.renbans||[]).length?` · ${P.renbans.length} renban${P.renbans.length>1?'s':''}`:''}${(P.rsls||[]).length?` · ${P.rsls.length} region-sum line${P.rsls.length>1?'s':''}`:''}${(P.zippers||[]).length?` · ${P.zippers.length} zipper line${P.zippers.length>1?'s':''}`:''}${(P.palindromes||[]).length?` · ${P.palindromes.length} palindrome${P.palindromes.length>1?'s':''}`:''}${(P.kropki||[]).length?` · ${P.kropki.length} dot${P.kropki.length>1?'s':''}${P.kropkiNeg?' (all given)':''}`:''}${((P.xv||[]).length||P.xvNegX||P.xvNegV)?` · ${(P.xv||[]).length} X/V${P.xvNegX&&P.xvNegV?' (all given)':P.xvNegX?' (all X given)':P.xvNegV?' (all V given)':''}`:''}${(P.parity||[]).some(x=>x)?` · odd/even`:''} · ${caged}/81 cells caged · sums total ${total}${caged===81&&!w.length?' ✓':''}</div>`}
+
+// ---------- Actions ----------
+const editable=()=>[...sel].filter(i=>!P.givens[i]);
+function nudge(el){el.classList.remove('nudge');void el.offsetWidth;el.classList.add('nudge')}
+function toast(m){$$('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
+// Test: for each selected empty cell with centre marks, flash whether the solution digit is among them.
+// Enabled only when the puzzle has a solution line and at least one such cell is selected. Does not change state.
+function hasSolution(){return !!(P.sol&&P.sol.some(x=>x))}
+function canTest(){return !editing&&hasSolution()&&[...sel].some(i=>!valAt(i)&&P.mn[i])}
+let testT=0;
+function clearTestFx(){if(testT){clearTimeout(testT);testT=0}$$('.testFx').forEach(x=>x.remove())}
+function runTest(){
+ if(!canTest()){nudge($('#bTest'));return}
+ clearTestFx();
+ const cs=[...sel].filter(i=>!valAt(i)&&P.mn[i]&&P.sol&&P.sol[i]);
+ let ok=0,miss=0;
+ for(const i of cs){
+  const good=P.mn[i].includes(String(P.sol[i]));
+  if(good)ok++;else miss++;
+  const m=document.createElement('div');m.className='testFx '+(good?'ok':'bad');m.textContent=good?'✓':'✕';
+  cells[i].appendChild(m);
+ }
+ const msg=cs.length?(miss?`Test: ${ok} ok, ${miss} missing`:`Test: ${ok} ok`):'Test: nothing to check';
+ $('#infoTxt').textContent=msg;fitInfo();
+ testT=setTimeout(()=>{const keep=$('#infoTxt').textContent===msg;clearTestFx();if(keep)renderSel()},1500);
+}
+function pressDigit(d,el){
+ // No cell selected (and not in Colour mode): the pad selects / toggles that number's highlight.
+ if(!editing&&!sel.size&&mode!=='k'&&mode!=='l'){numSel=numSel===d?0:d;render();return}
+ if(mode==='k'){pressColour(d,true,el);return}
+ if(mode==='l'){pressLetter(LETTERS[d-1],el);return}
+ const cs=editable();if(!cs.length){if(el)nudge(el);return}
+ act(()=>{
+  if(mode==='v'){const all=cs.every(i=>P.v[i]===d);
+   if(!all)lastPlace=cs[cs.length-1];
+   for(const i of cs){if(all)P.v[i]=0;else{P.v[i]=d;for(const j of peers(i)){P.cn[j]=P.cn[j].replace(String(d),'');P.mn[j]=P.mn[j].replace(String(d),'')}}}
+   if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1} // placing does not enter number-highlight mode; break any pending double-tap
+  else if(mode==='c'||mode==='m'){const A=mode==='c'?P.cn:P.mn,t=cs.filter(i=>!P.v[i]);if(!t.length)return;const all=t.every(i=>A[i].includes(d));
+   for(const i of t){const s=new Set(A[i]);all?s.delete(String(d)):s.add(String(d));A[i]=[...s].sort().join('')}
+   tapSeq.cell=-1;dtCycle.cell=-1}
+ })}
+// Colour pad: '+' adds a new colour (unboosted) or boosts one already in the cell (moving any existing boost).
+// '+' on an already-boosted colour does nothing. '−' un-boosts a boosted colour, or removes an unboosted one.
+function pressColour(d,add,el){
+ if(!sel.size){if(el)nudge(el);return}
+ act(()=>{
+  let full=0;
+  for(const i of sel){
+   const o=normCol(P.col[i]);
+   if(add){
+    if(!o.c.includes(d)){if(o.c.length>=MAXCOL){full++;continue}o.c.push(d);o.c.sort((a,b)=>a-b)}
+    else if(o.b!==d)o.b=d;
+   }else{
+    if(!o.c.includes(d))continue;
+    if(o.b===d)o.b=0;
+    else{o.c=o.c.filter(x=>x!==d);if(!o.c.includes(o.b))o.b=0}
+   }
+   P.col[i]=o;
+  }
+  if(full)toast(`Max ${MAXCOL} colours per cell`);
+ })
+}
+function pressLetter(ch,el){
+ if(!sel.size){if(el)nudge(el);return}
+ if(!LETTERS.includes(ch))return;
+ act(()=>{
+  const t=[...sel];
+  const all=t.every(i=>normLetters((P.lt||[])[i]).includes(ch));
+  P.lt=P.lt&&P.lt.length===81?P.lt:Array(81).fill('');
+  let full=0;
+  for(const i of t){const s=new Set(normLetters(P.lt[i]));
+   if(all)s.delete(ch);
+   else if(!s.has(ch)){if(s.size>=MAXLET){full++;continue}s.add(ch)}
+   P.lt[i]=normLetters([...s].join(''))}
+  if(full)toast(`Max ${MAXLET} letters per cell`);
+ })
+}
+function erase(){const cs=editable();if(mode==='k'){clearColours();return}if(mode==='l'){clearLetters();return}
+ act(()=>{if(cs.some(i=>P.v[i]))cs.forEach(i=>P.v[i]=0);else if(cs.some(i=>P.cn[i]||P.mn[i]||(P.lt||[])[i]))cs.forEach(i=>{P.cn[i]='';P.mn[i]='';if(P.lt)P.lt[i]=''});else [...sel].forEach(i=>P.col[i]={c:[],b:0})})}
+function clearColours(){act(()=>[...sel].forEach(i=>P.col[i]={c:[],b:0}))}
+function clearLetters(){act(()=>{P.lt=P.lt&&P.lt.length===81?P.lt:Array(81).fill('');[...sel].forEach(i=>P.lt[i]='')}) }
+let lastPlace=40,celebT=0,celebRAF=0;
+function reducedMotion(){return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches}
+function checkSolved(){if(P.solved||editing)return;for(let i=0;i<81;i++)if(!valAt(i)||solWrong(i))return;if(bad.size||cageBad.size)return;P.solved=true;save();celebrate()}
+function endCeleb(){
+ clearTimeout(celebT);if(celebRAF)cancelAnimationFrame(celebRAF);celebRAF=0;
+ grid.classList.remove('celeb-wave');ink.classList.remove('celeb-wave');cells.forEach(c=>c.style.removeProperty('--wave'));inkCells.forEach(c=>c.style.removeProperty('--wave'));
+ const fx=$('#celebFx');if(fx){const c=fx.getContext('2d');c&&c.clearRect(0,0,fx.width,fx.height)}
+ const el=$('#celeb');if(!el)return;el.classList.add('hidden');el.classList.remove('shown','card-on');el.setAttribute('aria-hidden','true')}
+const CELEB_WAVE_STEP=110,CELEB_CARD_PAD=2000,CELEB_FX_MS=7000;
+function startConfetti(){
+ const canvas=$('#celebFx');if(!canvas)return;const ctx=canvas.getContext('2d');
+ const rec=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.max(1,rec.width*dpr);canvas.height=Math.max(1,rec.height*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const w=rec.width,h=rec.height;
+ const g=grid.getBoundingClientRect();
+ const cellXY=i=>({x:g.left-rec.left+(COL(i)+.5)*g.width/9,y:g.top-rec.top+(ROW(i)+.5)*g.height/9});
+ const origin=cellXY(lastPlace);
+ const cols=['#1e3a8a','#f59e0b','#fde68a','#2563eb','#ffffff','#b91c1c','#93c5fd'];
+ const parts=[];
+ const fountain=(ox,oy,n,born)=>{
+  for(let i=0;i<n;i++){
+   const a=-Math.PI/2+(Math.random()-.5)*Math.PI,sp=7+Math.random()*11;
+   parts.push({x:ox+(Math.random()-.5)*36,y:oy+(Math.random()-.5)*18,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,w:4+Math.random()*4,h:6+Math.random()*7,rot:Math.random()*Math.PI,vr:(Math.random()-.5)*.28,col:cols[i%cols.length],born,life:2400});
+  }
+ };
+ const firework=(ox,oy,n,born)=>{
+  for(let i=0;i<n;i++){
+   const a=Math.random()*Math.PI*2,sp=3+Math.random()*10;
+   parts.push({x:ox,y:oy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.2,w:3+Math.random()*4,h:5+Math.random()*7,rot:Math.random()*Math.PI,vr:(Math.random()-.5)*.35,col:cols[(i+3)%cols.length],born,life:2600});
+  }
+ };
+ fountain(origin.x,origin.y,110,0);
+ const t0=performance.now();let b2=false,b3=false;
+ const tick=t=>{
+  const age=t-t0;
+  if(!b2&&age>1500){b2=true;firework(origin.x,origin.y-24,90,age);firework(w*0.28,h*0.32,55,age)}
+  if(!b3&&age>2900){b3=true;firework(w*0.5,h*0.26,80,age);firework(w*0.72,h*0.36,55,age)}
+  ctx.clearRect(0,0,w,h);
+  for(const p of parts){
+   if(age<p.born)continue;
+   const local=age-p.born;
+   p.vy+=0.18;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.vx*=0.995;
+   const fade=p.life*0.68,a=local<fade?1:Math.max(0,1-(local-fade)/(p.life-fade));if(a<=0)continue;
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=a;ctx.fillStyle=p.col;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();
+  }
+  if(age<CELEB_FX_MS)celebRAF=requestAnimationFrame(tick);else{ctx.clearRect(0,0,w,h);celebRAF=0}
+ };
+ celebRAF=requestAnimationFrame(tick)}
+function celebrate(){
+ sel.clear();numSel=0;renderSel();
+ const el=$('#celeb');if(!el)return;
+ const showCard=()=>{
+  $('#celebName').textContent=P.name||'Puzzle';
+  const msgs=['Nice.','Beautifully done.','A clean finish.','Well spotted.','That was a good one.'];
+  $('#celebMsg').textContent=msgs[Math.abs((P.time|0)+lastPlace)%msgs.length];
+  $('#celebTime').textContent=fmtT(P.time);
+  el.classList.add('shown','card-on');
+ };
+ el.classList.remove('hidden');el.setAttribute('aria-hidden','false');
+ if(reducedMotion()){el.classList.add('shown');showCard();return}
+ const or=ROW(lastPlace),oc=COL(lastPlace);let max=0;
+ for(let i=0;i<81;i++){const d=Math.max(Math.abs(ROW(i)-or),Math.abs(COL(i)-oc));const w=(d*CELEB_WAVE_STEP)+'ms';cells[i].style.setProperty('--wave',w);inkCells[i].style.setProperty('--wave',w);if(d>max)max=d}
+ grid.classList.add('celeb-wave');ink.classList.add('celeb-wave');startConfetti();
+ celebT=setTimeout(showCard,max*CELEB_WAVE_STEP+CELEB_CARD_PAD)}
+$('#celebClose').onclick=()=>endCeleb();
+$('#celebList').onclick=()=>{endCeleb();go('home')};
+
+// A cell is "fully" one colour when it has exactly one colour (no other slices). Boost does not matter.
+function fullColour(i){const o=normCol(P.col[i]);return o.c.length===1?o.c[0]:0}
+function cellsOfFullColour(d){const h=[];if(!d)return h;for(let i=0;i<81;i++)if(fullColour(i)===d)h.push(i);return h}
+
+// ---------- Grid pointer: tap / drag select, double/triple tap, multi-select ----------
+// Single tap acts instantly; a 2nd tap on the same cell within TAP_MS of the previous tap
+// (gap from the previous pointerup to this pointerdown) upgrades to the cage (or box if no cage),
+// a 3rd upgrades to the 3x3 box. In Colour mode, a double-tap on a cell that is fully one colour
+// selects every cell fully shaded that same colour instead. In Multi mode taps toggle cells; double/triple taps add the group — unless
+// the double-tapped cell was already selected *before* the first tap, in which case the group is removed.
+const TAP_MS=250;
+// Groups reached by repeated taps on one cell, in order: its cage, then any thermo(s) through it,
+// then (for an uncaged cell) the box's uncaged group, then the whole box. Double-tap = first,
+// triple = second, and so on; extra taps stay on the last. Without thermos this is the old cage/group → box.
+function tapGroups(i){const L=[];for(const k of cagesOf[i])L.push(P.cages[k].cells);
+ for(const k of thermosOf[i])L.push(P.thermos[k].cells);
+ for(const k of arrowsOf[i])L.push(arrowAllCells(P.arrows[k]));
+ for(const k of whispersOf[i])L.push([...new Set(P.whispers[k].cells)]);
+ for(const k of renbansOf[i])L.push(P.renbans[k].cells);
+ for(const k of palindromesOf[i])L.push(P.palindromes[k].cells);
+ for(const k of rslsOf[i])L.push(P.rsls[k].cells);
+ for(const k of zippersOf[i])L.push(P.zippers[k].cells);
+ if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length));
+ L.push(BOXCELLS(i));const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
+let gp=null,multi=false,tapSeq={cell:-1,t:0,n:0,base:null},dtCycle={cell:-1,idx:0,len:0}; // dtCycle: which group the last double-tap picked on a cell
+const BOXCELLS=i=>HOUSES[BOX(i)*3+2];
+function cellAt(x,y){const r=grid.getBoundingClientRect();const c=Math.floor((x-r.left)/r.width*9),w=Math.floor((y-r.top)/r.height*9);return c<0||c>8||w<0||w>8?-1:w*9+c}
+// Kropki editor: the nearest interior edge to the tap point (outer border ignored).
+function edgeAt(x,y){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.width*9,fy=(y-r.top)/r.height*9;
+ if(fx<0||fx>9||fy<0||fy>9)return null;const vx=Math.round(fx),hy=Math.round(fy),dv=Math.abs(fx-vx),dh=Math.abs(fy-hy);
+ const okV=vx>=1&&vx<=8,okH=hy>=1&&hy<=8;
+ if(okV&&(!okH||dv<=dh)){const row=Math.min(8,Math.floor(fy));return [row*9+vx-1,row*9+vx]}
+ if(okH){const col=Math.min(8,Math.floor(fx));return [(hy-1)*9+col,hy*9+col]}return null}
+function cycleDot(a,b){const dk=dotAt(P,a,b),xk=xvAt(P,a,b);
+ const cur=dk>=0?P.kropki[dk].t:xk>=0?P.xv[xk].t:'';
+ const nxt=cur===''?'w':cur==='w'?'b':cur==='b'?'x':cur==='x'?'v':'';
+ lastDotEdge=[a,b];
+ act(()=>{setDot(P,a,b,'');setXV(P,a,b,'');if(nxt==='w'||nxt==='b')setDot(P,a,b,nxt);else if(nxt==='x'||nxt==='v')setXV(P,a,b,nxt);P.solved=false})}
+function cycleParity(i){const cur=(P.parity||[])[i]||'',nxt=cur===''?'o':cur==='o'?'e':'';
+ act(()=>{P.parity=P.parity||Array(81).fill('');P.parity[i]=nxt;P.solved=false})}
+grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDefault();const ed=edgeAt(e.clientX,e.clientY);if(ed)cycleDot(ed[0],ed[1]);return}
+ const i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();
+ if(editing&&etab==='parity'){sel=new Set([i]);cycleParity(i);render();return}
+ if(editing&&(etab==='thermo'||etab==='arrow'||etab==='whisper'||etab==='renban'||etab==='rsl'||etab==='zipper'||etab==='palindrome')){gp={id:e.pointerId,start:i,last:i,moved:false,thermo:true,fresh:!sel.size,added:false};try{grid.setPointerCapture(e.pointerId)}catch(_){}
+  if(!sel.size){editLine=-1;sel=new Set([i])}else if(!sel.has(i)){sel.add(i);gp.added=true}
+  renderSel();renderControls();return}
+ if(i!==dtCycle.cell)dtCycle.cell=-1; // pressing another cell restarts the double-tap cycle
+ const add=multi||e.shiftKey||e.metaKey||e.ctrlKey;const now=Date.now();
+ const rep=!editing&&tapSeq.cell===i&&now-tapSeq.t<TAP_MS;
+ // Tap an already-selected single cell (not Multi, not editing):
+ //  • if it has a digit and number-highlight is off → turn highlight on, stay selected
+ //  • otherwise deselect and clear highlight (grid back to normal)
+ // A second tap within TAP_MS of the previous one is still a double-tap (cage/box).
+ const already=!editing&&!add&&sel.size===1&&sel.has(i);
+ if(!rep)tapSeq={cell:i,t:now,n:0,base:new Set(sel)};
+ gp={id:e.pointerId,start:i,moved:false,wasOnly:sel.size===1&&sel.has(i),wasSel:sel.has(i),add,rep,already};
+ try{grid.setPointerCapture(e.pointerId)}catch(_){}
+ if(rep)return; // upgrade happens on pointerup
+ if(already){const v=valAt(i);if(v&&numSel!==v){numSel=v;renderSel();return}sel.clear();numSel=0;renderSel();return}
+ if(!add){sel=new Set();colHl=0}sel.add(i);
+ if(!editing&&!add)numSel=valAt(i)||0; // selecting a cell that already has a digit turns highlight on
+ renderSel()});
+// Thermo drawing only takes a cell when the finger is near its centre, so a diagonal drag doesn't clip the corner cells.
+function nearCentre(x,y){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.width*9,fy=(y-r.top)/r.height*9;return Math.hypot(fx-Math.floor(fx)-.5,fy-Math.floor(fy)-.5)<.36}
+grid.addEventListener('pointermove',e=>{if(!gp||e.pointerId!==gp.id)return;const i=cellAt(e.clientX,e.clientY);
+ if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;tapSeq.cell=-1;dtCycle.cell=-1}if(!sel.has(i)){sel.add(i);renderSel()}});
+function endGP(e){if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
+ if(g.thermo){const i=g.start;
+  if(!g.moved){
+   const OF=etab==='arrow'?arrowsOf:etab==='whisper'?whispersOf:etab==='renban'?renbansOf:etab==='rsl'?rslsOf:etab==='zipper'?zippersOf:etab==='palindrome'?palindromesOf:thermosOf,LST=etab==='arrow'?P.arrows:etab==='whisper'?P.whispers:etab==='renban'?P.renbans:etab==='rsl'?P.rsls:etab==='zipper'?P.zippers:etab==='palindrome'?P.palindromes:P.thermos;
+   if(g.fresh&&OF[i].length){const k=OF[i][0];editLine=k;sel=new Set(LST[k].cells);if(etab==='arrow')arrowB=LST[k].b||1}
+   else if(!g.added&&!g.fresh&&[...sel].pop()===i){sel.delete(i);if(!sel.size)editLine=-1}}
+  renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderArrows();renderSel();renderControls();return}
+ if(g.moved){if(editing&&editCage>=0){editCage=-1;sumBuf='';renderLines();renderControls()}renderSel();return}
+ if(g.rep){tapSeq.n++;tapSeq.t=Date.now();const i=g.start,ks=cagesOf[i];let grp;
+  const full=(mode==='k'&&tapSeq.n===1)?fullColour(i):0;
+  if(full){grp=cellsOfFullColour(full);colHl=full}
+  else{colHl=0;const L=tapGroups(i);
+   // Non-multi: the cycle position survives the pause between separate double-taps on the same cell
+   // (the first tap of each new double-tap resets the selection to that one cell, so it can't be read from sel).
+   if(!multi&&L.length){if(tapSeq.n===1)tapSeq.i0=(dtCycle.cell===i&&dtCycle.len===L.length)?(dtCycle.idx+1)%L.length:0;
+    const ix=((tapSeq.i0||0)+tapSeq.n-1)%L.length;dtCycle={cell:i,idx:ix,len:L.length};grp=L[ix]}
+   else grp=L[Math.min(tapSeq.n-1,Math.max(0,L.length-1))]}
+  // Use tapSeq.base (selection before the first tap): the first tap of a double-tap may already have toggled/deselected the cell.
+  if(multi&&tapSeq.n===1&&tapSeq.base.has(i)){sel=new Set(tapSeq.base);for(const j of grp)sel.delete(j)}
+  else sel=new Set([...(multi?tapSeq.base:[]),...grp]);
+  renderSel();return}
+ tapSeq.t=Date.now();
+ if(g.already){renderSel();return}
+ if(editing&&etab==='cage'&&!g.add){const ks=cagesOf[g.start];if(ks.length){const k=ks[0];editCage=k;sel=new Set(P.cages[k].cells);sumBuf=P.cages[k].sum==null?'':String(P.cages[k].sum);renderLines();renderSel();renderControls();return}}
+ if(g.add){if(g.wasSel)sel.delete(g.start)}else if(g.wasOnly)sel.clear();
+ if(editing&&editCage>=0){editCage=-1;sumBuf='';renderLines();renderControls()}
+ renderSel()}
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>grid.addEventListener(t,endGP));
+// iOS: block pinch/double-tap zoom everywhere (Safari ignores user-scalable=no)
+grid.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+let lastTE=0;document.addEventListener('touchend',e=>{const now=Date.now();
+ if(now-lastTE<400&&!e.target.closest('textarea,input')){e.preventDefault();const b=e.target.closest('button,.combo,.arow,#infoTxt');if(b&&!b.disabled&&!b.dataset.lp){const inner=e.target.closest('.cpm');(inner||b).click()}}
+ lastTE=now},{passive:false});
+
+// ---------- Multi-select + select-by-colour ----------
+function setMulti(on){multi=on;const b=$('#bMulti');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
+$('#bMulti').onclick=()=>setMulti(!multi);
+let pickColour=false;
+function setPick(on){pickColour=on;$('#bPick').classList.toggle('on',on);const letter=mode==='l';$('#bPick').textContent=on?(letter?'Tap a letter…':'Tap a colour…'):(letter?'◎ Select letter':'◎ Select colour');pad.classList.toggle('picking',on)}
+$('#bPick').onclick=()=>setPick(!pickColour);
+// Tap the status line to drop the cell selection (number highlight stays). A quick second tap on a cell is a double-tap (cage/box), so this is the reliable way to get to 'no cell selected' without waiting for the double-tap window.
+$('#infoTxt').addEventListener('click',()=>{if(editing||!sel.size)return;sel.clear();renderSel()});
+const CNAMES=['red','orange','yellow','green','teal','blue','purple','pink','grey'];
+// v23: selects only cells that are fully this colour; cells with any part of it are highlighted.
+function selectColour(d){const full=cellsOfFullColour(d),any=P.col.some(o=>normCol(o).c.includes(d));
+ sel=new Set([...(multi?sel:[]),...full]);colHl=any?d:0;setPick(false);
+ if(!any)toast(`No ${CNAMES[d-1]} cells`);else if(!full.length)toast(`No cells fully ${CNAMES[d-1]} — partly ${CNAMES[d-1]} cells are highlighted`);renderSel()}
+function cellsOfLetter(ch){const h=[];if(!ch)return h;for(let i=0;i<81;i++)if(normLetters((P.lt||[])[i]).includes(ch))h.push(i);return h}
+function selectLetter(ch){const cells=cellsOfLetter(ch);sel=new Set([...(multi?sel:[]),...cells]);colHl=0;setPick(false);
+ if(!cells.length)toast(`No cells with ${ch}`);renderSel()}
+// long-press a colour key (Colour mode) = select all cells with that colour; in Letter mode, that letter.
+padBtns.forEach(b=>{let t=null;
+ b.addEventListener('pointerdown',()=>{delete b.dataset.lp;if(mode!=='k'&&mode!=='l')return;t=setTimeout(()=>{t=null;b.dataset.lp='1';if(mode==='l')selectLetter(LETTERS[+b.dataset.d-1]);else selectColour(+b.dataset.d)},500)});
+ const cancel=()=>{if(t){clearTimeout(t);t=null}};['pointerup','pointercancel','pointerleave'].forEach(x=>b.addEventListener(x,cancel));
+ b.addEventListener('contextmenu',e=>e.preventDefault())});
+
+// ---------- Controls ----------
+let lastMTap=0,lastMAlready=false;
+function mergeCornersToCentre(){const t=[...sel].filter(i=>!valAt(i)&&P.cn[i]);if(!t.length)return;
+ act(()=>{for(const i of t){P.mn[i]=[...new Set((P.mn[i]||'')+P.cn[i])].sort().join('');P.cn[i]=''}})}
+$$('.modes button').forEach(b=>b.onclick=()=>{
+ if(b.dataset.m==='m'){const now=Date.now(),already=mode==='m';
+  if(already&&lastMAlready&&now-lastMTap<TAP_MS&&sel.size&&!editing){mergeCornersToCentre();lastMTap=now;lastMAlready=true;return}
+  mode='m';if(mode!=='k'&&mode!=='l')setPick(false);renderControls();renderSel();lastMTap=now;lastMAlready=already;return}
+ if(b.dataset.m==='k'&&(mode==='k'||mode==='l')){mode=mode==='k'?'l':'k';setPick(false);lastMAlready=false;renderControls();renderSel();return}
+ lastMAlready=false;mode=b.dataset.m;if(mode!=='k'&&mode!=='l')setPick(false);renderControls();renderSel()});
+padBtns.forEach(b=>b.onclick=e=>{if(b.dataset.lp){delete b.dataset.lp;return}
+ if(mode==='k'&&pickColour){selectColour(+b.dataset.d);return}
+ if(mode==='l'&&pickColour){selectLetter(LETTERS[b.dataset.d-1]);return}
+ if(mode==='k'){pressColour(+b.dataset.d,!e.target.closest('.cpm.minus'),b);return}
+ if(mode==='l'){pressLetter(LETTERS[b.dataset.d-1],b);return}
+ pressDigit(+b.dataset.d,b)});
+$('#bErase').onclick=erase;$('#bTest').onclick=runTest;$('#bUndo').onclick=$('#eUndo').onclick=undo;$('#bRedo').onclick=$('#eRedo').onclick=redo;
+$('#bEdit').onclick=()=>setEditing(!editing);$('#bDone').onclick=()=>setEditing(false);
+function setEditing(on){editing=on;lastDotEdge=null;editCage=-1;editLine=-1;sumBuf='';if(on)sel.clear();render()}
+$('#bKNeg').onclick=()=>act(()=>{P.kropkiNeg=!P.kropkiNeg;P.solved=false});
+$('#bXVNeg').onclick=()=>act(()=>{const on=!(P.xvNegX&&P.xvNegV);P.xvNegX=on;P.xvNegV=on;P.solved=false});
+$$('.tabs button').forEach(b=>b.onclick=()=>{etab=b.dataset.t;lastDotEdge=null;editCage=-1;editLine=-1;sumBuf='';sel.clear();render()});
+$('#bThCreate').onclick=()=>{const cs=[...sel],why=thermoProblem(cs);if(why){nudge($('#bThCreate'));toast(cs.length<2?'Drag from the bulb to the tip first':why);return}
+ const k=editLine;act(()=>{if(k>=0)P.thermos[k].cells=cs;else P.thermos.push({cells:cs})});sel.clear();editLine=-1;render()};
+$('#bThDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.thermos.splice(k,1));editLine=-1;sel.clear();render()};
+$('#bThClear').onclick=()=>{sel.clear();editLine=-1;render()};
+$('#bArCreate').onclick=()=>{const cs=[...sel],why=arrowProblem(cs,arrowB);if(why){nudge($('#bArCreate'));toast(cs.length<=arrowB?'Tap the circle, then the shaft cells':why);return}
+ const k=editLine,b=arrowB;act(()=>{if(k>=0){const old=P.arrows[k],same=old.b===b&&old.cells.slice(0,b).every((c,i)=>c===cs[i]);P.arrows[k]={cells:cs,b,forks:same?(old.forks||[]):[],elim:old.elim||[]} }else P.arrows.push({cells:cs,b,forks:[],elim:[]});P.solved=false});sel.clear();editLine=-1;render()};
+$('#bArFork').onclick=()=>{if(editLine<0){nudge($('#bArFork'));toast('Select an arrow first, then tap the new shaft');return}
+ const a=P.arrows[editLine],b=a.b||1,circ=a.cells.slice(0,b);let sh=[...sel].filter(i=>!circ.includes(i));
+ if(!sh.length){nudge($('#bArFork'));toast('Tap the new shaft cells (the circle is already set)');return}
+ const why=arrowProblem({cells:[...circ,...sh],b,forks:a.forks||[]});if(why){nudge($('#bArFork'));toast(why);return}
+ act(()=>{a.forks=a.forks||[];a.forks.push(sh);P.solved=false});sel.clear();render()};
+$('#bWhCreate').onclick=()=>{const cs=[...sel],why=whisperProblem(cs);if(why){nudge($('#bWhCreate'));toast(cs.length<2?'Drag along the line first':why);return}
+ const k=editLine;act(()=>{if(k>=0)P.whispers[k].cells=cs;else P.whispers.push({cells:cs});P.solved=false});sel.clear();editLine=-1;render()};
+$('#bWhDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.whispers.splice(k,1));editLine=-1;sel.clear();render()};
+$('#bRbCreate').onclick=()=>{const cs=[...sel],why=renbanProblem(cs);if(why){nudge($('#bRbCreate'));toast(cs.length<2?'Drag along the line first':why);return}
+ const k=editLine;act(()=>{if(k>=0){P.renbans[k].cells=cs;P.renbans[k].elim=[]}else P.renbans.push({cells:cs,elim:[]});P.solved=false});sel.clear();editLine=-1;render()};
+$('#bRbDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.renbans.splice(k,1));editLine=-1;sel.clear();render()};
+$('#bRbClear').onclick=()=>{sel.clear();editLine=-1;render()};
+$('#bRslCreate').onclick=()=>{const cs=[...sel],why=rslProblem(cs);if(why){nudge($('#bRslCreate'));toast(cs.length<2?'Drag along the line first':why);return}
+ const k=editLine;act(()=>{if(k>=0)P.rsls[k].cells=cs;else P.rsls.push({cells:cs,elim:{},total:null});P.solved=false});sel.clear();editLine=-1;render()};
+$('#bRslDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.rsls.splice(k,1));editLine=-1;sel.clear();render()};
+$('#bRslClear').onclick=()=>{sel.clear();editLine=-1;render()};
+$('#bZpCreate').onclick=()=>{const cs=[...sel],why=zipperProblem(cs);if(why){nudge($('#bZpCreate'));toast(cs.length<2?'Drag along the line first':why);return}
+ const k=editLine;act(()=>{if(k>=0)P.zippers[k].cells=cs;else P.zippers.push({cells:cs,elim:{},total:null});P.solved=false});sel.clear();editLine=-1;render()};
+$('#bZpDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.zippers.splice(k,1));editLine=-1;sel.clear();render()};
+$('#bZpClear').onclick=()=>{sel.clear();editLine=-1;render()};
+$('#bPalCreate').onclick=()=>{const cs=[...sel],why=palindromeProblem(cs);if(why){nudge($('#bPalCreate'));toast(cs.length<2?'Drag along the line first':why);return}
+ const k=editLine;act(()=>{if(k>=0)P.palindromes[k].cells=cs;else P.palindromes.push({cells:cs});P.solved=false});sel.clear();editLine=-1;render()};
+if($('#bPalDel'))$('#bPalDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.palindromes.splice(k,1));editLine=-1;sel.clear();render()};
+if($('#bPalClear'))$('#bPalClear').onclick=()=>{sel.clear();editLine=-1;render()};
+
+$('#bWhClear').onclick=()=>{sel.clear();editLine=-1;render()};
+$('#bArDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.arrows.splice(k,1));editLine=-1;sel.clear();render()};
+$('#bArClear').onclick=()=>{sel.clear();editLine=-1;arrowB=1;render()};
+$('#bArB').onclick=()=>{arrowB=arrowB%3+1;renderArrows();renderSel();renderControls()};
+sumPad.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset.s;
+ if(s==='bk')sumBuf=sumBuf.slice(0,-1);else if(sumBuf.length<2&&!(sumBuf===''&&s==='0'))sumBuf+=s;else nudge(b);renderControls()});
+$('#bCreate').onclick=()=>{const n=+sumBuf;if(!sel.size||!n||n>45){nudge($('#bCreate'));toast(!sel.size?'Select cells first':'Enter a sum (1–45)');return}
+ const cellsSel=[...sel].sort((a,b)=>a-b);
+ act(()=>{if(editCage>=0){const c=P.cages[editCage];c.sum=n;if(c.cells.join()!==cellsSel.join()){c.cells=cellsSel;c.elim=[]}}else P.cages.push({sum:n,cells:cellsSel,elim:[]});P.cages.sort((a,b)=>a.cells[0]-b.cells[0])});
+ sel.clear();sumBuf='';editCage=-1;render()};
+$('#bDelCage').onclick=()=>{if(editCage<0)return;const k=editCage;act(()=>P.cages.splice(k,1));editCage=-1;sel.clear();sumBuf='';render()};
+givPad.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.g;if(!sel.size){nudge(b);return}
+ act(()=>{const all=d&&[...sel].every(i=>P.givens[i]===d);for(const i of sel){P.givens[i]=all?0:d;P.v[i]=0}P.solved=false})});
+
+// ---------- Cage-sum calculator ----------
+// Σ panes: one brief line, with deeper explanation behind a "More…" toggle (collapsed every time a pane opens).
+function mechHTML(brief,more){return `<p class="mech">${brief}${more?' <button type="button" class="moreb" aria-expanded="false">More…</button>':''}</p>${more?`<div class="mechmore hidden">${more}</div>`:''}`}
+$('#mbox').addEventListener('click',e=>{const b=e.target.closest('.moreb');if(!b)return;const m=$('#mbox').querySelector('.mechmore');if(!m)return;
+ const open=m.classList.toggle('hidden')===false;b.textContent=open?'Less':'More…';b.setAttribute('aria-expanded',open?'true':'false')});
+// A total / circle value is crossed out automatically only when that digit is already placed elsewhere in the SAME BOX as the
+// relevant cell. Row and column digits outside the box are never used, and sum sets are never crossed out automatically.
+function boxHas(i,d){for(const j of BOXCELLS(i))if(j!==i&&valAt(j)===d)return true;return false}
+function combos(n,sum){const out=[];(function rec(start,left,acc,s){if(left===0){if(s===sum)out.push(acc.join(''));return}for(let d=start;d<=9;d++){if(s+d>sum)break;rec(d+1,left-1,[...acc,d],s+d)}})(1,n,[],0);return out}
+// spec: {cells, sum (null = unknown), editable, elim(), toggle(x), setSum(n), allow?(combo)}
+function openCalc(spec){
+ const n=spec.cells.length;
+ const ok=()=>true; // sum sets are never crossed out automatically; the player crosses them out
+ const step=!!spec.step&&spec.editable;
+ const title=step?`<h2 class="ch rsltot"><span class="rslttl">SUM</span><div class="rslstep"><div class="rslrow"><button type="button" class="step hidden" id="cSumDn" aria-label="Lower total">◀</button><input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?"><button type="button" class="step hidden" id="cSumUp" aria-label="Higher total">▶</button></div></div></h2>`:`<h2 class="ch">SUM: ${spec.editable?`<input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${spec.sum||''}" placeholder="?">`:spec.sum}</h2>`;
+ $('#mbox').innerHTML=`${title}${mechHTML(spec.blurb||'',spec.more||'')}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a combination to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ const syncStep=()=>{if(!step)return;const on=spec.sum!=null;const dn=$('#cSumDn'),up=$('#cSumUp');if(dn)dn.classList.toggle('hidden',!on);if(up)up.classList.toggle('hidden',!on)};
+ const draw=()=>{const sum=spec.sum,list=sum?combos(n,sum):[],el=spec.elim(),inp=$('#cSum');
+  if(inp&&inp.value!==(sum==null?'':String(sum)))inp.value=sum==null?'':String(sum);
+  const live=list.filter(x=>!el.includes(x)&&ok(x)).length;
+  $('#cMeta').textContent=`${n} cell${n>1?'s':''}`+(sum?` · ${list.length} combination${list.length===1?'':'s'}${list.length?` · ${live} still possible`:''}`:'');
+  const cols=list.length<=5||n>=7?1:list.length<=10||n>=6?2:3;
+  $('#cList').className='clist c'+cols;
+  $('#cList').innerHTML=!sum?'<p class="muted">Enter the sum to see combinations.</p>':list.length?list.map(x=>`<button class="combo${el.includes(x)?' off':''}${ok(x)?'':' imp'}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`).join(''):'<p class="err">No combination of different digits makes this sum.</p>';
+  syncStep()};
+ const change=fn=>{const before=snap();fn();undoS.push(before);redoS=[];save();draw();renderSel();renderControls()};
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ const inp=$('#cSum');if(inp)inp.addEventListener('input',()=>{const v=parseInt(inp.value);const nv=v>=1&&v<=45?v:null;if(nv===spec.sum)return;change(()=>spec.setSum(nv))});
+ if(step){$('#cSumDn').onclick=()=>{if(spec.sum==null||spec.sum<=1)return;change(()=>spec.setSum(spec.sum-1))};$('#cSumUp').onclick=()=>{if(spec.sum==null||spec.sum>=45)return;change(()=>spec.setSum(spec.sum+1))}}
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;change(()=>spec.toggle(b.dataset.x))}}
+function openCalculator(k){const c=P.cages[k];if(!c)return;
+ if(c.sum==null){openParityLike('CAGE',`Digits in this cage <b>don't repeat</b>. No total is given.`,c.cells.map(RC).join(' · '));return}
+ openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.',more:'Every set of different digits that makes the total is listed. Tap a set to cross it out (tap again to restore); crossings are saved with the puzzle. Nothing is crossed out for you.'})}
+function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derived,
+ blurb:G.derived?'The box\'s leftover cells make 45 minus the cages inside it.':'The box\'s leftover cells. Type their sum above.',
+ more:G.derived?'Every row, column and box sums to <b>45</b>. These cells are what is left of the box after the cages that stay inside it, so their sum is 45 minus those cage totals.':'A cage crosses this box, so the sum of these leftover cells can\'t be worked out for you. Type it above to list the combinations; tap one to cross it out.',
+ elim:()=>{const g=P.groups[G.key];return g&&g.cells===G.ck&&g.dsum===G.dsum?g.elim:[]},
+ toggle:x=>{const g=ensureGroup(P,G);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
+ setSum:nv=>{const g=ensureGroup(P,G);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
+function openLineCalc(L){const spec={cells:L.cells,sum:L.sum,editable:!L.derived,step:!L.derived,
+ blurb:L.derived?'A whole row, column or box sums to <b>45</b>.':'Type a sum for these cells to list the combinations.',
+ more:L.derived?'':(L.cage?'These cells are part of a cage. The sum you type is used as the Total only when you select this exact set again.':'The sum you type is used as the Total only when you select this exact set again.'),
+ elim:()=>{const g=P.lineSums&&P.lineSums[L.ck];return (g&&g.elim)||[]},
+ toggle:x=>{const g=ensureLine(L);g.elim.includes(x)?g.elim.splice(g.elim.indexOf(x),1):g.elim.push(x)},
+ setSum:nv=>{const g=ensureLine(L);if(g.sum!==nv){g.sum=nv;g.elim=[]}spec.sum=nv}};openCalc(spec)}
+// Thermo sheet: each cell's possible range from its position (bulb of n cells: 1..10-n), narrowed by
+// digits already placed on the thermo (each step up needs at least +1).
+function thermoRanges(t){const cs=t.cells,n=cs.length,lo=[],hi=[];
+ for(let k=0;k<n;k++){lo[k]=k+1;hi[k]=9-(n-1-k);const v=valAt(cs[k]);if(v){lo[k]=Math.max(lo[k],v);hi[k]=Math.min(hi[k],v)}}
+ for(let k=1;k<n;k++)lo[k]=Math.max(lo[k],lo[k-1]+1);
+ for(let k=n-2;k>=0;k--)hi[k]=Math.min(hi[k],hi[k+1]-1);
+ return cs.map((i,k)=>({i,lo:lo[k],hi:hi[k],v:valAt(i)}))}
+function openThermoCalc(k){const t=P.thermos[k];if(!t)return;const rs=thermoRanges(t),bad=rs.some(r=>r.lo>r.hi);
+ const row=(r,k)=>`<div class="trow${r.lo>r.hi?' tbad':''}"><span class="tpos">${k===0?'Bulb':k===rs.length-1?'Tip':'Cell '+(k+1)}</span><span class="tcell">${RC(r.i)}</span><span class="trng">${r.v?`<b>${r.v}</b> placed`:r.lo>r.hi?'no digit fits':r.lo===r.hi?`must be <b>${r.lo}</b>`:`<b>${r.lo}–${r.hi}</b>`}</span></div>`;
+ $('#mbox').innerHTML=`<h2>THERMO</h2>${mechHTML('Digits <b>strictly increase</b> from the bulb to the tip.','Each cell\'s range comes from the thermo\'s length and the digits already placed on it. Digits that break the order turn red.')}<div class="muted">${rs.length} cells</div><div class="tlist">${rs.map(row).join('')}</div>
+ ${bad?'<p class="muted cnote"><b style="color:#b91c1c">Placed digits break the thermo.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ showModal({pinTop:true});$('#mClose').onclick=closeModal}
+$('#bCalc').onclick=()=>{const T=calcTarget();if(!T)return;if(T.type==='thermo'){openThermoCalc(T.k);return}if(T.type==='arrow'){openArrowCalc(T.k);return}if(T.type==='whisper'){openWhisperCalc(T.k);return}if(T.type==='renban'){openRenbanCalc(T.k);return}if(T.type==='palindrome'){openPalindromeCalc(T.k);return}if(T.type==='rsl'){openRslCalc(T.k);return}if(T.type==='zipper'){openZipperCalc(T.k);return}if(T.type==='kropki'){openKropkiCalc(T.k);return}if(T.type==='xv'){openXvCalc(T.k);return}if(T.type==='odd'||T.type==='even'){openParityCalc(T);return}if(T.type==='cage')openCalculator(T.k);else if(T.type==='group')openGroupCalc(T.G);else openLineCalc(T.L)};
+// ARROW sheet: for each circle value, the shaft digit sets that make it. Every cell may hold 1–9 (placed digits and
+// row/column peers are NOT used to prune); shaft cells that see each other (row/column/box/cage) must differ, others may
+// repeat. The only automatic crossing is a circle value already placed in the circle's own box (see openArrowCalc).
+function sees(a,b){return a!==b&&(ROW(a)===ROW(b)||COL(a)===COL(b)||BOX(a)===BOX(b)||cagesOf[a].some(k=>cagesOf[b].includes(k)))}
+function arrowOptions(a){const b=a.b||1,shafts=arrowShafts(a),cs=[...a.cells.slice(0,b),...shafts.flat()],n=cs.length;
+ const cand=cs.map(()=>[1,2,3,4,5,6,7,8,9]);
+ const S=cs.map((i,x)=>cs.map((j,y)=>y<x&&sees(i,j)).map((f,y)=>f?y:-1).filter(y=>y>=0));
+ const ends=[];let p=b;for(const sh of shafts){p+=sh.length;ends.push(p)}
+ const res=new Map(),asg=Array(n);let nodes=0,capped=false;
+ const minFrom=(k,end)=>{let m=0;for(let x=k;x<end;x++)m+=Math.min(...cand[x]);return m};
+ const maxFrom=(k,end)=>{let m=0;for(let x=k;x<end;x++)m+=Math.max(...cand[x]);return m};
+ const keyOf=()=>ends.map((end,s)=>{const start=s?ends[s-1]:b;return asg.slice(start,end).slice().sort((p,q)=>p-q).join('+')}).join('|');
+ (function rec(k,circle,sum,end){if(capped)return;if(++nodes>400000){capped=true;return}
+  if(k<b){for(const d of cand[k]){if(S[k].some(y=>asg[y]===d))continue;asg[k]=d;rec(k+1,circle*10+d,0,ends[0])}return}
+  if(sum+minFrom(k,end)>circle||sum+maxFrom(k,end)<circle)return;
+  for(const d of cand[k]){if(S[k].some(y=>asg[y]===d))continue;asg[k]=d;const nsum=sum+d;
+   if(k+1===end){if(nsum!==circle)continue;if(end===n){if(!res.has(circle))res.set(circle,new Set());res.get(circle).add(keyOf())}else rec(k+1,circle,0,ends[ends.indexOf(end)+1])}
+   else rec(k+1,circle,nsum,end)}})(0,0,0,ends[0]||n);
+ return {res,capped}}
+// Crossings are manual and stored per arrow in a.elim: "9" = the whole circle value 9 crossed out,
+// "9:1+2+6" = just that shaft set. Keyed by value + digits, so they survive placed digits changing the list.
+// The one automatic crossing: a circle value whose digit is already placed (in another cell) in the circle cell's own box.
+function openArrowCalc(k){const a=P.arrows[k];if(!a)return;const b=a.b||1,shN=arrowShafts(a).reduce((n,s)=>n+s.length,0),nFork=arrowShafts(a).length,{res,capped}=arrowOptions(a);
+ a.elim=a.elim||[];const vals=[...res.keys()].sort((x,y)=>x-y),MAXC=8,open=new Set();
+ const parts=s=>s.split('|').map(x=>x.split('+').map(Number));const lists=new Map(vals.map(v=>[v,[...res.get(v)].sort((p,q)=>{const P2=parts(p),Q=parts(q);for(let i=0;i<Math.max(P2.length,Q.length);i++){const A=P2[i]||[],B=Q[i]||[];for(let x=0;x<Math.max(A.length,B.length);x++)if((A[x]||0)!==(B[x]||0))return (A[x]||0)-(B[x]||0)}return 0})]));
+ const E=()=>P.arrows[k].elim||(P.arrows[k].elim=[]);
+ const autoOff=v=>[...String(v)].some((ch,x)=>a.cells[x]!=null&&boxHas(a.cells[x],+ch));
+ const comboOff=(v,c)=>E().includes(String(v))||E().includes(v+':'+c);
+ const valOff=v=>E().includes(String(v))||lists.get(v).every(c=>E().includes(v+':'+c));
+ const row=v=>{const L=lists.get(v),show=open.has(v)?L:L.slice(0,MAXC),au=autoOff(v),off=au||valOff(v);
+  return `<div class="arow${off?' off':''}${au?' auto':''}" data-v="${v}"><button class="av" data-v="${v}">${v}</button><span class="ac">${show.map(x=>`<button class="acb${comboOff(v,x)?' off':''}" data-v="${v}" data-c="${x}">${x}</button>`).join('')}${L.length>show.length?`<button class="more" data-more="${v}">+${L.length-show.length} more</button>`:''}</span></div>`};
+ const draw=()=>{const live=vals.filter(v=>!valOff(v)&&!autoOff(v));$('#aList').innerHTML=vals.length?vals.map(row).join(''):'<div class="trow tbad">No circle value is possible.</div>';
+  $('#aMeta').textContent=`${b>1?`${b}-cell circle (${b}-digit number)`:'Circle'} ${a.cells.slice(0,b).map(RC).join(' ')} · ${nFork>1?`${nFork} shafts, `:''}shaft ${shN} cell${shN>1?'s':''}`+(vals.length?` · ${live.length} of ${vals.length} values left`:'')};
+ const change=fn=>{const before=snap();fn(P.arrows[k]);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
+ $('#mbox').innerHTML=`<h2>ARROW</h2>${mechHTML(`The shaft digits <b>add up to the circle</b>${nFork>1?', each shaft on its own':''}.`,`Each row is a circle value followed by the shaft digit sets that make it${nFork>1?' (one set per shaft, shafts separated by |)':''}. Tap a value to cross out its whole row, or one set to cross out just that set; tap again to restore.<br>A circle value is crossed out for you only when that digit is already placed in the circle's box. Nothing else is crossed out automatically.<br>Shaft digits can repeat unless the cells share a row, column, box or cage.${b>1?' A multi-cell circle is read as a number, left to right.':''}`)}<div class="muted" id="aMeta"></div><div class="tlist" id="aList"></div>
+ ${capped?'<p class="muted cnote"><b>Too many options to list them all.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ $('#aList').onclick=e=>{const t=e.target.closest('button,.arow');if(!t)return;
+  if(t.closest('.arow.auto'))return; // crossed out automatically (digit already in the circle's box)
+  if(t.dataset.more){open.add(+t.dataset.more);draw();return}
+  const v=+t.dataset.v,c=t.dataset.c,V=String(v),pre=V+':';
+  if(c)change(a2=>{const el=a2.elim||(a2.elim=[]);
+    if(el.includes(V)){a2.elim=el.filter(x=>x!==V&&!x.startsWith(pre));for(const o of lists.get(v))if(o!==c)a2.elim.push(pre+o)} // whole value crossed: restore just this set
+    else{const key=pre+c,ix=el.indexOf(key);ix>=0?el.splice(ix,1):el.push(key)}});
+  else change(a2=>{const el=a2.elim||[];const was=valOff(v);a2.elim=el.filter(x=>x!==V&&!x.startsWith(pre));if(!was)a2.elim.push(V)})}}
+// WHISPER sheet: each cell's possible digits from the line alone (1–4 or 6–9, never 5), narrowed by
+// digits already placed on the line and passed along it (each neighbour must be ≥5 away). Read-only.
+function whisperOptions(w){const cs=w.cells,n=cs.length;const D=cs.map(i=>{const v=valAt(i);return v?new Set([v]):new Set([1,2,3,4,6,7,8,9])});
+ let ch=true,guard=0;
+ while(ch&&guard++<60){ch=false;for(let k=0;k<n;k++){for(const j of [k-1,k+1]){if(j<0||j>=n)continue;for(const d of [...D[k]])if(![...D[j]].some(e=>Math.abs(e-d)>=WGAP)){D[k].delete(d);ch=true}}
+  for(let j=0;j<n;j++)if(j!==k&&cs[j]===cs[k])for(const d of [...D[k]])if(!D[j].has(d)){D[k].delete(d);ch=true}}}
+ return cs.map((i,k)=>({i,d:[...D[k]].sort((a,b)=>a-b),v:valAt(i)}))}
+function openWhisperCalc(k){const w=P.whispers[k];if(!w)return;const rs=whisperOptions(w),bad=rs.some(r=>!r.d.length);
+ const row=(r,k)=>`<div class="trow wrow${r.d.length?'':' tbad'}"><span class="tpos">${k+1}</span><span class="tcell">${RC(r.i)}</span><span class="trng">${r.v?`<b>${r.v}</b> placed`:r.d.length?r.d.join(' '):'no digit fits'}</span></div>`;
+ $('#mbox').innerHTML=`<h2>WHISPER</h2>${mechHTML('Neighbouring digits on a whisper <b>differ by at least 5</b>.','Possible digits come from the line alone, narrowed by digits already placed on it. 5 can never go on a whisper; 4 needs a 9 next to it and 6 needs a 1. Digits can repeat on the line if sudoku rules allow.')}<div class="muted">${rs.length} cells</div><div class="tlist">${rs.map(row).join('')}</div>
+ ${bad?'<p class="muted cnote"><b style="color:#b91c1c">Placed digits break the whisper.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ showModal({pinTop:true});$('#mClose').onclick=closeModal}
+function rslFitsCombo(seg,combo){const placed=seg.map(valAt).filter(Boolean).map(String);if(placed.length>combo.length)return false;const left=[...combo];for(const d of placed){const i=left.indexOf(d);if(i<0)return false;left.splice(i,1)}return true}
+// Stepper range for a region-sum line: only segment *sizes*, not placed digits.
+// min = the largest segment's 1+2+…+n; max = the smallest segment's n+(n+1)+…+(9).
+function rslSizeRange(segs){if(!segs.length)return {lo:0,hi:0,ok:false};
+ const lo=Math.max(...segs.map(s=>minSum(s.length))),hi=Math.min(...segs.map(s=>maxSum(s.length)));
+ return {lo,hi,ok:lo<=hi&&lo>0}}
+function openRslCalc(k){const r=P.rsls[k];if(!r)return;r.elim=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};for(const sm of Object.keys(r.elim))if(Array.isArray(r.elim[sm]))r.elim[sm]={};const segs=rslSegments(r.cells),rs=segs.map(rslRange);
+ const lo=rs.length?Math.max(...rs.map(x=>x.lo)):0,hi=rs.length?Math.min(...rs.map(x=>x.hi)):0,bad=lo>hi;
+  const common=bad?'no common sum works':lo===hi?`common sum is <b>${lo}</b>`:`common sum ${lo}–${hi}`;
+ const elimOf=(sm,si)=>{const slot=r.elim[sm]=r.elim[sm]&&!Array.isArray(r.elim[sm])?r.elim[sm]:{};slot[si]=slot[si]||[];return slot[si]};
+ const size=rslSizeRange(segs);
+ const syncStep=()=>{const rng=$('#cRange'),dn=$('#cSumDn'),up=$('#cSumUp'),t=r.total;
+  if(rng)rng.textContent=size.ok?`range ${size.lo}–${size.hi}`:(segs.length?'no possible total':'');
+  if(dn)dn.disabled=!size.ok||(t!=null&&t<=size.lo);
+  if(up)up.disabled=!size.ok||(t!=null&&t>=size.hi)};
+ const draw=()=>{const sum=r.total,inp=$('#cSum');if(inp&&inp.value!==(sum==null?'':String(sum)))inp.value=sum==null?'':String(sum);
+  $('#cMeta').innerHTML=`${r.cells.length} cells · ${segs.length} segment${segs.length>1?'s':''} · ${common}`;
+  syncStep();
+  let html='';
+  segs.forEach((seg,i)=>{const n=seg.length,rng=rs[i],list=sum?combos(n,sum):[];
+   const placed=seg.map(valAt).filter(Boolean);
+   html+=`<div class="rslseg"><b>Seg ${i+1}</b> · ${n} cell${n>1?'s':''} · ${seg.map(RC).join(' ')} · ${rng.full?`sum <b>${rng.sum}</b>`:rng.lo===rng.hi?`must sum to <b>${rng.lo}</b>`:`${rng.lo}–${rng.hi}`}${placed.length?` · placed ${placed.join(',')}`:''}</div>`;
+   if(!sum){html+='<p class="muted">Enter the common sum to see combinations.</p>';return}
+   if(!list.length){html+=`<p class="rslimp">No ${n}-cell set of different digits makes ${sum} (range ${minSum(n)}–${maxSum(n)}).</p>`;return}
+   const el=elimOf(String(sum),i),cols=list.length<=5||n>=7?1:list.length<=10||n>=6?2:3;
+   html+=`<div class="clist c${cols}">`+list.map(x=>{const fit=true,off=el.includes(x);return `<button class="combo${off?' off':''}${fit?'':' imp'}" data-seg="${i}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
+  $('#cList').innerHTML=html};
+ const change=fn=>{const before=snap();fn();if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
+ $('#mbox').innerHTML=`<h2 class="ch rsltot"><span class="rslttl">REGION SUM</span><div class="rslstep"><div class="rslrow"><button type="button" class="step" id="cSumDn" aria-label="Lower total">◀</button><input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${r.total||''}" placeholder="?"><button type="button" class="step" id="cSumUp" aria-label="Higher total">▶</button></div><div class="rslrange" id="cRange"></div></div></h2>${mechHTML('Each box segment of the line has the <b>same sum</b>.','Box borders split the line into segments. Use the arrows to step the common sum, or tap the box to type it. Each segment then lists the sets of different digits that make that sum. Tap a set to cross it out (tap again to restore); crossings are independent per segment and remembered per sum. Nothing is crossed out automatically; a total a segment\'s cell count can\'t make is flagged.')}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a set to cross it out; tap again to restore.${bad?' <b style="color:#b91c1c">Placed digits break the region-sum line.</b>':''}</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ $('#cSum').addEventListener('input',()=>{const v=parseInt($('#cSum').value);const nv=v>=1&&v<=45?v:null;if(nv===r.total)return;change(()=>{r.total=nv})});
+ $('#cSumDn').onclick=()=>{if(!size.ok)return;const nv=r.total==null?size.lo:r.total-1;if(nv<size.lo||(r.total!=null&&nv===r.total))return;change(()=>{r.total=nv})};
+ $('#cSumUp').onclick=()=>{if(!size.ok)return;const nv=r.total==null?size.hi:r.total+1;if(nv>size.hi||(r.total!=null&&nv===r.total))return;change(()=>{r.total=nv})};
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b||b.classList.contains('imp'))return;const sum=r.total;if(!sum)return;const i=+b.dataset.seg,x=b.dataset.x,el=elimOf(String(sum),i);change(()=>{const ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x)})}}
+
+// RENBAN sheet (v26): every run of consecutive digits the line's length allows (length 3: 123 … 789).
+// Grey = a digit placed on the line itself isn't in the run (row/column/box digits are not used). Tap a run to
+// cross it out (stored in r.elim, like the arrow sheet; tap again to restore). Never crosses anything out by itself.
+function renbanRuns(r){const cs=r.cells,n=cs.length,out=[];if(n<1||n>9)return out;
+ const cand=cs.map(i=>{const v=valAt(i);return new Set(v?[v]:[1,2,3,4,5,6,7,8,9])});
+ const placed=cs.map(valAt).filter(Boolean);
+ for(let a=1;a+n-1<=9;a++){const run=[];for(let d=a;d<a+n;d++)run.push(d);const key=run.join('');
+  let ok=placed.every(d=>run.includes(d))&&new Set(placed).size===placed.length;
+  if(ok){const mt=Array(10).fill(-1);const tryC=(k,seen)=>{for(const d of run){if(!cand[k].has(d)||seen.has(d))continue;seen.add(d);if(mt[d]<0||tryC(mt[d],seen)){mt[d]=k;return true}}return false};
+   for(let k=0;k<n&&ok;k++)ok=tryC(k,new Set())}
+  out.push({key,run,ok})}
+ return out}
+function openZipperCalc(k){const z=P.zippers[k];if(!z)return;z.elim=z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{};for(const sm of Object.keys(z.elim))if(Array.isArray(z.elim[sm]))z.elim[sm]={};const cs=z.cells,pairs=zipperPairs(cs),mid=zipperMid(cs),size=zipperSizeRange(cs);
+ const elimOf=(sm,pi)=>{const slot=z.elim[sm]=z.elim[sm]&&!Array.isArray(z.elim[sm])?z.elim[sm]:{};slot[pi]=slot[pi]||[];return slot[pi]};
+ const syncStep=()=>{const rng=$('#cRange'),dn=$('#cSumDn'),up=$('#cSumUp'),tot=z.total;
+  if(rng)rng.textContent=size.ok?`range ${size.lo}–${size.hi}`:(cs.length?'no possible total':'');
+  if(dn)dn.disabled=!size.ok||(tot!=null&&tot<=size.lo);
+  if(up)up.disabled=!size.ok||(tot!=null&&tot>=size.hi)};
+ const pairCombos=T=>{const out=[];for(let a=1;a<=9;a++){const b=T-a;if(b>=1&&b<=9&&a<=b)out.push(''+a+b)}return out};
+ const draw=()=>{const sum=z.total,inp=$('#cSum');if(inp&&inp.value!==(sum==null?'':String(sum)))inp.value=sum==null?'':String(sum);
+  const midTxt=mid==null?'even length, no centre cell':`centre ${RC(mid)}`;
+  $('#cMeta').innerHTML=`${cs.length} cells · ${pairs.length} pair${pairs.length!==1?'s':''} · ${midTxt}`;
+  syncStep();
+  let html='';
+  if(!sum){html='<p class="muted cnote">Enter the common total to see pair combinations.</p>'}
+  else{
+   const list=pairCombos(sum);
+   pairs.forEach((pr,i)=>{const [a,b]=pr,va=valAt(a),vb=valAt(b),el=elimOf(String(sum),i);
+    html+=`<div class="muted" style="margin:10px 0 4px"><b>Pair ${i+1}</b> · ${RC(a)} + ${RC(b)}${va||vb?` · placed ${va||'?'}+${vb||'?'}`:''}</div>`;
+    html+=`<div class="clist c${Math.min(list.length,6)||1}">`+list.map(x=>{const off=el.includes(x);return `<button class="combo${off?' off':''}" data-pair="${i}" data-x="${x}">${[...x].map(d=>`<span>${d}</span>`).join('')}</button>`}).join('')+'</div>'});
+  }
+  $('#cList').innerHTML=html};
+ const change=fn=>{const before=snap();fn();if(snap()!==before){undoS.push(before);redoS=[];save()}draw()};
+ const brief=mid==null?'Pairs of cells the same distance from the centre of this line sum to the <b>same total</b>.':'Pairs of cells the same distance from the centre sum to the <b>centre digit</b>.';
+ const more='A zipper line is read from one end to the other. Each pair of cells equally far from the middle adds to the same total; on an odd-length line that total is the centre cell. Use the arrows to step the total, or tap the box to type it. Each pair then lists the digit combinations that make that total (including same-digit pairs such as 4 4, which are allowed when the two cells are in different boxes). Tap a set to cross it out on that pair only (tap again to restore); crossings are independent per pair and remembered per total. Nothing is crossed out automatically.';
+ $('#mbox').innerHTML=`<h2 class="ch rsltot"><span class="rslttl">ZIPPER</span><div class="rslstep"><div class="rslrow"><button type="button" class="step" id="cSumDn" aria-label="Lower total">◀</button><input id="cSum" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${z.total||''}" placeholder="?"><button type="button" class="step" id="cSumUp" aria-label="Higher total">▶</button></div><div class="rslrange" id="cRange"></div></div></h2>${mechHTML(brief,more)}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a set to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ $('#cSum').addEventListener('input',()=>{const v=parseInt($('#cSum').value);const nv=v>=1&&v<=18?v:null;if(nv===z.total)return;change(()=>{z.total=nv})});
+ $('#cSumDn').onclick=()=>{if(!size.ok)return;const nv=z.total==null?size.lo:z.total-1;if(nv<size.lo||(z.total!=null&&nv===z.total))return;change(()=>{z.total=nv})};
+ $('#cSumUp').onclick=()=>{if(!size.ok)return;const nv=z.total==null?size.hi:z.total+1;if(nv>size.hi||(z.total!=null&&nv===z.total))return;change(()=>{z.total=nv})};
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const sum=z.total;if(!sum)return;const i=+b.dataset.pair,x=b.dataset.x,el=elimOf(String(sum),i);change(()=>{const ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x)})}}
+
+function openPalindromeCalc(k){const pl=P.palindromes[k];if(!pl)return;const cs=pl.cells,pairs=palindromePairs(cs),mid=cs.length%2?cs[(cs.length-1)/2]:null,rk=rslTwinOfPal(cs);
+ const draw=()=>{
+  $('#cMeta').innerHTML=`${cs.length} cells · ${pairs.length} pair${pairs.length!==1?'s':''}${mid==null?'':` · centre ${RC(mid)}`}`;
+  let html='';
+  pairs.forEach((pr,i)=>{const [a,b]=pr,va=valAt(a),vb=valAt(b),miss=va&&vb&&va!==vb;
+   html+=`<div class="muted" style="margin:10px 0 4px"><b>Pair ${i+1}</b> · ${RC(a)} = ${RC(b)}${va||vb?` · placed ${va||'?'} / ${vb||'?'}`:''}${miss?' <b style="color:#b91c1c">mismatch</b>':''}</div>`});
+  if(mid!=null){const mv=valAt(mid);html+=`<div class="muted" style="margin:10px 0 4px"><b>Centre</b> · ${RC(mid)}${mv?` · ${mv}`:''}</div>`}
+  $('#cList').innerHTML=html||'<p class="muted">No pairs on this line.</p>'};
+ const brief='Digits on this line read the <b>same forwards and backwards</b>.';
+ const more='Each pair of cells the same distance from the ends must be equal. An odd-length line has a free centre cell that is not part of a pair. Nothing is crossed out automatically.';
+ const rslBtn=rk>=0?'<div class="r" style="margin-top:8px"><button class="btn sec" id="cOpenRsl">Also a region-sum line — open Σ</button></div>':'';
+ $('#mbox').innerHTML=`<h2>PALINDROME</h2>${mechHTML(brief,more)}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Pairs must match. There are no combinations to cross out.</p>${rslBtn}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ if($('#cOpenRsl'))$('#cOpenRsl').onclick=()=>{closeModal();openRslCalc(rk)}}
+function openRenbanCalc(k){const r=P.renbans[k];if(!r)return;r.elim=r.elim||[];const n=r.cells.length;
+ const E=()=>P.renbans[k].elim||(P.renbans[k].elim=[]);
+ $('#mbox').innerHTML=`<h2>RENBAN</h2>${mechHTML('A renban holds a <b>consecutive set</b> of digits, in any order.','Every run of '+n+' consecutive digits is listed. Digits can\'t repeat on a renban. Tap a run to cross it out (tap again to restore). Grey = a digit already placed on the line isn\'t in that run.')}<div class="muted" id="cMeta"></div><div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
+ <p class="muted cnote">Tap a run to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ const draw=()=>{const runs=renbanRuns(P.renbans[k]),el=E(),live=runs.filter(x=>x.ok&&!el.includes(x.key));
+  $('#cMeta').textContent=`${n} cells · ${runs.length} possible run${runs.length===1?'':'s'} · ${live.length} still possible`;
+  const cols=runs.length<=5||n>=7?1:runs.length<=10||n>=6?2:3;$('#cList').className='clist c'+cols;
+  $('#cList').innerHTML=runs.map(x=>`<button class="combo${el.includes(x.key)?' off':''}${x.ok?'':' imp'}" data-x="${x.key}">${x.run.map(d=>`<span>${d}</span>`).join('')}</button>`).join('')||'<p class="err">Too long for a renban.</p>';
+  const must=live.length?[1,2,3,4,5,6,7,8,9].filter(d=>live.every(x=>x.run.includes(d))):[];
+  $('#rbMust').innerHTML=!live.length?'<b style="color:#b91c1c">No run left.</b>':must.length?`Always on the line: <b>${must.join(' ')}</b>`:'No digit is on every remaining run yet.'};
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();const el=E(),x=b.dataset.x,ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()}}
+// KROPKI sheet (v27): the unordered digit pairs a dot allows. Grey = impossible with the digits placed in the two
+// cells (row/column/box digits are not used). Tap a pair to cross it out (d.elim, saved, undoable); never crosses
+// anything out by itself.
+const KPAIRS={w:['12','23','34','45','56','67','78','89'],b:['12','24','36','48']};
+function kropkiPairs(d){const cand=[d.a,d.b].map(i=>{const v=valAt(i);return new Set(v?[v]:[1,2,3,4,5,6,7,8,9])});
+ return KPAIRS[d.t].map(key=>{const x=+key[0],y=+key[1];return {key,ok:(cand[0].has(x)&&cand[1].has(y))||(cand[0].has(y)&&cand[1].has(x))}})}
+function openKropkiCalc(k){const d=P.kropki[k];if(!d)return;d.elim=d.elim||[];const E=()=>P.kropki[k].elim||(P.kropki[k].elim=[]);
+ const white=d.t==='w';
+ $('#mbox').innerHTML=`<h2>${white?'WHITE':'BLACK'} DOT</h2><div class="muted" id="cMeta"></div>${mechHTML(white?'The two digits are <b>consecutive</b>.':'One digit is <b>double</b> the other.',`Pairs work in either order. Tap a pair to cross it out (tap again to restore). Grey = doesn't fit the digits already placed in these two cells.${white?' 1–2 also fits a black dot.':' 9 never sits on a black dot; 5 and 7 can only pair on a white dot.'}`)}<div id="cList"></div><div class="muted" id="rbMust" style="font-size:15px;margin:2px 0 4px"></div>
+ <p class="muted cnote">Tap a pair to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ const draw=()=>{const ps=kropkiPairs(P.kropki[k]),el=E(),live=ps.filter(x=>x.ok&&!el.includes(x.key));
+  $('#cMeta').textContent=`${RC(d.a)} – ${RC(d.b)} · ${ps.length} pairs · ${live.length} still possible`;
+  $('#cList').className='clist c'+(ps.length<=4?2:3);
+  $('#cList').innerHTML=ps.map(x=>`<button class="combo${el.includes(x.key)?' off':''}${x.ok?'':' imp'}" data-x="${x.key}">${[...x.key].map(c=>`<span>${c}</span>`).join('')}</button>`).join('');
+  const dg=[...new Set(live.flatMap(x=>[...x.key]))].sort();$('#rbMust').innerHTML=!live.length?'<b style="color:#b91c1c">No pair left.</b>':`Digits still possible here: <b>${dg.join(' ')}</b>`};
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();const el=E(),x=b.dataset.x,ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()}}
+function openParityLike(title,blurb,meta){
+ $('#mbox').innerHTML=`<h2>${title}</h2><p class="mech">${blurb}</p>${meta?`<div class="muted">${meta}</div>`:''}<div class="r" style="margin-top:12px"><button class="btn" id="mClose">Close</button></div>`;
+ showModal({pinTop:true});$('#mClose').onclick=closeModal}
+function openParityCalc(T){const i=T.i,odd=T.type==='odd',v=valAt(i);
+ const clash=v&&((odd&&v%2===0)||(!odd&&v%2===1));
+ const blurb=odd?'A grey <b>circle</b>: <b>odd</b> (1, 3, 5, 7, 9).':'A grey <b>square</b>: <b>even</b> (2, 4, 6, 8).';
+ openParityLike(odd?'ODD':'EVEN', blurb, RC(i)+(v?` · placed ${v}${clash?' — that breaks the parity mark':''}`:''))}
+function openXvCalc(k){const d=P.xv[k];if(!d)return;d.elim=d.elim||[];const E=()=>P.xv[k].elim||(P.xv[k].elim=[]);
+ const isX=d.t==='x',pairs=xvPairsOf(d.t);
+ const neg=isX?P.xvNegX:P.xvNegV, both=P.xvNegX&&P.xvNegV;
+ const ok=()=>true; // pairs are never crossed out automatically
+ const blurb=isX?'An <b>X</b>: the two cells <b>sum to 10</b>.':'A <b>V</b>: the two cells <b>sum to 5</b>.';
+ const negNote=both?' All X and V pairs are given: two neighbours with no letter can\'t sum to 10 or 5.':P.xvNegX?' All X pairs are given: two neighbours with no X can\'t sum to 10.':P.xvNegV?' All V pairs are given: two neighbours with no V can\'t sum to 5.':'';
+ $('#mbox').innerHTML=`<h2>${isX?'X PAIR':'V PAIR'}</h2>${mechHTML(blurb,`Pairs work in either order, like a two-cell cage of ${isX?10:5}. Tap a pair to cross it out (tap again to restore).${negNote}`)}<div class="muted" id="cMeta"></div><div id="cList"></div>
+ <p class="muted cnote">Tap a pair to cross it out; tap again to restore.</p><div class="r"><button class="btn" id="mClose">Close</button></div>`;
+ const draw=()=>{const el=E(),live=pairs.filter(x=>!el.includes(x)&&ok(x));
+  $('#cMeta').textContent=`${RC(d.a)} – ${RC(d.b)} · ${pairs.length} pairs · ${live.length} still possible`;
+  $('#cList').className='clist c2';
+  $('#cList').innerHTML=pairs.map(x=>`<button class="combo${el.includes(x)?' off':''}${ok(x)?'':' imp'}" data-x="${x}">${[...x].map(c=>`<span>${c}</span>`).join('')}</button>`).join('')};
+ draw();showModal({pinTop:true});$('#mClose').onclick=closeModal;
+ $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;const before=snap();const el=E(),x=b.dataset.x,ix=el.indexOf(x);ix>=0?el.splice(ix,1):el.push(x);if(snap()!==before){undoS.push(before);redoS=[];save()}draw()}}
+function showModal(opts){$('#modal').classList.toggle('pin-top',!!(opts&&opts.pinTop));$('#modal').classList.remove('hidden')}
+function closeModal(){if(document.activeElement)document.activeElement.blur();$('#modal').classList.add('hidden');$('#modal').classList.remove('pin-top');$('#mbox').onclick=null;$('#mbox').classList.remove('help');$('#mbox').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+
+// ---------- Timer ----------
+const fmtT=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+let lastTick=Date.now();
+setInterval(()=>{const now=Date.now(),dt=(now-lastTick)/1000;lastTick=now;
+ if(!document.hidden&&!paused&&!P.solved&&!editing&&curScreen==='game'&&$('#menu').classList.contains('hidden')&&$('#visuals').classList.contains('hidden')&&dt<5){P.time+=dt;if(!saveT)saveT=setTimeout(saveNow,5000)}
+ $('#timer').textContent=paused?'⏸ '+fmtT(P.time):fmtT(P.time);$('#timer').classList.toggle('paused',paused)},1000);
+$('#timer').onclick=()=>{paused=!paused;$('#timer').classList.toggle('paused',paused);$('#timer').textContent=paused?'⏸ '+fmtT(P.time):fmtT(P.time)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow();lastTick=Date.now()});
+
+// ---------- Puzzle list, import / export ----------
+function openPuzzle(id){saveNow();curId=id;P=DB[id];undoS=[];redoS=[];sel.clear();numSel=0;colHl=0;editing=false;editCage=-1;paused=false;cellCache=Array(81).fill(null);SV('sdk_cur',curId);go('game');render()}
+function progress(p){let f=0,g=0;for(let i=0;i<81;i++){if(p.givens[i])g++;else if(p.v[i])f++}return Math.round(100*(f+g)/81)}
+// ---------- Screens (v23): game, home (main menu), list (select puzzle), add (add puzzle) ----------
+// Each move pushes a history entry, so a browser/Android back gesture works; the ‹ Menu buttons do the same.
+let curScreen='game',navDepth=0;
+function showScreen(s){if(s==='game'&&!DB[curId])s='home';endCeleb();closeMenu();if(typeof closeVisuals==='function')closeVisuals();if(curScreen==='game'&&s!=='game')saveNow();curScreen=s;
+ for(const x of ['game','home','list','add'])$('#'+x).classList.toggle('hidden',x!==s);
+ if(s==='home')renderHome();else if(s==='list'){renderList();syncCatalog()}else if(s==='game')render();window.scrollTo(0,0)}
+function go(s){if(s===curScreen)return showScreen(s);showScreen(s);try{history.pushState({s},'');navDepth++}catch(e){}}
+function back(){if(navDepth>0)history.back();else go('home')}
+window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModal();showScreen((e.state&&e.state.s)||'home')});
+const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||p.time>=60)?'prog':'new';
+const STATUS_TXT={solved:'Solved ✓',prog:'In progress',new:'Not started'};
+function renderHome(){const p=DB[curId],cont=p&&!p.solved;$('#hCont').classList.toggle('hidden',!cont);$('#hSel').classList.toggle('prim',!cont);
+ if(cont)$('#hContSub').textContent=`${p.name} · ${fmtT(p.time)} · ${progress(p)}% filled`;
+ const ps=Object.values(DB),n=ps.length,sv=ps.filter(x=>x.solved).length;$('#hSelSub').textContent=`${n} puzzle${n===1?'':'s'} · ${sv} solved`}
+function renderList(){const ps=Object.values(DB).sort((a,b)=>b.updated-a.updated);
+ $('#items').innerHTML=ps.map(p=>{const st=statusOf(p);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(p.name)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',p.thermos],['arrow',p.arrows],['whisper',p.whispers],['renban',p.renbans],['rsl',p.rsls],['palindrome',p.palindromes],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(p.name)}">⋯</button></div>`}).join('')}
+$('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;
+ if(b.dataset.a==='open')openPuzzle(id);else puzzleSheet(id)});
+// ⋯ sheet: everything the old ☰ list row had (Copy, Rename, Restart, Delete) plus Edit.
+function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
+ $('#mbox').innerHTML=`<h2>${esc(p.name)}</h2><p class="muted" style="margin:0 0 10px;font-size:14px">${STATUS_TXT[st]} · ⏱ ${fmtT(p.time)}</p><div class="sheet">
+ <button data-a="open" class="btn">Open</button><button data-a="edit">✎ Edit puzzle (cages, lines, givens)</button><button data-a="copy">Copy puzzle code</button><button data-a="ren">Rename</button><button data-a="restart">Restart</button><button data-a="del" class="del">Delete</button><button data-a="x" class="cx">Cancel</button></div>`;
+ showModal();$('#mbox').onclick=e=>{const b=e.target.closest('.sheet button');if(!b)return;const a=b.dataset.a;
+  if(a==='x'){closeModal();return}
+  if(a==='open'){closeModal();openPuzzle(id);return}
+  if(a==='edit'){closeModal();openPuzzle(id);setEditing(true);return}
+  if(a==='copy'){closeModal();exportDialog(p);return}
+  if(a==='ren'){const n=prompt('Puzzle name',p.name);if(n&&n.trim()){p.name=n.trim();saveNow();closeModal();renderList()}return}
+  if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);(p.renbans||[]).forEach(r=>r.elim=[]);(p.kropki||[]).forEach(d=>d.elim=[]);(p.xv||[]).forEach(d=>d.elim=[]);(p.rsls||[]).forEach(r=>{r.elim={};r.total=null});(p.zippers||[]).forEach(z=>{z.elim={};z.total=null});p.groups={};p.lineSums={};p.tipReveal=1;if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
+  if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){if(p.catalog){const h=LS('sdk_catalog_hidden')||[];if(!h.includes(p.catalog)){h.push(p.catalog);SV('sdk_catalog_hidden',h)}}delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
+$('#hCont').onclick=()=>go('game');$('#hSel').onclick=()=>go('list');$('#hAdd').onclick=()=>go('add');$('#hHelp').onclick=showHelp;
+$('#lBack').onclick=back;$('#aBack').onclick=back;
+function randomGenSeed(){return String(10000+Math.floor(Math.random()*90000))}
+function openGenerate(){
+ if(typeof SudokuGen==='undefined'||!SudokuGen.generateKillerPuzzle){toast('Generator failed to load');return}
+ let diff='medium';
+ $('#mbox').onclick=null;
+ $('#mbox').innerHTML=`<h2>Generate puzzle</h2><p class="muted" style="margin:0 0 10px">A first prototype: killer cages only, from a seed. The same seed and difficulty always make the same puzzle. Difficulty is a rough guide.</p>
+ <div class="muted" style="font-weight:700;margin-bottom:4px">Seed</div>
+ <div class="seedrow"><input id="gSeed" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Seed"><button type="button" id="gDice" aria-label="New random seed">🎲</button></div>
+ <div class="muted" style="font-weight:700;margin-bottom:4px">Difficulty</div>
+ <div class="diffs" role="radiogroup" aria-label="Difficulty"><button type="button" data-d="easy">Easy</button><button type="button" data-d="medium" class="on">Medium</button><button type="button" data-d="hard">Hard</button></div>
+ <p class="muted" id="gStatus" style="min-height:20px;margin:0 0 10px"></p>
+ <div class="r"><button type="button" class="btn sec" id="gCancel">Cancel</button><button type="button" class="btn" id="gGo">Generate</button></div>`;
+ $('#gSeed').value=randomGenSeed();
+ $('#gDice').onclick=()=>{$('#gSeed').value=randomGenSeed();$('#gSeed').focus()};
+ $$('.diffs button').forEach(b=>b.onclick=()=>{diff=b.dataset.d;$$('.diffs button').forEach(x=>x.classList.toggle('on',x.dataset.d===diff))});
+ $('#gCancel').onclick=closeModal;
+ $('#gGo').onclick=()=>{
+  const seed=($('#gSeed').value||'').trim()||randomGenSeed();
+  $('#gStatus').textContent='Generating…';$('#gGo').disabled=true;
+  setTimeout(()=>{
+   try{
+    const g=SudokuGen.generateKillerPuzzle(seed,diff);
+    const p=blankPuzzle(g.name);
+    p.givens=g.givens.slice();p.sol=g.sol.slice();
+    p.cages=g.cages.map(c=>({sum:c.sum,cells:c.cells.slice(),elim:[]}));
+    p.tips=g.tips.slice();p.generated={seed:g.seed,difficulty:g.difficulty};
+    DB[p.id]=p;saveNow();closeModal();openPuzzle(p.id);
+   }catch(err){$('#gStatus').textContent='Could not generate a puzzle. Try another seed.';$('#gGo').disabled=false}
+  },40);
+ };
+ showModal({pinTop:true});
+ setTimeout(()=>{const el=$('#gSeed');if(el)el.focus()},50);
+}
+if($('#bGen'))$('#bGen').onclick=openGenerate;
+
+// ---------- ☰ menu (v42): Tips, Help, Main menu, Visuals (same button style) ----------
+function openMenu(){$('#mTips').disabled=!(P.tips&&P.tips.length);$('#menu').classList.remove('hidden');$('#bMenu').setAttribute('aria-expanded','true')}
+// v28 CR3: tips from the puzzle text ("tip <text>" lines), one at a time; Prev/Next only when there is one.
+function openTips(n){const T=P.tips||[];if(!T.length)return;
+ P.tipReveal=Math.max(1,Math.min(P.tipReveal||1,T.length));
+ const max=P.tipReveal-1;
+ if(n==null)n=max;n=Math.max(0,Math.min(n,max));
+ const hasPrev=n>0,canReveal=P.tipReveal<T.length&&n===max,hasNext=n<max;
+ const nextLabel=canReveal?'Reveal next tip':'Next ›';
+ $('#mbox').innerHTML=`<h2>TIPS</h2><div class="muted" id="tipN">Tip ${n+1} of ${T.length}${P.tipReveal<T.length?` · ${P.tipReveal} revealed`:''}</div><p id="tipTxt" style="font-size:17px;line-height:1.45;margin:10px 0 14px">${esc(T[n])}</p>
+ <div class="r">${hasPrev?'<button class="btn sec" id="tPrev">‹ Prev</button>':''}${(hasNext||canReveal)?`<button class="btn sec" id="tNext">${nextLabel}</button>`:''}<button class="btn" id="mClose">Close</button></div>`;
+ showModal();$('#mClose').onclick=closeModal;
+ if(hasPrev)$('#tPrev').onclick=()=>openTips(n-1);
+ if(hasNext)$('#tNext').onclick=()=>openTips(n+1);
+ else if(canReveal)$('#tNext').onclick=()=>{P.tipReveal=Math.min(T.length,(P.tipReveal||1)+1);save();openTips(P.tipReveal-1)}}
+function closeMenu(){$('#menu').classList.add('hidden');$('#bMenu').setAttribute('aria-expanded','false')}
+function visOpen(){return !$('#visuals').classList.contains('hidden')}
+function syncVisSliders(){
+ $('#vCnDark').value=vis.cnDark;$('#vCnDarkVal').textContent=vis.cnDark;
+ $('#vCnOut').value=vis.cnOut;$('#vCnOutVal').textContent=vis.cnOut;
+ $('#vMnDark').value=vis.mnDark;$('#vMnDarkVal').textContent=vis.mnDark;
+ $('#vMnOut').value=vis.mnOut;$('#vMnOutVal').textContent=vis.mnOut;
+ $('#vMarkOutA').value=vis.markOutA;$('#vMarkOutAVal').textContent=vis.markOutA+'%';
+ $('#vCageDark').value=vis.cageDark;$('#vCageDarkVal').textContent=vis.cageDark;
+ $('#vLine').value=vis.line;$('#vLineVal').textContent=vis.line;
+ $('#vValOut').value=vis.valOut;$('#vValOutVal').textContent=vis.valOut;
+ $('#vLetSize').value=vis.letSize;$('#vLetSizeVal').textContent=vis.letSize+'%';
+ const ko=vis.koMargin||0;$('#vKo').value=ko;$('#vKoVal').textContent=(ko>0?'+':'')+ko+'%';
+ const k=Math.round(uiK*100);$('#kSlider').value=k;$('#kVal').textContent=k}
+function openVisuals(){
+ closeMenu();syncVisSliders();
+ const grid=$('#gridWrap').getBoundingClientRect(),gap=8;
+ document.documentElement.style.setProperty('--vis-top',Math.round(grid.bottom+gap)+'px');
+ $('#visuals').classList.remove('hidden')}
+function closeVisuals(){$('#visuals').classList.add('hidden')}
+$('#bMenu').onclick=()=>{if(visOpen())closeVisuals();else if($('#menu').classList.contains('hidden'))openMenu();else closeMenu()};
+$('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu()});
+$('#visuals').addEventListener('click',e=>{if(e.target.id==='visuals')closeVisuals()});
+$('#mVisuals').onclick=openVisuals;
+$('#vDone').onclick=closeVisuals;
+$('#vReset').onclick=()=>{vis={...VIS_DEF};uiK=1;syncVisSliders();applyVisuals(true);saveVis()};
+function bindVis(id,key){$('#'+id).addEventListener('input',e=>{vis[key]=+e.target.value;$('#'+id+'Val').textContent=e.target.value;applyVisuals(true);saveVis()})}
+bindVis('vCnDark','cnDark');bindVis('vCnOut','cnOut');bindVis('vMnDark','mnDark');bindVis('vMnOut','mnOut');
+bindVis('vCageDark','cageDark');bindVis('vLine','line');bindVis('vValOut','valOut');
+$('#vMarkOutA').addEventListener('input',e=>{vis.markOutA=+e.target.value;$('#vMarkOutAVal').textContent=e.target.value+'%';applyVisuals(true);saveVis()});
+$('#vLetSize').addEventListener('input',e=>{vis.letSize=+e.target.value;$('#vLetSizeVal').textContent=e.target.value+'%';applyVisuals(true);saveVis()});
+$('#vKo').addEventListener('input',e=>{vis.koMargin=+e.target.value;$('#vKoVal').textContent=(vis.koMargin>0?'+':'')+vis.koMargin+'%';applyVisuals(true);saveVis()});
+$('#kSlider').addEventListener('input',e=>{uiK=+e.target.value/100;$('#kVal').textContent=e.target.value;applyContrast();saveVis()});
+$('#mHelp').onclick=()=>{closeMenu();showHelp()};$('#mTips').onclick=()=>{closeMenu();openTips()};$('#mHome').onclick=()=>go('home');
+$('#bNew').onclick=()=>{const n=prompt('Name for the new puzzle','Puzzle '+(Object.keys(DB).length+1));if(n===null)return;const p=blankPuzzle(n.trim()||'Untitled');DB[p.id]=p;openPuzzle(p.id);setEditing(true)};
+$('#bPaste').onclick=()=>{
+ $('#mbox').innerHTML=`<h2>Paste puzzle</h2><p class="muted" style="font-size:14px;margin:4px 0 8px">Paste the code Dev gave you (starts with <b>SUDOKU v1</b>).</p><textarea id="pIn" placeholder="SUDOKU v1\nname ...\ngivens ...\ncage 21 r1c1 r1c2 ..."></textarea><div id="pErr" class="err"></div>
+ <div class="r"><button class="btn sec" id="pClip">Paste from clipboard</button><button class="btn" id="pGo">Import</button></div><div class="r"><button class="btn sec" id="pX">Cancel</button></div>`;
+ showModal();$('#pX').onclick=closeModal;
+ $('#pClip').onclick=async()=>{try{$('#pIn').value=await navigator.clipboard.readText()}catch(e){$('#pErr').textContent='Clipboard not available — long-press in the box and choose Paste.'}};
+ $('#pGo').onclick=()=>{const r=parsePuzzle($('#pIn').value);if(!r.p){$('#pErr').textContent=r.errs.join('\n');return}
+  const hard=r.errs.filter(x=>!x.startsWith('Note:'));if(hard.length&&!confirm('Some lines had problems:\n\n'+hard.join('\n')+'\n\nImport anyway?'))return;
+  DB[r.p.id]=r.p;closeModal();openPuzzle(r.p.id);const notes=r.errs.filter(x=>x.startsWith('Note:'));if(notes.length)toast(notes[0].slice(6))}};
+function exportDialog(p){
+ $('#mbox').innerHTML=`<h2>Copy “${esc(p.name)}”</h2><div class="r"><button class="btn" id="xP">Copy puzzle</button><button class="btn" id="xS">Copy with progress</button></div><textarea id="xOut" readonly></textarea><div class="r"><button class="btn sec" id="xX">Close</button></div>`;
+ showModal();$('#xX').onclick=closeModal;
+ const go=async st=>{const t=exportPuzzle(p,st);$('#xOut').value=t;try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){$('#xOut').select();toast('Select all and copy')}};
+ $('#xP').onclick=()=>go(false);$('#xS').onclick=()=>go(true);$('#xOut').value=exportPuzzle(p,false)}
+
+// ---------- Help (☰ menu and main menu) ----------
+// One entry per section. To document a new element (arrows, kropki…), add an object to HELP_ELEMENTS;
+// app controls live in HELP_CONTROLS. Each body is a small HTML string.
+const HELP_ELEMENTS=[
+ {id:'rules',title:'Sudoku rules',body:`<p>Place 1–9 once in every row, column and 3×3 box.</p>`},
+ {id:'cage',title:'Killer cages',body:`<p>A dashed outline is a <b>cage</b>. Its digits add up to the small number in its top-left corner, and no digit repeats inside a cage.</p><p>Σ Combos lists every set of different digits that makes the sum. Tap a combo to rule it out; nothing is crossed out for you.</p>`},
+ {id:'45',title:'Uncaged sums and the rule of 45',body:`<p>Every row, column and box adds up to <b>45</b>. If a box's other cells are all in cages that stay inside it, the leftover cells must make 45 minus those cages. Double-tap an uncaged cell to select that leftover group and see its sum.</p><p>You can also select 2+ cells in one row, column or box (or part of a cage) and type a sum for them with Σ. The status line shows the total and how far it is from a multiple of 45.</p>`},
+ {id:'kropki',title:'Kropki dots',body:`<p>A dot on the line between two cells links their digits.</p><ul><li><span class="hdots"></span> <b>White</b>: the digits are <b>consecutive</b> (differ by 1), e.g. 4 and 5.</li><li><span class="hdots b"></span> <b>Black</b>: one digit is <b>double</b> the other, e.g. 3 and 6. Possible pairs: 1–2, 2–4, 3–6, 4–8.</li><li>1 and 2 fit either colour.</li></ul><p>Usually <b>not all dots are given</b>: a missing dot tells you nothing. If a puzzle says <b>all dots are given</b>, two neighbours with no dot can be neither consecutive nor double.</p><p>Tips: 9 can't be on a black dot, and 5 or 7 only pair with 1 less or 1 more. A dot turns red when the digits beside it break its rule.</p><p>Select exactly the two cells beside a dot and press <b>Σ Pairs</b> to list its pairs (white: 12 23 34 45 56 67 78 89; black: 12 24 36 48). Tap a pair to cross it out.</p>`},
+ {id:'thermo',title:'Thermometers',body:`<p>A grey line with a round <b>bulb</b> is a thermometer. Digits must <b>strictly increase</b> from the bulb to the far end, so no digit repeats on a thermo.</p><p>On a 4-cell thermo the bulb can only be 1–6 and the tip 4–9. Select a thermo (or one uncaged cell on it) and press Σ to see each cell's possible range, narrowed by digits you've placed. Digits that break the order turn red.</p>`},
+ {id:'arrow',title:'Arrows',body:`<p>A grey <b>circle</b> with a line and an arrowhead is an arrow. The digits along the line (the <b>shaft</b>) <b>add up to the digit in the circle</b>. A forked arrow has several shafts; <b>each sums to the circle on its own</b>.</p><p>Digits can repeat on an arrow unless the cells share a row, column, box or cage. A 2-cell oval circle is read as a 2-digit number.</p><p>Select an arrow and press Σ for each circle value and the shaft sets that make it. Tap a value or a set to cross it out. A circle value is crossed out for you only if that digit is already in the circle's box.</p>`},
+ {id:'whisper',title:'German whispers',body:`<p>A thick <b>green line</b> is a German whisper. Any two cells <b>next to each other on the line</b> must differ by <b>at least 5</b>.</p><ul><li><b>5</b> can never be on a whisper (nothing is 5 away from it).</li><li>So digits alternate <b>low</b> (1–4) and <b>high</b> (6–9) along the line.</li><li><b>4</b> only fits next to 9, and <b>6</b> only next to 1 — so a 4 or 6 can't sit between two cells that see each other.</li><li>Digits can repeat on a whisper if sudoku rules allow.</li></ul><p>Select a whisper (or one uncaged cell on it) and press Σ to see the digits each cell can take, given the digits already placed on the line. Neighbours that break the rule turn red.</p>`},
+ {id:'renban',title:'Renban lines',body:`<p>A thick <b>pink-purple line</b> is a renban. Its digits are a set of <b>consecutive</b> digits in <b>any order</b>, with <b>no repeats</b> — e.g. a 3-cell renban could be 4 6 5, but not 4 6 7 or 3 3 4.</p><ul><li>A renban of length n spans exactly n−1: if 2 and 6 are on a 5-cell renban it must be 23456.</li><li>Long renbans must contain the middle digits: a 5-cell renban always has 5; a 6-cell one always has 4, 5 and 6.</li><li>Cells on a renban that see each other in a box often decide which end of the run goes where.</li></ul><p>Select a renban (or one uncaged cell on it) and press Σ to list every possible run. Tap a run to cross it out yourself; runs that don't contain a digit already placed on the line go grey. Repeats or digits too far apart turn the line red.</p>`},
+ {id:'parity',title:'Odd and even cells',body:`<p>A grey <b>circle</b> is <b>odd</b> (1, 3, 5, 7 or 9). A grey <b>square</b> is <b>even</b> (2, 4, 6 or 8). These are the usual SudokuPad shapes.</p><p>Select a marked cell and press Σ for a one-line reminder. There are no combinations to cross out — it's that simple. A placed digit that breaks the mark turns red.</p>`},
+ {id:'xv',title:'X and V pairs',body:`<p>An <b>X</b> on the line between two cells means they <b>sum to 10</b> (pairs 1–9, 2–8, 3–7, 4–6). A <b>V</b> means they <b>sum to 5</b> (1–4 or 2–3).</p><p>Usually <b>not all X and V are given</b>: a missing letter tells you nothing. Only if the rules say <b>all X and V are given</b> (a negative constraint) do two neighbours with no letter become a clue — they can't sum to 10 or 5 (or just 10, or just 5, if only one type is fully given).</p><p>Select the two cells and press <b>Σ Pairs</b> to list the options, like a two-cell cage of 10 or 5. Tap a pair to cross it out. The letter turns red when the digits break the rule.</p>`},
+ {id:'rsl',title:'Region-sum lines',body:`<p>A thick <b>cyan line</b> is a region-sum line. <b>Box borders</b> split the line into <b>segments</b>, and the digits on <b>each segment of a line have the same sum</b>. Different lines may have different sums.</p><ul><li>If a line leaves a box and later comes back, that later visit is a <b>new</b> segment.</li><li>A 1-cell segment means that digit <b>is</b> the common sum of the other segments — so a 3-cell partner must be at least 6.</li><li>A 2-cell line with one cell in each of two boxes forces the two digits to be <b>equal</b>.</li><li>Digits can repeat on the line if sudoku rules allow.</li></ul><p>Select a region-sum line (or one uncaged cell on it) and press Σ. Type the common sum at the top to list each segment's combinations; a total that a segment's cell count can't make is flagged. Tap a set to cross it out — crossings apply to that segment only, are remembered per sum, and are saved with the puzzle. Segments that can't share a sum turn the line red.</p>`},
+ {id:'zipper',title:'Zipper lines',body:`<p>A thin <b>lavender line</b> with a centre spot is a zipper. Pairs of cells the same distance from the centre sum to the <b>same total</b>; on an odd-length line that total is the <b>centre digit</b>.</p><p>Select a zipper line and press Σ. Type or step the total to list each pair's combinations. Crossing a set applies to that pair only. Nothing is crossed out automatically.</p>`},
+ {id:'palindrome',title:'Palindrome lines',body:`<p>A thick <b>grey line</b> is a palindrome. Digits along it read the <b>same forwards and backwards</b>: cells the same distance from the ends are equal. An odd-length line has a free centre cell.</p><p>A palindrome may also be another kind of line (for example a region-sum line). The app draws it as a palindrome; open Σ on it for the pairs, and use <b>Also a region-sum line</b> if you want that sheet.</p><p>Select a palindrome and press Σ to see each pair. There are no combinations to cross out. Mismatched placed digits turn the line red.</p>`},
+];
+const HELP_CONTROLS=[
+ {id:'select',title:'Selecting cells',body:`<ul><li><b>Tap</b> a cell to select just that cell (and clear any other selected cells). Tap it again (after a short pause) to deselect.</li><li><b>Double-tap</b> selects the whole top-priority mechanic covering that cell (cage, then thermo, arrow, whisper, renban, palindrome, region-sum line, zipper, then the box). Each further double-tap on the same cell, even after a pause, cycles to the next mechanic, then back to the first. Tapping a different cell starts the cycle again.</li><li>If the cell is not in a cage, the uncaged cells of its box are in the cycle too, just before the whole box.</li><li>A single tap is instant — it is not delayed to see whether a double-tap is coming.</li><li><b>Drag</b> to select several cells, or turn on <b>Multi</b> to add/remove cells with taps (in Multi, double-tap still adds or removes a group, as before).</li><li>While <b>Multi</b> is on, the number highlight is <b>locked</b>: selecting cells won't change it. To change it, clear the selection (tap the status line) and tap a number key; tap the same key to turn it off.</li><li>Tap the status line to clear the selection.</li></ul>`},
+ {id:'modes',title:'Digit, Corner, Centre, Colour',body:`<p>Pick a mode, then a number. Tap Colour a second time to switch to Letter mode (see Colours and letters). Digit places a value; Corner and Centre add pencil marks. Corner marks always sit in fixed slots: <b>1–5 along the top</b>, <b>6–9 along the bottom</b>; empty slots stay empty. Placing a digit clears that digit's marks from the same row, column, box, cage and thermo.</p><p>With cells selected, <b>double-tap Centre</b> while Centre is already on to move every corner mark into the centre marks (a single undo). A tap when Centre is not already on just switches mode. With nothing selected, the number keys <b>highlight</b> that number. Tap the key again to clear.</p>`},
+ {id:'look',title:'Selection vs highlight',body:`<ul><li><b>Selected</b> cells get a navy outline drawn on the grid lines around the selection, and turn slightly brighter. Every unselected cell also darkens a little.</li><li><b>Highlighted</b> cells (holding the number, or a pencil mark of it — shown as an amber chip) have no border; every other cell darkens a little, and cells where the number can't go darken a bit more.</li><li>A cell that is both keeps the border and isn't darkened.</li><li>A cell that is neither selected nor highlighted gets both darkenings, so the three kinds stay easy to tell apart.</li><li><b>☰ → Visuals</b> opens a pane of sliders (mark darkness and outlines, letter-tile size, cage darkness, line strength, line knockout margin, placed-digit outlines, and UI contrast) so you can tune how the grid looks. The pane stays below the grid and updates it live.</li></ul>`},
+ {id:'colour',title:'Colours and letters',body:`<p>In Colour mode each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it.</p><p>Long-press a key, or use ◎ Select colour, to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>. Double-tap a cell that is one solid colour does the same for its colour.</p><p>Tap the <b>Colour</b> button again (while Colour is already selected) to switch to <b>Letter</b> mode; tap it once more to go back. The keys become <b>a b c d e f g ★ ◆</b>. Tap a letter to add or remove it on the selected cells (up to <b>4</b> per cell, the same cap as colours). Letters are drawn in alphabetical order (then the star and diamond) on deep-magenta tiles centred on the four diagonals from the cell centre to the corners: first top-left, then top-right, bottom-left, bottom-right. ☰ → Visuals has a Letters size slider (50–150%, 100% is the default). Use ◎ Select letter, or long-press a key, to select every cell that has that letter. Letters are saved with the puzzle, work with undo, and are cleared when you clear the cell.</p>`},
+ {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations), a palindrome (the equal pairs), a zipper line (type the common total and list each pair's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
+ {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
+ {id:'generator',title:'Generate puzzle',body:`<p><b>Select puzzle → Generate puzzle…</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
+ {id:'other',title:'Timer, edit, menus',body:`<p>Tap the timer to pause. ✎ opens the editor for cages, thermos, arrows, whispers, renbans, region-sum lines, zipper lines, palindromes, dots, odd/even and givens. In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The <b>main menu</b> has Continue (your current unsolved puzzle), Select puzzle (puzzles that come with the app, newest first, plus any you've added; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and Add puzzle (paste a code or start a blank one). The app opens straight into your puzzle if it isn't solved yet.</p>`},
+];
+function showHelp(){
+ const sec=h=>`<details class="hs" id="help-${h.id}"><summary>${esc(h.title)}</summary><div class="hb2">${h.body}</div></details>`;
+ $('#mbox').innerHTML=`<h2>Help</h2><div class="hgrp">Puzzle elements</div>${HELP_ELEMENTS.map(sec).join('')}<div class="hgrp">Using the app</div>${HELP_CONTROLS.map(sec).join('')}<div class="r"><button class="btn" id="hClose">Close</button></div>`;
+ $('#mbox').classList.add('help');showModal();$('#hClose').onclick=closeModal}
+
+// ---------- Keyboard (handy on a Mac/iPad keyboard) ----------
+document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidden')){if(e.key==='Escape'){e.preventDefault();endCeleb()}return}if(e.key==='Escape'&&visOpen()){e.preventDefault();closeVisuals();return}if(e.key==='Escape'&&!$('#menu').classList.contains('hidden')){e.preventDefault();closeMenu();return}if(!$('#modal').classList.contains('hidden')||curScreen!=='game'||!$('#menu').classList.contains('hidden')||visOpen())return;
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
+ if(e.key==='Escape'&&!editing){e.preventDefault();sel.clear();numSel=0;render();return}
+ if(/^[1-9]$/.test(e.key)&&!editing){pressDigit(+e.key);return}
+ if((e.key==='Backspace'||e.key==='Delete')&&!editing){erase();return}
+ const m={z:'v',x:'c',c:'m',v:'k'}[e.key];if(m&&!editing){mode=m;if(m!=='k')setPick(false);renderControls();renderSel();return}
+ const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;sel=new Set([i]);renderSel()}});
+
+
+// ---------- Built-in catalog (v53; v61 cache-bust) ----------
+// puzzles/index.json lists the puzzles that ship with the app, newest first. They show up in
+// Select puzzle automatically. A puzzle the player already pasted under the same name is reused
+// (progress is kept). Deleting one remembers its slug so it is not added again.
+// Fetch with ?v=APP_V and cache:'no-store' so a GitHub Pages (max-age=600) or service-worker
+// copy of the unversioned URL cannot hide a puzzle that shipped in this release.
+const APP_V=61;
+const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
+const CAT_FETCH={cache:'no-store'};
+let _catJob=null;
+async function syncCatalog(){if(_catJob)return _catJob;_catJob=_syncCatalog().finally(()=>{_catJob=null});return _catJob}
+async function _syncCatalog(){
+ let idx;
+ try{const r=await fetch(CAT_FILE('index.json'),CAT_FETCH);if(!r.ok)return;idx=await r.json()}catch(e){return}
+ if(!Array.isArray(idx))return;
+ const hidden=new Set(LS('sdk_catalog_hidden')||[]);
+ const byName={};for(const q of Object.values(DB)){const k=(q.name||'').trim().toLowerCase();if(k&&!byName[k])byName[k]=q}
+ const now=Date.now();let changed=false;
+ for(let i=0;i<idx.length;i++){
+  const ent=idx[i]||{},file=String(ent.file||'').trim();if(!file||file.includes('/')||file.includes('\\')||!file.endsWith('.txt'))continue;
+  const slug=file.slice(0,-4),cid='cat:'+slug;
+  if(hidden.has(slug))continue;
+  const named=((ent.name||'').trim().toLowerCase());
+  const existing=DB[cid]||Object.values(DB).find(q=>q.catalog===slug)||(named&&byName[named]);
+  if(existing){
+   if(existing.catalog!==slug){existing.catalog=slug;changed=true}
+   // Refresh catalog tips only; never touch saved progress (digits, notes, time, elims).
+   try{const r=await fetch(CAT_FILE(file),CAT_FETCH);if(r.ok){const {p}=parsePuzzle(await r.text());
+    if(p&&p.tips&&JSON.stringify(p.tips)!==JSON.stringify(existing.tips||[])){existing.tips=p.tips.slice();existing.tipReveal=1;changed=true}}}catch(e){}
+   continue}
+
+  let text;
+  try{const r=await fetch(CAT_FILE(file),CAT_FETCH);if(!r.ok)continue;text=await r.text()}catch(e){continue}
+  const {p}=parsePuzzle(text);if(!p)continue;
+  p.id=cid;p.catalog=slug;p.updated=now-i;
+  DB[p.id]=p;byName[(p.name||'').trim().toLowerCase()]=p;changed=true;
+ }
+ if(changed){saveNow();if(curScreen==='list')renderList();if(curScreen==='home')renderHome()}
+}
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'});
+// Launch: straight into the current puzzle if it is unsolved, otherwise the main menu.
+{const s0=DB[curId]&&!DB[curId].solved?'game':'home';try{history.replaceState({s:s0},'')}catch(e){}showScreen(s0);syncCatalog()}

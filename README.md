@@ -306,6 +306,12 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v72: joined region-sum lines
+- Fix: in **Diamond In The Rough** the main region-sum line (centre diamond plus four tails) is stored as two `rsl` paths that both pass through the diamond. Tapping it selected only one path (10 cells) and Σ listed 3 segments.
+- Stored region-sum paths that share at least one cell are treated as **one** region-sum line (loops, branches, or one line drawn as several strokes). Selection (double-tap), the status line ("Region-sum line (16 cells)"), the Σ panel and conflict checking use the union of cells; segments are the connected pieces of the drawn line inside each box, so a plain single path keeps exactly its old segments. Σ now shows "16 cells · 5 segments" (four 3-cell tails and the 4-cell diamond; r5c5 is not on the line). Rendering and the puzzle-file format are unchanged.
+- Other built-ins: no other puzzle has region-sum paths that share cells, so nothing else changes.
+- Tests: the /tmp fixtures are now in the repo (`tests/fixtures/`), and the upgrade simulation is `tools/upgrade_sim.js` (it uses the working tree as the current build).
+
 ## v71: Diamond In The Rough and the global-rule badge panel
 - **Diamond In The Rough** (fjam, [LMD 000GWB](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000GWB), official 2★, 96%, 182 solves as of 8 Dec 2026; [SudokuPad](https://tinyurl.com/ditrsudoku)) ships first in the built-in catalog: no givens, region-sum lines (the centre diamond and its four tails are one connected line, entered as two paths) plus six black ratio dots (not all dots given). Verified unique with `tools/solve_cp.py` and equal to the published solution; three progressive tips (the row-5 + column-5 counting break-in r5c5 = 5 and S = 16; the diamond and corner sets; the tail triples).
 - **Global-rule badges are tappable.** The `GLOBAL_RULES` registry in app.js (id, icon, name, description, `on(P)`) drives both the badges beside Σ and one panel ("Rules in this puzzle") that lists every active global rule with its icon, name and description; it closes with Close or by tapping outside. Today only anti-knight is registered; a future global mechanic adds one entry here plus a Help entry. The badge is a 40 × 40 px tap target (34 px circle drawn; 40 × 36 on short screens so it never overlaps the grid).

@@ -1,0 +1,29 @@
+SUDOKU v1
+name Sum-things in the corners
+# Author: RedBarchetta
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000JQC
+# Source: https://sudokupad.app/i852pelbly
+# Stars: 2 (LMD official); Rating: 94%; Solves: 80 (as of 2 Dec 2026)
+# Rules: normal sudoku; box borders divide a blue region-sum line into segments with the same sum (different lines may have different sums); digits along an arrow sum to the digit in its circle; digits on a grey palindrome line read the same forwards and backwards; digits separated by a white dot are consecutive; not all dots are given. The grey line that crosses boxes 4, 7 and 8 is both a palindrome and a region-sum line.
+tip The grey line is both a palindrome and a region-sum line. Palindrome means r5c3 equals r7c5 and r6c3 equals r7c4. Region-sum splits the line into r5c3+r6c3, the single cell r7c3, and r7c4+r7c5, all equal. So r5c3 + r6c3 = r7c3, and those same two digits reappear in r7c5 and r7c4. Because r5c3, r6c3 and r7c3 all sit in column 3, two digits in that column sum to a third digit in the same column, and r7c3 is 3–9.
+tip The long cyan line that runs along row 1 and down column 9 has a 5-cell segment in box 3 (r1c7, r1c8, r1c9, r2c9, r3c9). A 5-cell segment is at least 15, and each 2-cell end (r1c2+r1c3 and r7c9+r8c9) is at most 17, so the common sum is 15, 16 or 17. Those 2-cell ends are therefore a high pair: 6+9 or 7+8 (if 15), 7+9 (if 16), or 8+9 (if 17).
+tip The four leftover cells in box 3 (r2c7, r2c8, r3c7, r3c8) sit off the long line's 5-cell segment, so they sum to 30, 29 or 28. r3c7 is one of them, and the region-sum line r3c7–r4c7–r5c7 makes it a 1-cell segment equal to r4c7+r5c7. So r3c7 is a high leftover digit (3–9, and 6–9 if the long line is 15) that is the sum of two digits in box 6.
+givens .................................................................................
+solution 769834512 315972684 248165973 193428765 584796231 672513849 836249157 421657398 957381426
+arrow r9c1 r8c1 r9c2
+palindrome r5c3 r6c3 r7c3 r7c4 r7c5
+rsl r1c1 r2c1 r3c1 r4c1 r5c1 r6c1 r7c1 r8c1
+rsl r9c2 r9c3 r9c4 r9c5 r9c6 r9c7 r9c8 r9c9
+rsl r1c2 r1c3 r1c4 r1c5 r1c6 r1c7 r1c8 r1c9 r2c9 r3c9 r4c9 r5c9 r6c9 r7c9 r8c9
+rsl r5c3 r6c3 r7c3 r7c4 r7c5
+rsl r7c2 r8c2 r8c3 r8c4
+rsl r8c5 r8c6 r8c7 r8c8
+rsl r4c2 r3c2 r2c3
+rsl r3c7 r4c7 r5c7
+rsl r7c6 r6c6 r6c5 r6c4
+rsl r3c5 r4c5 r4c4
+rsl r5c6 r4c6 r3c6 r2c6 r2c5
+kropki w r5c1 r6c1
+kropki w r1c6 r1c7
+kropki w r1c4 r2c4
+kropki w r7c5 r8c5

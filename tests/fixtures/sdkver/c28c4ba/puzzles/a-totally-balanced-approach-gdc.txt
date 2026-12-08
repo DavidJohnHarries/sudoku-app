@@ -1,0 +1,21 @@
+SUDOKU v1
+name A Totally Balanced Approach
+# Author: gdc
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FJR
+# Source: https://sudokupad.app/gdc/zipper
+# Stars: 2 (LMD official); Rating: 95%; Solves: 302 (as of 1 Dec 2026)
+# Rules: normal sudoku; digits equidistant from the centre of a lavender zipper line sum to the same total; for odd-length lines that total is the centre digit.
+givens .................................................................................
+solution 325174968 941386752 687259134 834965217 572841396 169732845 753498621 296517483 418623579
+zipper r2c2 r3c3 r2c4
+zipper r1c6 r2c6 r2c7 r3c7 r3c8
+zipper r6c2 r6c1 r5c1 r4c1 r4c2 r5c2 r5c3
+zipper r4c5 r3c5 r4c4 r5c5 r6c5
+zipper r4c3 r5c4 r6c4 r7c5 r6c6 r5c6 r4c6
+zipper r5c7 r4c7 r4c8 r4c9 r5c9 r6c9 r6c8
+zipper r8c3 r7c3 r7c2 r7c1 r8c1 r9c1 r9c2
+zipper r9c4 r8c5 r7c6 r8c6 r9c5
+zipper r8c9 r7c9 r7c8 r7c7 r8c7 r9c7 r9c6
+tip On an odd zipper line, 9 can only be the centre: a pair that sums to a single-digit centre cannot include a 9. In box 5 every cell lies on a zipper, and the only centre is r4c4, so r4c4 is 9. The two pairs on that line (r4c5+r3c5 and r5c5+r6c5) therefore each sum to 9.
+tip Box 4 is covered by zippers except r6c3, so a 9 there can only be the centre r4c1 or the off-line cell r6c3. Row 4 already has its 9 at r4c4, so r4c1 is not 9 and r6c3 is 9.
+tip Those two 9s also finish column 4, so the off-line cells in box 8 (r7c4 and r8c4) cannot be 9 either. The only cells left in box 8 that may hold a 9 are the zipper centres r7c5 and r7c6. So the 9 in box 8 — and the 9 in row 7 — is one of those two centres, and that zipper's total is 9.
