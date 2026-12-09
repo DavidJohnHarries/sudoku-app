@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/renban/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];thermos=[];arrows=[];whispers=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -19,7 +19,8 @@ for l in open(sys.argv[1]).read().splitlines():
         else: xvNegX=xvNegV=True
     if t[0]=='odd':odd += [(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]]
     if t[0]=='even':even += [(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]]
-    if t[0]=='renban':renbans.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0]=='renban':
+        ooo=t[1] in('ooo','out-of-order');renbans.append([(int(x[1])-1)*9+int(x[3])-1 for x in (t[2:] if ooo else t[1:])]);oooflags.append(ooo)
     if t[0] in('whisper','whispers','gw'):whispers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0]=='arrow':
         tk=t[1:];parts=[];cur=[]
@@ -72,8 +73,15 @@ for circ,shafts in arrows:
     circv=sum(x[c]*10**(len(circ)-1-k) for k,c in enumerate(circ))
     for sh in shafts:
         m.Add(circv==sum(x[i] for i in sh))
-for rb in renbans:
+for rbk,rb in enumerate(renbans):
     v=[x[i] for i in rb];m.AddAllDifferent(v);mx=m.NewIntVar(1,9,'');mn=m.NewIntVar(1,9,'');m.AddMaxEquality(mx,v);m.AddMinEquality(mn,v);m.Add(mx-mn==len(rb)-1)
+    if oooflags[rbk]:
+        # v74 out-of-order renban: the sequence may not be strictly increasing or strictly decreasing
+        ups=[m.NewBoolVar('') for _ in range(len(rb)-1)];dns=[m.NewBoolVar('') for _ in range(len(rb)-1)]
+        for k in range(len(rb)-1):
+            m.Add(v[k]<v[k+1]).OnlyEnforceIf(ups[k]);m.Add(v[k]>=v[k+1]).OnlyEnforceIf(ups[k].Not())
+            m.Add(v[k]>v[k+1]).OnlyEnforceIf(dns[k]);m.Add(v[k]<=v[k+1]).OnlyEnforceIf(dns[k].Not())
+        m.AddBoolOr([b.Not() for b in ups]);m.AddBoolOr([b.Not() for b in dns])
 for wl in whispers:
     for a,b in zip(wl,wl[1:]):m.AddForbiddenAssignments([x[a],x[b]],[(p,q) for p in range(1,10) for q in range(1,10) if abs(p-q)<5])
 def box(i): return (i//9)//3*3+(i%9)//3

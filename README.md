@@ -306,6 +306,12 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v74: Out of Order, out-of-order renbans, card label
+- **New puzzle:** Out of Order (blackjackfitz, LMD 000KIP). Seventeen 3-cell renban lines that must be out of order, six black dots.
+- **Out-of-order renban:** puzzle-file line `renban ooo r1c1 r1c2 r1c3` (also `out-of-order`). Same consecutive-set rule as a renban, plus: with every cell filled the line may not run straight up or down. Shown in the same pink; the Σ pane says so; `tools/solve_cp.py` enforces it. The editor does not toggle it yet.
+- **Select Puzzle cards:** region-sum lines are counted after joining (v72 grouping) and labelled "region-sum lines" (was "N rsls"); whole-grid rules (anti-knight) are named on the card.
+- Tests: `sdk_test74.js` (699 checks, WebKit and Chromium, 390×844 and 375×667).
+
 ## v73: main menu, Σ memory per total, Convicted Blue Droplets
 - **Main menu:** the app always opens on it. **Continue** shows only for a started, unsolved puzzle, as "name · time", and resumes the most recently played one (digits, notes and the running timer stamp `played`; opening a puzzle does not). **Select Puzzle** opens the list, which now has Generate, Paste and Create buttons on top (the old Add puzzle screen is removed). Back from the list returns to the menu; the in-game ☰ still has Tips, Help, Main menu, Visuals. Backdrop: gradient, faint tilted grid with a ring and a cage, 34 pencil-style digits, 90 s transform-only drift (off for `prefers-reduced-motion`).
 - **Σ memory:** crossed-out combinations are remembered per total for the same selected cell set (`bySum`), saved with the puzzle, undoable, and exported as `elim line … COMBOS @TOTAL COMBOS`. Box leftover groups work the same way.

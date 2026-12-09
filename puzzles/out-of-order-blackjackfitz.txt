@@ -1,0 +1,35 @@
+SUDOKU v1
+name Out of Order
+# Author: blackjackfitz
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KIP
+# Source: https://sudokupad.app/egn520dswg
+# Stars: 2 (LMD official); Rating: 98%; Solves: 300 (as of 8 Dec 2026)
+# Rules: normal sudoku; cells separated by a black dot hold digits in a 1:2 ratio (not all dots are given); each pink line holds a set of consecutive digits that must appear OUT OF ORDER: along the line the digits may not run straight up or straight down (4312 is fine, 4321 is not; on a 3-cell line the middle cell is the smallest or largest). No givens.
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 786315924 195824736 243769815 864231579 352978461 971546382 429183657 637452198 518697243
+renban ooo r3c3 r3c2 r3c1
+renban ooo r1c1 r1c2 r1c3
+renban ooo r1c7 r2c7 r3c7
+renban ooo r1c8 r2c8 r3c8
+renban ooo r1c9 r2c9 r3c9
+renban ooo r9c1 r8c1 r7c1
+renban ooo r9c2 r8c2 r7c2
+renban ooo r9c3 r8c3 r7c3
+renban ooo r7c7 r7c8 r7c9
+renban ooo r9c7 r9c8 r9c9
+renban ooo r4c4 r4c5 r4c6
+renban ooo r5c4 r5c5 r5c6
+renban ooo r6c4 r6c5 r6c6
+renban ooo r6c8 r5c8 r4c8
+renban ooo r6c2 r5c2 r4c2
+renban ooo r9c4 r8c5 r9c6
+renban ooo r1c4 r2c5 r2c6
+kropki b r2c8 r2c9
+kropki b r8c1 r8c2
+kropki b r3c5 r4c5
+kropki b r6c5 r7c5
+kropki b r5c9 r6c9
+kropki b r4c3 r5c3
+tip Look at box 5 first: its three rows r4c4–c6, r5c4–c6 and r6c4–c6 are three pink lines, so together they hold 1–9 as three consecutive sets: {1,2,3}, {4,5,6} and {7,8,9}. On an out-of-order line the middle cell is the smallest or the largest of its three digits. Only 1, 2, 3, 4, 6 and 8 can sit on a 1:2 dot (5, 7 and 9 have no partner), and r4c5 and r6c5 both carry a dot. The {7,8,9} line has to have a 7 or a 9 in the middle, so neither r4c5 nor r6c5 can be on it: row 5 is the {7,8,9} line (r5c5 is 7 or 9) and rows 4 and 6 are {1,2,3} and {4,5,6}, with their middle cells r4c5 and r6c5 in {1,3,4,6}.
+tip Box 3 is the same trick turned sideways: the three vertical lines in columns 7, 8 and 9 are the sets {1,2,3}, {4,5,6} and {7,8,9}. r2c8 and r2c9 are the middles of two of them and share a dot, so both are in {1,3,4,6} and form a 1:2 pair, which only 3 and 6 can do. So r2c8 and r2c9 are 3 and 6, those two lines are {1,2,3} and {4,5,6}, and column 7 is the {7,8,9} line with r2c7 equal to 7 or 9. Box 7 works the same way: the dot r8c1–r8c2 makes them 3 and 6, and column 3 (r7c3, r8c3, r9c3) is {7,8,9} with r8c3 equal to 7 or 9.
+tip Later, in box 9: once row 8 reads r8c7 = 1, r8c8 = 9, r8c9 = 8, the two row lines (r7c7–c9 and r9c7–c9) are two separate consecutive triples made from {2,3,4,5,6,7}, which can only be {2,3,4} and {5,6,7}. Column 8 already has a 2 in its top line (r2c8 = 3 makes that line {1,2,3}), so r7c8 and r9c8 cannot be 2. The {2,3,4} line therefore has 4 in the middle, and its ends are 2 and 3. The {5,6,7} line has 5 or 7 in the middle, and its ends are the other two of 5, 6, 7.
