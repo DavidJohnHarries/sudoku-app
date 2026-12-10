@@ -20,6 +20,7 @@ function parse(text,file){
   else if(kw==='solution')p.sol=grid();
   else if(['cage'].includes(kw)){const sum=/^\d+$/.test(rest[0])?rest[0]:'';const cs=rest.filter(x=>/^r\d/i.test(x)).map(cell).sort((a,b)=>a-b);p.cons.push('cage:'+sum+':'+cs.join(','))}
   else if(['thermo','arrow','whisper','whispers','gw','renban','rsl','regionsum','region-sum','zipper','zip','palindrome','pal'].includes(kw)){p.cons.push(kw.replace(/^(whispers|gw)$/,'whisper').replace(/^(regionsum|region-sum)$/,'rsl').replace(/^zip$/,'zipper').replace(/^pal$/,'palindrome')+':'+rest.map(x=>/^r\d/i.test(x)?cell(x):x).join(','))}
+  else if(kw==='between'||kw==='betweens'||kw==='btw'){const cs=rest.filter(x=>/^r\d/i.test(x)).map(cell),f=cs.join(','),b=[...cs].reverse().join(',');p.cons.push('between:'+(f<b?f:b))}
   else if(kw==='kropki'||kw==='xv'){const a=cell(rest[1]),b=cell(rest[2]);p.cons.push(kw+':'+String(rest[0]).toLowerCase()+':'+Math.min(a,b)+','+Math.max(a,b))}
   else if(kw==='odd'||kw==='even'){for(const x of rest)p.cons.push(kw+':'+cell(x))}
   else if(/negative$/.test(kw))p.cons.push(kw+':'+rest.join(','));

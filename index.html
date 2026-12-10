@@ -3,13 +3,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=74">
+<link rel="stylesheet" href="style.css?v=75">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
  <header><button id="bMenu" class="hb" aria-label="Menu" aria-haspopup="true">☰</button><div id="pname"></div><button id="timer" class="hb tm">0:00</button><button id="bEdit" class="hb" aria-label="Edit puzzle">✎</button></header>
  <div id="info"><span id="infoTxt">No cage selected</span><span class="ib"><span id="gBadges" class="gbs"></span><button id="bPick" class="calc pick hidden">◎ Select colour</button><button id="bCalc" class="calc" disabled>Σ</button></span></div>
- <div id="gridWrap"><div id="grid"><div id="cellcol" aria-hidden="true"></div><svg id="lineko" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg></div><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="zippers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="palindromes" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
+ <div id="gridWrap"><div id="grid"><div id="cellcol" aria-hidden="true"></div><svg id="lineko" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg></div><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="zippers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="palindromes" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="betweens" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
  <div id="play">
    <div class="modebar">
    <div class="modes" role="radiogroup" aria-label="Entry mode">
@@ -26,7 +26,7 @@
   </div>
  </div>
  <div id="edit" class="hidden">
-  <div class="tabs"><button data-t="cage" class="on">Cages</button><button data-t="thermo">Thermos</button><button data-t="arrow">Arrows</button><button data-t="whisper">Whispers</button><button data-t="renban">Renban</button><button data-t="rsl">RSL</button><button data-t="zipper">Zippers</button><button data-t="palindrome">Palindromes</button><button data-t="kropki">Dots</button><button data-t="parity">Odd/Even</button><button data-t="giv">Givens</button></div>
+  <div class="tabs"><button data-t="cage" class="on">Cages</button><button data-t="thermo">Thermos</button><button data-t="arrow">Arrows</button><button data-t="whisper">Whispers</button><button data-t="between">Between</button><button data-t="renban">Renban</button><button data-t="rsl">RSL</button><button data-t="zipper">Zippers</button><button data-t="palindrome">Palindromes</button><button data-t="kropki">Dots</button><button data-t="parity">Odd/Even</button><button data-t="giv">Givens</button></div>
   <div id="eCage">
    <div class="sumrow"><span class="muted">Sum</span><div id="sumBuf">–</div><button id="bCreate" class="btn">Create cage</button><button id="bDelCage" class="btn danger hidden">Delete</button></div>
    <div class="pad sumpad" id="sumPad"></div>
@@ -39,8 +39,12 @@
    <div class="sumrow"><button id="bWhClear" class="btn sec">Clear</button><button id="bWhCreate" class="btn">Create whisper</button><button id="bWhDel" class="btn danger hidden">Delete</button></div>
    <p class="muted ehint">Drag (or tap cells one by one) along the green line, in order; diagonal steps are fine. Tap the last cell again to remove it. With nothing selected, tap a whisper to edit or delete it.</p>
   </div>
+  <div id="eBetween" class="hidden">
+   <div class="sumrow"><button id="bBtClear" class="btn sec">Clear</button><button id="bBtCreate" class="btn">Create between line</button><button id="bBtDel" class="btn danger hidden">Delete</button></div>
+   <p class="muted ehint">Drag (or tap cells one by one) from one circle, along the grey line, to the other circle; diagonal steps are fine. The first and last cells are the circles. Tap the last cell again to remove it. With nothing selected, tap a between line to edit or delete it.</p>
+  </div>
   <div id="eRenban" class="hidden">
-   <div class="sumrow"><button id="bRbClear" class="btn sec">Clear</button><button id="bRbCreate" class="btn">Create renban</button><button id="bRbDel" class="btn danger hidden">Delete</button></div>
+   <div class="sumrow"><button id="bRbClear" class="btn sec">Clear</button><button id="bRbOoo" class="btn sec" aria-pressed="false" title="Out-of-order renban: digits may not read straight up or down">⇄ Out of order</button><button id="bRbCreate" class="btn">Create renban</button><button id="bRbDel" class="btn danger hidden">Delete</button></div>
    <p class="muted ehint">Drag (or tap cells one by one) along the purple line, in order; diagonal steps are fine. Tap the last cell again to remove it. With nothing selected, tap a renban to edit or delete it.</p>
   </div>
   <div id="eRsl" class="hidden">
@@ -164,4 +168,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=74"></script><script src="puzzles/catalog.js?v=74"></script><script src="app.js?v=74"></script></body></html>
+<script src="tools/gen_killer.js?v=75"></script><script src="puzzles/catalog.js?v=75"></script><script src="app.js?v=75"></script></body></html>

@@ -1,4 +1,4 @@
-const C='sdk-v74',F=['./','index.html','app.js','style.css','manifest.json','icon-192.png','icon-512.png','icon-180.png','puzzles/index.json?v=74','puzzles/catalog.js?v=74','tools/gen_killer.js','tools/gen_worker.js?v=74','tools/gen_killer.js?v=74'];
+const C='sdk-v75',F=['./','index.html','app.js','style.css','manifest.json','icon-192.png','icon-512.png','icon-180.png','puzzles/index.json?v=75','puzzles/catalog.js?v=75','tools/gen_killer.js','tools/gen_worker.js?v=75','tools/gen_killer.js?v=75'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>c.add(u).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{const cl=r.clone();caches.open(C).then(c=>c.put(e.request,cl));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});

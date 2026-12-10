@@ -29,6 +29,7 @@ thermo r1c1 r1c2 r2c3          # thermometer, bulb first; each step to a neighbo
 arrow r1c1 r1c2 r1c3           # arrow: circle first, then the shaft in order to the arrowhead; shaft digits sum to the circle
 arrow r1c1 r1c2 > r2c3 r3c3    # 2-3 cell circle (read as a number) before ">", then the shaft
 whisper r1c1 r1c2 r2c3         # German whisper: cells in order along the line; neighbours differ by 5+
+between r1c1 r1c2 r1c3 r2c4   # between line: first/last are circles; line digits strictly between them
 rsl r1c1 r1c2 r2c3              # region-sum line: box borders split the line into equal-sum segments (aliases: regionsum, region-sum, region_sum)
 kropki w r1c1 r1c2             # white Kropki dot: consecutive digits (cells must share an edge)
 kropki b r3c4 r4c4             # black Kropki dot: one digit is double the other
@@ -306,9 +307,15 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v75: between lines, Wiggles, out-of-order look
+- **New puzzle:** Wiggles (zetamath, LMD 000UB3). Eight between lines, four givens.
+- **Between lines:** puzzle-file line `between r1c1 r1c2 … rNcN` (first and last cells are the circles). Digits on the line lie strictly between the circle digits (either order; repeats allowed where sudoku allows). Thin grey line with hollow circle ends, under the digits; clashes flagged; Σ Range pane; Help; editor Between tab; `tools/solve_cp.py` and `tools/check_dupes.js` support. The generator's Between chip is still "Soon".
+- **Out-of-order renbans** have a dashed white stripe down the pink line; the renban editor has an ⇄ Out of order toggle.
+- Tests: `sdk_test75.js` (WebKit and Chromium, 390×844 and 375×667).
+
 ## v74: Out of Order, out-of-order renbans, card label
 - **New puzzle:** Out of Order (blackjackfitz, LMD 000KIP). Seventeen 3-cell renban lines that must be out of order, six black dots.
-- **Out-of-order renban:** puzzle-file line `renban ooo r1c1 r1c2 r1c3` (also `out-of-order`). Same consecutive-set rule as a renban, plus: with every cell filled the line may not run straight up or down. Shown in the same pink; the Σ pane says so; `tools/solve_cp.py` enforces it. The editor does not toggle it yet.
+- **Out-of-order renban:** puzzle-file line `renban ooo r1c1 r1c2 r1c3` (also `out-of-order`). Same consecutive-set rule as a renban, plus: with every cell filled the line may not run straight up or down. Shown in the same pink; the Σ pane says so; `tools/solve_cp.py` enforces it. The editor toggle came in v75.
 - **Select Puzzle cards:** region-sum lines are counted after joining (v72 grouping) and labelled "region-sum lines" (was "N rsls"); whole-grid rules (anti-knight) are named on the card.
 - Tests: `sdk_test74.js` (699 checks, WebKit and Chromium, 390×844 and 375×667).
 

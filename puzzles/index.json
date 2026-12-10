@@ -1,5 +1,9 @@
 [
   {
+    "file": "wiggles-zetamath.txt",
+    "name": "Wiggles"
+  },
+  {
     "file": "out-of-order-blackjackfitz.txt",
     "name": "Out of Order"
   },

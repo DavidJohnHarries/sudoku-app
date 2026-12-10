@@ -1,0 +1,20 @@
+SUDOKU v1
+name Wiggles
+# Author: zetamath
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000UB3
+# Source: https://sudokupad.app/pxqsvtk7yj
+# Stars: 2 (LMD official; solvers suggest 1-1.5); Rating: 97%; Solves: 259 (as of 9 Dec 2026)
+# Rules: normal sudoku; between lines: every digit on a grey line lies strictly between the digits in the circles at either end of that line (either circle can be the low one; digits may repeat on a line where sudoku allows).
+givens ......... 9.4...... ......... ......... ......... ......... ....6.... .3....... .........
+solution 153427689 964835172 782691534 546378291 398214765 217956348 829163457 435782916 671549823
+tip Start with the long line from the circle in r3c2 to the circle in r2c7. It runs through six cells of row 1 (r1c2–r1c7), which need six different digits, so its two circles must be at least 7 apart: 1 and 8, 1 and 9, or 2 and 9. The given 9 in r2c1 sees both circles (box 1 and row 2), so the circles are 1 and 8 (either way round) and every cell on the line is 2–7. That leaves 1, 8 and 9 for r1c1, r1c8 and r1c9 — and r1c1 can't be 9 (box 1), so r1c1 and r3c2 are a 1/8 pair in box 1.
+tip Next, the line whose circles are r3c1 and r3c3. It passes through four cells of box 4 (r4c1, r5c1, r4c2, r4c3), which need four different digits, so its circles differ by at least 5. In box 1, 1 and 8 are taken by the r1c1/r3c2 pair and 4 and 9 are given, so the circles come from 2, 3, 5, 6 and 7 — the only pair at least 5 apart is 2 and 7. The last three cells of box 1 (r1c2, r1c3, r2c2) then hold 3, 5 and 6, and the 3 in r8c2 keeps 3 out of column 2: r1c3 = 3.
+tip Later, row 3 becomes a set of pairs: 2/7 in r3c1 and r3c3, 5/6 in r3c4 and r3c7, 3/4 in r3c8 and r3c9, plus the 9 in r3c5. So r3c2 and r3c6 are 1 and 8. r1c1 differs from r3c2 (box 1), and so does r2c7 (the two circles of the long line differ), so r1c1, r2c7 and r3c6 all hold the same digit. That digit is 1 — once it's in, the rest of the grid falls to singles and line logic.
+between r3c2 r2c2 r1c2 r1c3 r1c4 r1c5 r1c6 r1c7 r2c7
+between r3c1 r4c1 r5c1 r4c2 r4c3 r4c4 r3c4 r3c3
+between r3c5 r4c5 r4c6 r3c7
+between r6c7 r6c6 r6c5 r5c6 r5c7
+between r6c8 r7c8 r8c9 r7c9 r6c9
+between r9c1 r8c1 r7c2 r8c3 r9c3
+between r7c6 r8c5 r9c6
+between r5c4 r6c3 r5c2

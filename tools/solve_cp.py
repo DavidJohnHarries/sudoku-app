@@ -1,7 +1,7 @@
-# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/renban/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
+# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -21,6 +21,7 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0]=='even':even += [(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]]
     if t[0]=='renban':
         ooo=t[1] in('ooo','out-of-order');renbans.append([(int(x[1])-1)*9+int(x[3])-1 for x in (t[2:] if ooo else t[1:])]);oooflags.append(ooo)
+    if t[0] in('between','betweens','btw'):betweens.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('whisper','whispers','gw'):whispers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0]=='arrow':
         tk=t[1:];parts=[];cur=[]
@@ -82,6 +83,10 @@ for rbk,rb in enumerate(renbans):
             m.Add(v[k]<v[k+1]).OnlyEnforceIf(ups[k]);m.Add(v[k]>=v[k+1]).OnlyEnforceIf(ups[k].Not())
             m.Add(v[k]>v[k+1]).OnlyEnforceIf(dns[k]);m.Add(v[k]<=v[k+1]).OnlyEnforceIf(dns[k].Not())
         m.AddBoolOr([b.Not() for b in ups]);m.AddBoolOr([b.Not() for b in dns])
+# v75 between lines: every interior cell strictly between the two circle digits (either order)
+for bl in betweens:
+    a,b=x[bl[0]],x[bl[-1]];lo=m.NewIntVar(1,9,'');hi=m.NewIntVar(1,9,'');m.AddMinEquality(lo,[a,b]);m.AddMaxEquality(hi,[a,b])
+    for c in bl[1:-1]:m.Add(x[c]>=lo+1);m.Add(x[c]<=hi-1)
 for wl in whispers:
     for a,b in zip(wl,wl[1:]):m.AddForbiddenAssignments([x[a],x[b]],[(p,q) for p in range(1,10) for q in range(1,10) if abs(p-q)<5])
 def box(i): return (i//9)//3*3+(i%9)//3
