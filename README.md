@@ -307,6 +307,11 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v76: Interrogative
+- **New puzzle:** Interrogative (tallcat and zetamath, LMD 000QSR). Ten arrows, six between lines (one given, 7 at r9c6). Three tips.
+- No engine change: between lines and arrows share cells where an arrow circle is also a between-line end (drawn as one ring, two lines meeting there).
+- Tests: `sdk_test76.js` (WebKit and Chromium, 390×844 and 375×667).
+
 ## v75: between lines, Wiggles, out-of-order look
 - **New puzzle:** Wiggles (zetamath, LMD 000UB3). Eight between lines, four givens.
 - **Between lines:** puzzle-file line `between r1c1 r1c2 … rNcN` (first and last cells are the circles). Digits on the line lie strictly between the circle digits (either order; repeats allowed where sudoku allows). Thin grey line with hollow circle ends, under the digits; clashes flagged; Σ Range pane; Help; editor Between tab; `tools/solve_cp.py` and `tools/check_dupes.js` support. The generator's Between chip is still "Soon".

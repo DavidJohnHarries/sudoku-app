@@ -1,0 +1,28 @@
+SUDOKU v1
+name Interrogative
+# Author: tallcat and zetamath
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QSR
+# Source: https://sudokupad.app/nzvi5k0jqu
+# Stars: 2 (LMD official); Rating: 95%; Solves: 164 (as of 9 Dec 2026)
+# Rules: normal sudoku; arrows: digits on an arrow sum to the digit in its circle; between lines: every digit on a grey line lies strictly between the digits in the circles at either end of that line (a circle partway along a line starts a new between line).
+givens ......... ......... ......... ......... ......... ......... ......... ......... .....7...
+solution 365748912 298531476 147629538 724963185 639185247 851472369 472356891 516894723 983217654
+tip Start with the long line along row 1. Its five cells between the circles are in one row, so they are five different digits, all strictly between the circles: the circles must be at least 6 apart. Each circle is also the sum of two different cells (r2c1+r3c1 and r2c7+r3c7), so each is at least 3, and the only pair 6 or more apart is 3 and 9. Then r1c2–r1c6 hold exactly 4 to 8, which leaves 1 and 2 for r1c8 and r1c9. If r1c7 were 3, its arrow would need r2c7 and r3c7 to be 1 and 2 in the same box as r1c8 and r1c9: impossible. So r1c7 = 9, r1c1 = 3, and r2c1, r3c1 are 1 and 2.
+tip Column 1 now holds 3 in r1c1 and 1 and 2 in r2c1 and r3c1, so the two shaft cells r8c1 and r7c1 under r9c1 are at least 4 each, and different (same box). Their smallest sum is 4 + 5 = 9, and 9 is the largest digit, so r9c1 = 9, with r7c1 and r8c1 = 4 and 5. Row 5 gives another 9 for free: every cell in it except r5c3 and r5c7 is an arrow shaft or a between-line middle cell (neither can be 9), and r5c7 sees the 9 in r1c7. So r5c3 = 9.
+tip Later, back in the bottom-left corner: r9c1 = 9 is the high end of the line r9c1 – r7c3, whose three middle cells (r9c2, r9c3, r8c3) are three different digits in box 7, so none of them is 4, 5 or 9. The low end r7c3 can only be 2 or 3: 4 and 5 are used by r7c1 and r8c1, and from 6 up there are at most two digits (7 and 8) below the 9. So the arrow r7c3 = r6c3 + r5c4 is 2 or 3, which keeps r6c3 and r5c4 small, and r6c3 = 1 (r6c3 = 2 leads to a contradiction). Column 1 also needs 6, 7 and 8 in r4c1, r5c1 and r6c1.
+between r1c1 r1c2 r1c3 r1c4 r1c5 r1c6 r1c7
+between r9c1 r9c2 r9c3 r8c3 r7c3
+between r7c3 r6c2 r5c1 r4c1
+between r9c9 r9c8 r9c7 r8c7 r7c7
+between r7c7 r6c8 r5c9 r4c9
+between r7c5 r6c5 r5c5 r4c5 r3c6
+arrow r1c1 r2c1 r3c1
+arrow r1c7 r2c7 r3c7
+arrow r9c1 r8c1 r7c1
+arrow r7c3 r6c3 r5c4
+arrow r7c7 r6c7 r5c6
+arrow r9c9 r8c9 r7c9
+arrow r4c9 r5c8 r4c7
+arrow r4c1 r5c2 r4c3
+arrow r7c5 r8c6 r9c5
+arrow r3c6 r2c5 r3c4
