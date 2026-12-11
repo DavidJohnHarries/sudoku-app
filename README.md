@@ -30,6 +30,7 @@ arrow r1c1 r1c2 r1c3           # arrow: circle first, then the shaft in order to
 arrow r1c1 r1c2 > r2c3 r3c3    # 2-3 cell circle (read as a number) before ">", then the shaft
 whisper r1c1 r1c2 r2c3         # German whisper: cells in order along the line; neighbours differ by 5+
 between r1c1 r1c2 r1c3 r2c4   # between line: first/last are circles; line digits strictly between them
+diagonal                        # v77: both main diagonals hold 1-9 (or `diagonal down` r1c1-r9c9, `diagonal up` r9c1-r1c9)
 rsl r1c1 r1c2 r2c3              # region-sum line: box borders split the line into equal-sum segments (aliases: regionsum, region-sum, region_sum)
 kropki w r1c1 r1c2             # white Kropki dot: consecutive digits (cells must share an edge)
 kropki b r3c4 r4c4             # black Kropki dot: one digit is double the other
@@ -306,6 +307,14 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - Live preview: opening the pane picks a random seed and shows a small read-only preview of the puzzle. Any change regenerates it: difficulty and both dice at once, mechanic toggles after 1 s without another tap, seed typing after 0.7 s. Generation runs in a Web Worker (`tools/gen_worker.js`, falls back to the main thread); a newer request terminates a busy worker and stale results are ignored. A small spinner shows while it works. Play opens exactly the previewed puzzle without generating it again.
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
+
+## v77: Reflections, diagonal rule, merged rings, % without givens
+- **New puzzle:** Reflections (Wuschel, LMD 000QW1). Eleven killer cages plus the r1c1–r9c9 diagonal, no givens. Three tips.
+- **Diagonal rule:** puzzle-file line `diagonal` (both diagonals), `diagonal down` (r1c1–r9c9) or `diagonal up` (r9c1–r1c9); `x-sudoku` is an alias. A thin blue line under the digits, red clashes, pencil-mark clean-up, "can't go" darkening, Σ on the diagonal, ⤡/⤢/✕ badge, editor Diagonal button (Dots tab), Help entry, list-card label.
+- **Merged ring:** an arrow bulb and a between-line circle on the same cell share one ring.
+- **% filled:** counts filled non-given cells over non-given cells (list cards; nothing stored, so old saves read correctly).
+- Tools: `solve_cp.py` and `check_dupes.js` know `diagonal`.
+- Tests: `sdk_test77.js` (WebKit and Chromium, 390×844 and 375×667).
 
 ## v76: Interrogative
 - **New puzzle:** Interrogative (tallcat and zetamath, LMD 000QSR). Ten arrows, six between lines (one given, 7 at r9c6). Three tips.

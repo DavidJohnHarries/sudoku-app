@@ -25,6 +25,7 @@ function parse(text,file){
   else if(kw==='odd'||kw==='even'){for(const x of rest)p.cons.push(kw+':'+cell(x))}
   else if(/negative$/.test(kw))p.cons.push(kw+':'+rest.join(','));
   else if(kw==='antiknight'||kw==='anti-knight')p.cons.push('antiknight');
+  else if(kw==='diagonal'||kw==='diagonals'||kw==='x-sudoku'){const d=(rest[0]||'both').toLowerCase();p.cons.push('diagonal:'+({down:'down','\\':'down',main:'down',up:'up','/':'up',anti:'up'}[d]||'both'))}
  }
  p.cons.sort();p.layout=p.cons.join('|');p.key=p.givens+'#'+p.layout;
  return p;

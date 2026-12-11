@@ -1,0 +1,24 @@
+SUDOKU v1
+name Reflections
+# Author: Wuschel
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QW1
+# Source: https://sudokupad.app/f9b7rptnhq
+# Stars: 2 (LMD official); Rating: 97%; Solves: 276 (as of 11 Dec 2026)
+# Rules: normal sudoku; the marked diagonal (r1c1 to r9c9) holds 1-9 once each; digits in a cage do not repeat and add up to the cage total.
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 328974156 167835942 594261837 981746325 243519678 756382491 812497563 679153284 435628719
+tip Start in the top left with the small cages. The 6-cage (r1c1 r1c2 r2c1) can only be 1, 2, 3, so box 1 already has its 1, 2 and 3 there, and the 7-cage (r3c3 r3c4 r4c3) can only be 1, 2, 4: r3c3 is in box 1, so r3c3 = 4, leaving r3c4 and r4c3 as 1 and 2. Now use the 45 rule. Row 4 minus its 10-cage (r4c7–r4c9) gives r4c1–r4c6 = 35, and column 4 minus its 11-cage (r7c4–r9c4) gives r1c4–r6c4 = 34. Take row 4: r4c3 is 1 or 2, so the other five cells add to 33 or 34, but five different digits with a 1 or 2 among them reach only 32. So none of those five is 1 or 2; the same holds in column 4. Box 5 then has nowhere for its 1 but r5c5: r4c4–r4c6 and r5c4, r6c4 are ruled out, and r5c6 r6c5 r6c6 form the 19-cage, which cannot hold a 1 (1 + 18 would need two 9s). So r5c5 = 1.
+tip Mid-solve, hunt the diagonal's 2. By the time the 2s in r1c2, r3c4, r5c1 and r7c3 are known, column 7's 2 can only be in r8c7 or r9c7, so the 2 in box 9 is in column 7 and r8c8, r8c9, r9c8, r9c9 are not 2. Along the diagonal, r7c7 sees the 2 in r7c3 (same row), r8c8 and r9c9 are just ruled out, and r1c1–r5c5 are already 3, 6, 4, 7, 1, so the diagonal's 2 must be r6c6. That makes the 19-cage 2 + 8 + 9, and r7c7, r8c8, r9c9 take 5, 8, 9.
+tip Finish at the top. Box 2 already holds 9, 8, 2, 5 and 1, so its last four digits 3, 4, 6, 7 go in r1c5, r1c6, r2c5, r3c5. Column 6 has a 7 (r7c6) and row 1 has the 3 (r1c1), so r1c6 is 4 or 6. The 10-cage r1c5 + r2c5 would be 3 + 7 or 4 + 6; if it were 4 + 6, r1c6 would have neither digit left, so it is 3 + 7. Row 1 has the 3, so r1c5 = 7 and r2c5 = 3, and the top right unravels from there.
+diagonal down
+cage 6 r1c1 r1c2 r2c1
+cage 7 r3c3 r3c4 r4c3
+cage 10 r4c7 r4c8 r4c9
+cage 11 r7c4 r8c4 r9c4
+cage 19 r5c6 r6c5 r6c6
+cage 6 r5c1 r5c2
+cage 10 r1c5 r2c5
+cage 22 r2c6 r2c7 r3c7
+cage 8 r6c2 r7c2 r7c3
+cage 10 r6c9 r7c8 r7c9
+cage 17 r8c7 r9c6 r9c7

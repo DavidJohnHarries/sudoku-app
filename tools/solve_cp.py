@@ -1,7 +1,7 @@
-# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
+# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -11,6 +11,7 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0]=='kropki' and len(t)==4:dots.append((t[1].lower(),)+tuple((int(x[1])-1)*9+int(x[3])-1 for x in t[2:4]))
     if t[0]=='kropki-negative':neg=True
     if t[0] in('antiknight','anti-knight'):antiknight=True
+    if t[0] in('diagonal','diagonals','x-sudoku'):diagonal=(t[1] if len(t)>1 else 'both')
     if t[0]=='xv' and len(t)==4:xv.append((t[1].lower(),)+tuple((int(x[1])-1)*9+int(x[3])-1 for x in t[2:4]))
     if t[0] in('xv-negative','xvnegative'):
         rest=t[1].lower() if len(t)>1 else 'xv'
@@ -47,6 +48,9 @@ m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
 for k in range(9):
     m.AddAllDifferent([x[k*9+j] for j in range(9)]);m.AddAllDifferent([x[j*9+k] for j in range(9)])
     m.AddAllDifferent([x[(k//3*3+j//3)*9+k%3*3+j%3] for j in range(9)])
+# v77 diagonal (X): both main diagonals hold 1-9 once each
+if diagonal in('both','down'):m.AddAllDifferent([x[i*10] for i in range(9)])
+if diagonal in('both','up'):m.AddAllDifferent([x[i*8+8] for i in range(9)])
 if antiknight:
     for i in range(81):
         r,c=divmod(i,9)
