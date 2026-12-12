@@ -1,5 +1,6 @@
 SUDOKU v1
 name Convicted Blue Droplets
+author NicoD (Nicolas Duhail)
 # Author: NicoD (Nicolas Duhail)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SIS
 # Source: https://sudokupad.app/elpq3pjglo

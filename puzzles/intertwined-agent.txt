@@ -1,5 +1,6 @@
 SUDOKU v1
 name Intertwined
+author Agent
 # Author: Agent (entry as Sotehr; SudokuPad author field: Sotehr)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000V3S
 # Source: https://sudokupad.app/hg243dd7rv

@@ -1,5 +1,6 @@
 SUDOKU v1
 name Escape Room
+author sujoyku
 # Author: sujoyku
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000J9E
 # Play: https://sudokupad.app/hu2inqymo8

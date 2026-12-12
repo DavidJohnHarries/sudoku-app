@@ -1,5 +1,6 @@
 SUDOKU v1
 name Bent out of Shape
+author MSDOS (Matt Tressel)
 # Author: MSDOS (Matt Tressel)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000P97
 # Source: https://sudokupad.app/biz33hgyye

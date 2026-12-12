@@ -3,12 +3,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=78">
+<link rel="stylesheet" href="style.css?v=79">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
  <header><button id="bMenu" class="hb" aria-label="Menu" aria-haspopup="true">☰</button><div id="pname"></div><button id="timer" class="hb tm">0:00</button><button id="bEdit" class="hb" aria-label="Edit puzzle">✎</button></header>
- <div id="info"><span id="infoTxt">No cage selected</span><span class="ib"><span id="gBadges" class="gbs"></span><button id="bPick" class="calc pick hidden">◎ Select colour</button><button id="bCalc" class="calc" disabled>Σ</button></span></div>
+ <div id="info"><span id="infoTxt">No cage selected</span><span class="ib"><span id="gBadges" class="gbs"></span><button id="bCalc" class="calc" disabled>Σ</button></span></div>
  <div id="gridWrap"><div id="grid"><div id="cellcol" aria-hidden="true"></div><svg id="lineko" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg></div><svg id="diag" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="zippers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="palindromes" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="betweens" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
  <div id="play">
    <div class="modebar">
@@ -26,7 +26,7 @@
   </div>
  </div>
  <div id="edit" class="hidden">
-  <div class="tabs"><button data-t="cage" class="on">Cages</button><button data-t="thermo">Thermos</button><button data-t="arrow">Arrows</button><button data-t="whisper">Whispers</button><button data-t="between">Between</button><button data-t="renban">Renban</button><button data-t="rsl">RSL</button><button data-t="zipper">Zippers</button><button data-t="palindrome">Palindromes</button><button data-t="kropki">Dots</button><button data-t="parity">Odd/Even</button><button data-t="giv">Givens</button></div>
+  <div class="tabs"><button data-t="cage" class="on">Cages</button><button data-t="thermo">Thermos</button><button data-t="arrow">Arrows</button><button data-t="whisper">Whispers</button><button data-t="between">Between</button><button data-t="renban">Renban</button><button data-t="rsl">RSL</button><button data-t="zipper">Zippers</button><button data-t="palindrome">Palindromes</button><button data-t="kropki">Dots</button><button data-t="parity">Odd/Even</button><button data-t="giv">Givens</button><button data-t="info">Info</button></div>
   <div id="eCage">
    <div class="sumrow"><span class="muted">Sum</span><div id="sumBuf">–</div><button id="bCreate" class="btn">Create cage</button><button id="bDelCage" class="btn danger hidden">Delete</button></div>
    <div class="pad sumpad" id="sumPad"></div>
@@ -70,6 +70,11 @@
   </div>
   <div id="eParity" class="hidden">
    <p class="muted ehint">Tap a cell to cycle: no mark → grey circle (odd: 1, 3, 5, 7, 9) → grey square (even: 2, 4, 6, 8) → none.</p>
+  </div>
+  <div id="eInfo" class="hidden">
+   <label class="einf"><span class="muted">Author</span><input id="eAuthor" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. RedBarchetta (blank = no byline)"></label>
+   <label class="einf"><span class="muted">Rules</span><textarea id="eRules" rows="4" placeholder="Leave blank to use the app's own summary of this puzzle's rules"></textarea></label>
+   <p class="muted ehint">These show on the puzzle's rules card (the ℹ button beside Σ). Rules text is optional: use it for the author's exact wording; blank = the app writes one sentence per rule in the puzzle.</p>
   </div>
   <div id="eGiv" class="hidden"><div class="pad" id="givPad"></div></div>
   <div id="warn"></div>
@@ -168,4 +173,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=78"></script><script src="puzzles/catalog.js?v=78"></script><script src="app.js?v=78"></script></body></html>
+<script src="tools/gen_killer.js?v=79"></script><script src="puzzles/catalog.js?v=79"></script><script src="app.js?v=79"></script></body></html>

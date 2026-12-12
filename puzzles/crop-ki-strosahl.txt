@@ -1,5 +1,6 @@
 SUDOKU v1
 name Crop-ki
+author Strosahl
 # Author: Strosahl
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000LIW
 # Source: https://sudokupad.app/ufmpu77z5s

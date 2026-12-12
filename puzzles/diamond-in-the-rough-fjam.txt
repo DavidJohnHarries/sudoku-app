@@ -1,5 +1,6 @@
 SUDOKU v1
 name Diamond In The Rough
+author fjam
 # Author: fjam
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000GWB
 # Source: https://tinyurl.com/ditrsudoku

@@ -1,5 +1,6 @@
 SUDOKU v1
 name Take a Zip
+author sujoyku
 # Author: sujoyku
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OQE
 # Source: https://sudokupad.app/ghtow9r5km

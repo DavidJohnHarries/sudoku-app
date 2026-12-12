@@ -1,5 +1,6 @@
 SUDOKU v1
 name A Square Arrow Ring
+author meggen033
 # Author: meggen033
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000MHI
 # Source: https://sudokupad.app/an94nqii9y

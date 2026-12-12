@@ -1,5 +1,6 @@
 SUDOKU v1
 name Octo
+author PhoenixAki
 # Author: PhoenixAki
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000USO
 # Source: https://sudokupad.app/qt1kjz85ws

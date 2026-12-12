@@ -26,6 +26,8 @@ givens 53..7.... 6..195... ... # 81 chars, 1-9 or . (0 also = empty); spaces/| i
 solution 534678912 6..        # optional published solution, same layout as givens; mismatching user digits draw red
 cage 21 r1c1 r1c2 r2c1         # cage SUM CELL...
 thermo r1c1 r1c2 r2c3          # thermometer, bulb first; each step to a neighbour (diagonals ok); digits strictly increase
+author RedBarchetta              # v79: byline on the rules card (# Author: comments still read)
+rules Normal sudoku rules apply. …  # v79: optional; the author's exact wording for the rules card
 thermo slow r1c1 r1c2 r2c3     # v78: slow thermometer, digits never decrease (equal only in cells that don't share a house)
 arrow r1c1 r1c2 r1c3           # arrow: circle first, then the shaft in order to the arrowhead; shaft digits sum to the circle
 arrow r1c1 r1c2 > r2c3 r3c3    # 2-3 cell circle (read as a number) before ">", then the shaft
@@ -308,6 +310,13 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - Live preview: opening the pane picks a random seed and shows a small read-only preview of the puzzle. Any change regenerates it: difficulty and both dice at once, mechanic toggles after 1 s without another tap, seed typing after 0.7 s. Generation runs in a Web Worker (`tools/gen_worker.js`, falls back to the main thread); a newer request terminates a busy worker and stale results are ignored. A small spinner shows while it works. Play opens exactly the previewed puzzle without generating it again.
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
+
+## v79: Rules card, thermo region Σ, Select button removed
+- **Rules card:** the button left of Σ (always i, plus the whole-grid rule icons when there are any) opens the puzzle's rules: name, "by <author>" ("Generated" for generator puzzles; none for pasted/new), then "Normal sudoku rules apply." and one sentence per mechanic. 
+- **Format:** `author NAME` and `rules TEXT` (the author's wording; replaces the generated paragraph; several lines join). `# Author:` comments are still read. All built-ins carry `author`. Editor **Info** tab.
+- **Thermo region Σ:** a thermo on the same cells as a region-sum line opens one sheet: totals and sets filtered by the thermo order (slow or strict), placed digits, centre marks and peers; each cell's possible digits; crossings shared with the region-sum sheet.
+- **Colour / Letter:** ◎ Select colour/letter and long-press removed; Σ always shown. Letter mode: double-tap a one-letter cell selects every cell with that letter.
+- Tests: `sdk_test79.js` (WebKit and Chromium, 390×844 and 375×667).
 
 ## v78: Region Thermo 3, slow thermos, double-tap order
 - **New puzzle:** Region Thermo 3 (RedBarchetta, LMD 000SB6). Six lines that are both region-sum lines and slow thermometers, no givens. Three tips.

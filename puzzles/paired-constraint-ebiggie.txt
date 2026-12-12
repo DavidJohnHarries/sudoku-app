@@ -1,5 +1,6 @@
 SUDOKU v1
 name Paired Constraint
+author ebiggie
 # Author: ebiggie
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000N15
 # Source: https://sudokupad.app/oz3s1ehzdr

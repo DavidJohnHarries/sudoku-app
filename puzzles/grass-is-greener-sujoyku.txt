@@ -1,5 +1,6 @@
 SUDOKU v1
 name The Grass is Always Greener in the Other Corners
+author sujoyku
 # Author: sujoyku
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000V1O
 # Source: https://sudokupad.app/xnocqe9cf6

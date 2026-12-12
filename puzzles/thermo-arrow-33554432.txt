@@ -1,5 +1,6 @@
 SUDOKU v1
 name Thermo Arrow Sudoku
+author 33554432
 # Author: 33554432
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0008DX
 # Source: https://f-puzzles.com/?id=yyn6q2ck

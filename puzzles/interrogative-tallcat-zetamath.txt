@@ -1,5 +1,6 @@
 SUDOKU v1
 name Interrogative
+author tallcat and zetamath
 # Author: tallcat and zetamath
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QSR
 # Source: https://sudokupad.app/nzvi5k0jqu

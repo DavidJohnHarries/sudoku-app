@@ -1,5 +1,6 @@
 SUDOKU v1
 name The Pink Challenge
+author wuc
 # Author: wuc
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000NQP
 # Source: https://sudokupad.app/tdatbkqqlf

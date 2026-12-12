@@ -1,5 +1,6 @@
 SUDOKU v1
 name A Totally Balanced Approach
+author gdc
 # Author: gdc
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FJR
 # Source: https://sudokupad.app/gdc/zipper

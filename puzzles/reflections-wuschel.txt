@@ -1,5 +1,6 @@
 SUDOKU v1
 name Reflections
+author Wuschel
 # Author: Wuschel
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QW1
 # Source: https://sudokupad.app/f9b7rptnhq

@@ -1,5 +1,6 @@
 SUDOKU v1
 name Catacomb
+author NicoD (Nicolas Duhail)
 # Author: NicoD (Nicolas Duhail)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RUG
 # Source: https://sudokupad.app/qq8xbxzmj2

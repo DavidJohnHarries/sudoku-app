@@ -1,5 +1,6 @@
 SUDOKU v1
 name Tumble
+author dumediat
 # Author: dumediat
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000G13
 # Source: https://f-puzzles.com/?id=yrexv7rn

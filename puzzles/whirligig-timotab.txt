@@ -1,5 +1,6 @@
 SUDOKU v1
 name Whirligig
+author timotab
 # Author: timotab
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000M5B
 # Source: https://sudokupad.app/9lvsj6c3jd
