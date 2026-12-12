@@ -26,6 +26,7 @@ givens 53..7.... 6..195... ... # 81 chars, 1-9 or . (0 also = empty); spaces/| i
 solution 534678912 6..        # optional published solution, same layout as givens; mismatching user digits draw red
 cage 21 r1c1 r1c2 r2c1         # cage SUM CELL...
 thermo r1c1 r1c2 r2c3          # thermometer, bulb first; each step to a neighbour (diagonals ok); digits strictly increase
+thermo slow r1c1 r1c2 r2c3     # v78: slow thermometer, digits never decrease (equal only in cells that don't share a house)
 arrow r1c1 r1c2 r1c3           # arrow: circle first, then the shaft in order to the arrowhead; shaft digits sum to the circle
 arrow r1c1 r1c2 > r2c3 r3c3    # 2-3 cell circle (read as a number) before ">", then the shaft
 whisper r1c1 r1c2 r2c3         # German whisper: cells in order along the line; neighbours differ by 5+
@@ -307,6 +308,14 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - Live preview: opening the pane picks a random seed and shows a small read-only preview of the puzzle. Any change regenerates it: difficulty and both dice at once, mechanic toggles after 1 s without another tap, seed typing after 0.7 s. Generation runs in a Web Worker (`tools/gen_worker.js`, falls back to the main thread); a newer request terminates a busy worker and stale results are ignored. A small spinner shows while it works. Play opens exactly the previewed puzzle without generating it again.
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
+
+## v78: Region Thermo 3, slow thermos, double-tap order
+- **New puzzle:** Region Thermo 3 (RedBarchetta, LMD 000SB6). Six lines that are both region-sum lines and slow thermometers, no givens. Three tips.
+- **Slow thermo:** puzzle-file line `thermo slow BULB r1c2 …` (alias `slow-thermo`). Digits never decrease from the bulb; a digit can repeat only in cells that don't share a row, column or box. Dashed white stripe on the thermo, red on a decrease, Σ pane SLOW THERMO, Help entry, editor Slow toggle, list-card label "N slow thermos".
+- A thermo that runs along a region-sum line is drawn as a wider grey tube (blue line on top with a grey rim).
+- **Double-tap order:** on a cell outside every cage the whole box is selected first, then the box's uncaged cells (caged cells: cage, then box, as before).
+- Tools: `solve_cp.py` and `check_dupes.js` know `thermo slow`.
+- Tests: `sdk_test78.js` (WebKit and Chromium, 390×844 and 375×667).
 
 ## v77: Reflections, diagonal rule, merged rings, % without givens
 - **New puzzle:** Reflections (Wuschel, LMD 000QW1). Eleven killer cages plus the r1c1–r9c9 diagonal, no givens. Three tips.

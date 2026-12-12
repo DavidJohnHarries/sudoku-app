@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=77">
+<link rel="stylesheet" href="style.css?v=78">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
@@ -32,8 +32,8 @@
    <div class="pad sumpad" id="sumPad"></div>
   </div>
   <div id="eThermo" class="hidden">
-   <div class="sumrow"><button id="bThClear" class="btn sec">Clear</button><button id="bThCreate" class="btn">Create thermo</button><button id="bThDel" class="btn danger hidden">Delete</button></div>
-   <p class="muted ehint">Drag (or tap cells one by one) from the bulb to the tip. Tap the last cell again to remove it. With nothing selected, tap a thermo to edit or delete it.</p>
+   <div class="sumrow"><button id="bThClear" class="btn sec">Clear</button><button id="bThSlow" class="btn sec" aria-pressed="false" title="Slow thermo: digits never decrease">Slow</button><button id="bThCreate" class="btn">Create thermo</button><button id="bThDel" class="btn danger hidden">Delete</button></div>
+   <p class="muted ehint">Drag (or tap cells one by one) from the bulb to the tip. Tap the last cell again to remove it. With nothing selected, tap a thermo to edit or delete it. “Slow” makes the next thermo (or the selected one) non-decreasing: it gets a dashed white stripe.</p>
   </div>
   <div id="eWhisper" class="hidden">
    <div class="sumrow"><button id="bWhClear" class="btn sec">Clear</button><button id="bWhCreate" class="btn">Create whisper</button><button id="bWhDel" class="btn danger hidden">Delete</button></div>
@@ -168,4 +168,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=77"></script><script src="puzzles/catalog.js?v=77"></script><script src="app.js?v=77"></script></body></html>
+<script src="tools/gen_killer.js?v=78"></script><script src="puzzles/catalog.js?v=78"></script><script src="app.js?v=78"></script></body></html>

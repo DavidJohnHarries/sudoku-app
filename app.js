@@ -9,6 +9,7 @@ const COLOURS=['#fca5a5','#fdba74','#fde047','#86efac','#5eead4','#93c5fd','#c4b
 const MAXCOL=4,MAXLET=4;
 const LETTERS=['a','b','c','d','e','f','g','★','◆'];
 // Feature flags / hooks for later variants (thermometers, arrows, kropki...): add a parser section + a draw layer.
+let thSlowDraft=false; // v78 editor: slow flag for the next new thermo
 let rbOooDraft=false; // v75 editor: out-of-order flag for the next new renban
 const FEATURES={calculator:true,thermo:true,kropki:true,arrows:true,whispers:true,renban:true,rsl:true,zipper:true,palindrome:true,xv:true,parity:true,letters:true};
 // Colours: up to 4 per cell, drawn in palette order as pie wedges. At most one may be boosted
@@ -97,9 +98,9 @@ function parsePuzzle(text){
    else{sum=+toks[0];cells=toks.slice(1).map(parseCell);if(!Number.isInteger(sum)||sum<1||sum>45){errs.push(`Line ${ln}: expected "cage SUM r1c1 r1c2 ..." or "cage r1c1 r1c2 ..." (no total)`);continue}}
    if(!cells.length||cells.some(c=>c<0)){errs.push(`Line ${ln}: expected "cage SUM r1c1 r1c2 ..." or "cage r1c1 r1c2 ..." (no total)`);continue}
    const cg={sum,cells:[...new Set(cells)].sort((a,b)=>a-b),elim:[]};p.cages.push(cg);cageByAnchor[cg.cells[0]]=cg}
-  else if(kw==='thermo'){const cs=toks.map(parseCell);
+  else if(kw==='thermo'||kw==='slow-thermo'||kw==='slowthermo'){const slow=kw!=='thermo'||/^slow$/i.test(toks[0]||'');const cs=(kw==='thermo'&&slow?toks.slice(1):toks).map(parseCell);
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "thermo BULB r1c2 r1c3 ..." (2+ cells, bulb first)`);continue}
-   const why=thermoProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.thermos.push({cells:cs})}
+   const why=thermoProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.thermos.push(slow?{cells:cs,slow:true}:{cells:cs})}
   else if(kw==='whisper'||kw==='whispers'||kw==='gw'){const cs=toks.map(parseCell);
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "whisper r1c1 r1c2 r2c3 ..." (2+ cells in order along the line)`);continue}
    const why=whisperProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.whispers.push({cells:cs})}
@@ -320,7 +321,7 @@ function exportPuzzle(p,state){
  const L=['SUDOKU v1','name '+p.name];if(p.author)L.push('# Author: '+p.author);L.push('givens '+gridStr(p.givens));
  if(p.sol&&p.sol.some(x=>x))L.push('solution '+gridStr(p.sol));
  for(const c of p.cages)L.push((c.sum!=null?`cage ${c.sum} `:'cage ')+c.cells.map(RC).join(' '));
- for(const t of p.thermos||[])L.push('thermo '+t.cells.map(RC).join(' '));
+ for(const t of p.thermos||[])L.push('thermo '+(t.slow?'slow ':'')+t.cells.map(RC).join(' '));
  for(const a of p.arrows||[])L.push(fmtArrow(a));
  for(const w of p.whispers||[])L.push('whisper '+w.cells.map(RC).join(' '));
  for(const b of p.betweens||[])L.push('between '+b.cells.map(RC).join(' '));
@@ -454,7 +455,7 @@ function calcTarget(){
 // ---------- Storage ----------
 let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
 if(!Object.keys(DB).length){const {p}=parsePuzzle(SAMPLE);DB[p.id]=p;curId=p.id}
-for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=p.thermos||[];p.whispers=p.whispers||[];p.betweens=(p.betweens||[]).map(b=>({cells:b.cells}));p.renbans=(p.renbans||[]).map(r=>r.ooo?{cells:r.cells,elim:r.elim||[],ooo:true}:{cells:r.cells,elim:r.elim||[]});p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.diagonal=normDiag(p.diagonal)||'';p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
+for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=(p.thermos||[]).map(t=>t.slow?{cells:t.cells,slow:true}:{cells:t.cells});p.whispers=p.whispers||[];p.betweens=(p.betweens||[]).map(b=>({cells:b.cells}));p.renbans=(p.renbans||[]).map(r=>r.ooo?{cells:r.cells,elim:r.elim||[],ooo:true}:{cells:r.cells,elim:r.elim||[]});p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.diagonal=normDiag(p.diagonal)||'';p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
 if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
 let P=DB[curId];
 let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
@@ -574,6 +575,9 @@ function pie(o){o=normCol(o);const cs=o.c;if(!cs.length)return'transparent';if(c
 let bad=new Set(),cageBad=new Set(),thermoBad=new Set(),arrowBad=new Set(),whisperBad=new Set(),betweenBad=new Set(),renbanBad=new Set(),rslBad=new Set(),zipperBad=new Set(),palindromeBad=new Set(),dotBad=new Set(),negBad=[],xvBad=new Set(),xvNegBad=[],parityBad=new Set();
 // Thermo: digits at positions a<b need v[b]-v[a] >= b-a, and position k (of n) can only hold k+1 .. 9-(n-1-k).
 function thermoConflicts(t,out){const cs=t.cells,n=cs.length;let broke=false;
+ if(t.slow){ // v78 slow thermo: digits never decrease from the bulb (equal digits are fine unless the two cells share a row, column or box, which the normal clash check already flags)
+  for(let a=0;a<n;a++){const va=valAt(cs[a]);if(!va)continue;for(let b=a+1;b<n;b++){const vb=valAt(cs[b]);if(vb&&vb<va){out.add(cs[a]);out.add(cs[b]);broke=true}}}
+  return broke}
  for(let a=0;a<n;a++){const va=valAt(cs[a]);if(!va)continue;
   if(va<a+1||va>9-(n-1-a)){out.add(cs[a]);broke=true}
   for(let b=a+1;b<n;b++){const vb=valAt(cs[b]);if(vb&&vb-va<b-a){out.add(cs[a]);out.add(cs[b]);broke=true}}}
@@ -730,8 +734,11 @@ function renderParity(){const el=$('#parity');if(!el)return;let g='';
 // Thermometers: a grey bulb + rounded line through cell centres, in their own SVG layer above the
 // cells with mix-blend-mode:multiply (so digits, notes and colours show through) and below the cage outlines.
 function thermoPath(cs){return cs.map((i,k)=>`${k?'L':'M'}${COL(i)*100+50} ${ROW(i)*100+50}`).join('')}
-function thermoSVG(cs,col,op){if(!cs.length)return '';const b=cs[0];
- return `<g opacity="${op}"><circle cx="${COL(b)*100+50}" cy="${ROW(b)*100+50}" r="33" fill="${col}"/>`+(cs.length>1?`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>`:'')+'</g>'}
+// v78: a slow thermo is the same grey thermo with a dashed white stripe down its centre (the app's mark for "a twist on this line", as on out-of-order renbans); ink sits above, so digits are never covered.
+// v78: a thermo that runs exactly along a region-sum line (Region Thermo puzzles) is drawn as a wider grey tube, so the blue line on top of it leaves a grey rim and both rules stay visible.
+function thermoWide(cs){if(!cs||cs.length<2)return false;const k=cs.slice().sort((a,b)=>a-b).join(',');return (P.rsls||[]).some(r=>r.cells.length===cs.length&&r.cells.slice().sort((a,b)=>a-b).join(',')===k)}
+function thermoSVG(cs,col,op,slow){if(!cs.length)return '';const b=cs[0],TW=thermoWide(cs)?38:24;
+ return `<g opacity="${op}"><circle cx="${COL(b)*100+50}" cy="${ROW(b)*100+50}" r="33" fill="${col}"/>`+(cs.length>1?`<path d="${thermoPath(cs)}" fill="none" stroke="${col}" stroke-width="${TW}" stroke-linecap="round" stroke-linejoin="round"/>`+(slow?`<path class="slowstripe" d="${thermoPath(cs)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="4" stroke-dasharray="13 11" stroke-linecap="butt" stroke-linejoin="round"/>`:''):'')+'</g>'}
 // Arrows: SudokuPad-style grey ring (or pill) around the circle and a thin line with an open
 // arrowhead through the shaft cell centres, under the cage outlines, multiplied so digits show through.
 const AR_R=37;
@@ -817,8 +824,8 @@ function renderArrows(){const el=$('#arrows');if(!el)return;let g='';
  if(editing&&etab==='arrow'&&sel.size&&editLine<0)g+=arrowSVG([...sel],arrowB,'#3b82f6');
  el.innerHTML=g}
 function renderThermos(){const el=$('#thermo');if(!el)return;let g='';
- (P.thermos||[]).forEach((t,k)=>{const hot=editing&&etab==='thermo'&&k===editLine,L=lineStyle('#c8ccd2',1);g+=thermoSVG(t.cells,hot?'#93c5fd':thermoBad.has(k)?'#fca5a5':L.col,hot||thermoBad.has(k)?1:L.op)});
- if(editing&&etab==='thermo'&&sel.size&&editLine<0)g+=thermoSVG([...sel],'#93c5fd',1);
+ (P.thermos||[]).forEach((t,k)=>{const hot=editing&&etab==='thermo'&&k===editLine,L=lineStyle('#c8ccd2',1);g+=thermoSVG(t.cells,hot?'#93c5fd':thermoBad.has(k)?'#fca5a5':L.col,hot||thermoBad.has(k)?1:L.op,t.slow)});
+ if(editing&&etab==='thermo'&&sel.size&&editLine<0)g+=thermoSVG([...sel],'#93c5fd',1,thSlowDraft);
  el.innerHTML=g}
 // v54: white under-stroke of every constraint-line (same paths, caps, joins and widths as the
 // painted lines), in #lineko on top of #cellcol and under the cells' dimming. The line then
@@ -839,7 +846,7 @@ function knockoutShapes(col){
    bits.push(`<circle cx="${cx}" cy="${cy}" r="${W(15)}" fill="${C}"/>`)}};
  const koThermo=cs=>{if(!cs||!cs.length)return;
   bits.push(`<circle cx="${COL(cs[0])*100+50}" cy="${ROW(cs[0])*100+50}" r="${(33+24*m/2).toFixed(3)}" fill="${C}"/>`);
-  if(cs.length>1)stroke(thermoPath(cs),24)};
+  if(cs.length>1)stroke(thermoPath(cs),thermoWide(cs)?38:24)};
  const koArrow=(cs,b,forks)=>{if(!cs||!cs.length)return;
   b=Math.min(b||1,cs.length);const X=i=>COL(i)*100+50,Y=i=>ROW(i)*100+50;
   const circ=cs.slice(0,b),shafts=[cs.slice(b),...(forks||[])].filter(sh=>sh&&sh.length);
@@ -903,7 +910,7 @@ const SIGMA_LABEL={cage:'Σ Combos',group:'Σ Combos',set:'Σ Combos',thermo:'Σ
 function selInfoText(){
  if(!sel.size)return numSel?(multi?`Number ${numSel} locked (Multi) — tap ${numSel} to clear`:`Number ${numSel} — tap ${numSel} again to clear`):(P.kropkiNeg||P.xvNegX||P.xvNegV||P.antiknight||P.diagonal?'Tap a cell · '+[P.diagonal==='both'?'diagonals':P.diagonal?'diagonal':'',P.antiknight?'anti-knight':'',P.kropkiNeg?'all dots given':'', (P.xvNegX&&P.xvNegV)?'all X/V given':P.xvNegX?'all X given':P.xvNegV?'all V given':''].filter(Boolean).join(' · '):'Tap a cell to select');
  const t=selTotal(),T0=calcTarget();
- if(T0&&T0.type==='thermo'&&!(t.known&&sel.size>1))return `Thermo (${P.thermos[T0.k].cells.length} cells) — Σ for ranges`;
+ if(T0&&T0.type==='thermo'&&!(t.known&&sel.size>1))return `${P.thermos[T0.k].slow?'Slow thermo':'Thermo'} (${P.thermos[T0.k].cells.length} cells) — Σ for ranges`;
  if(T0&&T0.type==='kropki'){const d=P.kropki[T0.k];return `${d.t==='w'?'White':'Black'} dot — Σ for pairs`}
  if(T0&&T0.type==='renban'&&!(t.known&&sel.size>1))return `Renban (${P.renbans[T0.k].cells.length} cells) — Σ for runs`;
  if(T0&&T0.type==='palindrome'&&!(t.known&&sel.size>1))return `Palindrome (${P.palindromes[T0.k].cells.length} cells) — Σ for pairs`;
@@ -1022,7 +1029,7 @@ function renderControls(){
  $('#bEdit').textContent=editing?'✓':'✎';
  $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===etab));
  $('#eCage').classList.toggle('hidden',etab!=='cage');$('#eKropki').classList.toggle('hidden',etab!=='kropki');$('#eParity').classList.toggle('hidden',etab!=='parity');$('#bKNeg').classList.toggle('on',!!P.kropkiNeg);{const b=$('#bAK');if(b){b.classList.toggle('on',!!P.antiknight);b.setAttribute('aria-pressed',P.antiknight?'true':'false')}};{const b=$('#bDiag');if(b){b.classList.toggle('on',!!P.diagonal);b.setAttribute('aria-pressed',P.diagonal?'true':'false');b.lastChild.textContent=DIAG_TXT[P.diagonal||'']}};$('#bKNeg').setAttribute('aria-pressed',P.kropkiNeg?'true':'false');$('#bXVNeg').classList.toggle('on',!!(P.xvNegX&&P.xvNegV));$('#bXVNeg').setAttribute('aria-pressed',(P.xvNegX&&P.xvNegV)?'true':'false');$('#eThermo').classList.toggle('hidden',etab!=='thermo');$('#eArrow').classList.toggle('hidden',etab!=='arrow');$('#eWhisper').classList.toggle('hidden',etab!=='whisper');if($('#eBetween'))$('#eBetween').classList.toggle('hidden',etab!=='between');if($('#bBtCreate'))$('#bBtCreate').textContent=editLine>=0?'Update between line':'Create between line';if($('#bBtDel'))$('#bBtDel').classList.toggle('hidden',editLine<0||etab!=='between');{const b=$('#bRbOoo');if(b){const on=editLine>=0&&P.renbans[editLine]?!!P.renbans[editLine].ooo:rbOooDraft;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}}$('#eRenban').classList.toggle('hidden',etab!=='renban');$('#eRsl').classList.toggle('hidden',etab!=='rsl');if($('#eZipper'))$('#eZipper').classList.toggle('hidden',etab!=='zipper');if($('#ePalindrome'))$('#ePalindrome').classList.toggle('hidden',etab!=='palindrome');$('#bRbCreate').textContent=editLine>=0?'Update renban':'Create renban';$('#bRbDel').classList.toggle('hidden',editLine<0||etab!=='renban');$('#bRslCreate').textContent=editLine>=0?'Update region-sum line':'Create region-sum line';$('#bRslDel').classList.toggle('hidden',editLine<0||etab!=='rsl');if($('#bZpCreate'))$('#bZpCreate').textContent=editLine>=0?'Update zipper line':'Create zipper line';if($('#bZpDel'))$('#bZpDel').classList.toggle('hidden',editLine<0||etab!=='zipper');if($('#bPalCreate'))$('#bPalCreate').textContent=editLine>=0?'Update palindrome':'Create palindrome';if($('#bPalDel'))$('#bPalDel').classList.toggle('hidden',editLine<0||etab!=='palindrome');$('#bWhCreate').textContent=editLine>=0?'Update whisper':'Create whisper';$('#bWhDel').classList.toggle('hidden',editLine<0||etab!=='whisper');$('#bArCreate').textContent=editLine>=0?'Update arrow':'Create arrow';$('#bArDel').classList.toggle('hidden',editLine<0||etab!=='arrow');if($('#bArFork'))$('#bArFork').classList.toggle('hidden',editLine<0||etab!=='arrow');$('#bArB').textContent='Circle: '+arrowB;
- $('#bThCreate').textContent=editLine>=0?'Update thermo':'Create thermo';$('#bThDel').classList.toggle('hidden',editLine<0);$('#eGiv').classList.toggle('hidden',etab!=='giv');
+ $('#bThCreate').textContent=editLine>=0?'Update thermo':'Create thermo';{const b=$('#bThSlow');if(b){const on=editLine>=0&&P.thermos[editLine]?!!P.thermos[editLine].slow:thSlowDraft;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}}$('#bThDel').classList.toggle('hidden',editLine<0);$('#eGiv').classList.toggle('hidden',etab!=='giv');
  $('#sumBuf').textContent=sumBuf||'–';
  $('#bCreate').textContent=editCage>=0?'Update cage':'Create cage';$('#bDelCage').classList.toggle('hidden',editCage<0);
  $('#bUndo').disabled=$('#eUndo').disabled=!undoS.length;$('#bRedo').disabled=$('#eRedo').disabled=!redoS.length;
@@ -1227,8 +1234,9 @@ function tapGroups(i){const L=[];for(const k of cagesOf[i])L.push(P.cages[k].cel
  for(const k of palindromesOf[i])L.push(P.palindromes[k].cells);
  for(const g of rslLinesOf[i]||[])L.push(rslLines[g].cells);
  for(const k of zippersOf[i])L.push(P.zippers[k].cells);
- if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length));
- L.push(BOXCELLS(i));const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
+ // v78: for a cell outside every cage the whole box comes first, then the box's uncaged cells (dedupe below handles the case where they coincide).
+ L.push(BOXCELLS(i));
+ if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length));const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
 let gp=null,multi=false,tapSeq={cell:-1,t:0,n:0,base:null},dtCycle={cell:-1,idx:0,len:0}; // dtCycle: which group the last double-tap picked on a cell
 const BOXCELLS=i=>HOUSES[BOX(i)*3+2];
 function cellAt(x,y){const r=grid.getBoundingClientRect();const c=Math.floor((x-r.left)/r.width*9),w=Math.floor((y-r.top)/r.height*9);return c<0||c>8||w<0||w>8?-1:w*9+c}
@@ -1357,7 +1365,8 @@ if($('#bDiag'))$('#bDiag').onclick=()=>act(()=>{P.diagonal={'':'down',down:'up',
 $('#bXVNeg').onclick=()=>act(()=>{const on=!(P.xvNegX&&P.xvNegV);P.xvNegX=on;P.xvNegV=on;P.solved=false});
 $$('.tabs button').forEach(b=>b.onclick=()=>{etab=b.dataset.t;lastDotEdge=null;editCage=-1;editLine=-1;sumBuf='';sel.clear();render()});
 $('#bThCreate').onclick=()=>{const cs=[...sel],why=thermoProblem(cs);if(why){nudge($('#bThCreate'));toast(cs.length<2?'Drag from the bulb to the tip first':why);return}
- const k=editLine;act(()=>{if(k>=0)P.thermos[k].cells=cs;else P.thermos.push({cells:cs})});sel.clear();editLine=-1;render()};
+ const k=editLine;act(()=>{if(k>=0)P.thermos[k].cells=cs;else P.thermos.push(thSlowDraft?{cells:cs,slow:true}:{cells:cs})});sel.clear();editLine=-1;render()};
+$('#bThSlow').onclick=()=>{if(editLine>=0&&P.thermos[editLine]){const k=editLine;act(()=>{const t=P.thermos[k];if(t.slow)delete t.slow;else t.slow=true;P.solved=false});toast(P.thermos[k].slow?'Slow thermo: digits never decrease':'Normal thermo: strictly increasing');render()}else{thSlowDraft=!thSlowDraft;renderControls()}};
 $('#bThDel').onclick=()=>{if(editLine<0)return;const k=editLine;act(()=>P.thermos.splice(k,1));editLine=-1;sel.clear();render()};
 $('#bThClear').onclick=()=>{sel.clear();editLine=-1;render()};
 $('#bArCreate').onclick=()=>{const cs=[...sel],why=arrowProblem(cs,arrowB);if(why){nudge($('#bArCreate'));toast(cs.length<=arrowB?'Tap the circle, then the shaft cells':why);return}
@@ -1457,13 +1466,19 @@ function openLineCalc(L){const spec={cells:L.cells,sum:L.sum,editable:!L.derived
 // Thermo sheet: each cell's possible range from its position (bulb of n cells: 1..10-n), narrowed by
 // digits already placed on the thermo (each step up needs at least +1).
 function thermoRanges(t){const cs=t.cells,n=cs.length,lo=[],hi=[];
+ if(t.slow){ // v78: non-decreasing; a step is +1 only between cells that see each other (same row, column or box), else +0
+  const st=(a,b)=>sees(cs[a],cs[b])?1:0;
+  for(let k=0;k<n;k++){lo[k]=1;hi[k]=9;const v=valAt(cs[k]);if(v){lo[k]=v;hi[k]=v}}
+  for(let k=1;k<n;k++)for(let j=0;j<k;j++)lo[k]=Math.max(lo[k],lo[j]+st(j,k));
+  for(let k=n-2;k>=0;k--)for(let j=k+1;j<n;j++)hi[k]=Math.min(hi[k],hi[j]-st(k,j));
+  return cs.map((i,k)=>({i,lo:lo[k],hi:hi[k],v:valAt(i)}))}
  for(let k=0;k<n;k++){lo[k]=k+1;hi[k]=9-(n-1-k);const v=valAt(cs[k]);if(v){lo[k]=Math.max(lo[k],v);hi[k]=Math.min(hi[k],v)}}
  for(let k=1;k<n;k++)lo[k]=Math.max(lo[k],lo[k-1]+1);
  for(let k=n-2;k>=0;k--)hi[k]=Math.min(hi[k],hi[k+1]-1);
  return cs.map((i,k)=>({i,lo:lo[k],hi:hi[k],v:valAt(i)}))}
 function openThermoCalc(k){const t=P.thermos[k];if(!t)return;const rs=thermoRanges(t),bad=rs.some(r=>r.lo>r.hi);
  const row=(r,k)=>`<div class="trow${r.lo>r.hi?' tbad':''}"><span class="tpos">${k===0?'Bulb':k===rs.length-1?'Tip':'Cell '+(k+1)}</span><span class="tcell">${RC(r.i)}</span><span class="trng">${r.v?`<b>${r.v}</b> placed`:r.lo>r.hi?'no digit fits':r.lo===r.hi?`must be <b>${r.lo}</b>`:`<b>${r.lo}–${r.hi}</b>`}</span></div>`;
- $('#mbox').innerHTML=`<h2>THERMO</h2>${mechHTML('Digits <b>strictly increase</b> from the bulb to the tip.','Each cell\'s range comes from the thermo\'s length and the digits already placed on it. Digits that break the order turn red.')}<div class="muted">${rs.length} cells</div><div class="tlist">${rs.map(row).join('')}</div>
+ $('#mbox').innerHTML=`<h2>${t.slow?'SLOW THERMO':'THERMO'}</h2>${mechHTML(t.slow?'Digits <b>never decrease</b> from the bulb to the tip: a digit may repeat on the next cell, as long as the two cells don\'t share a row, column or box.':'Digits <b>strictly increase</b> from the bulb to the tip.','Each cell\'s range comes from the thermo\'s length and the digits already placed on it. Digits that break the order turn red.')}<div class="muted">${rs.length} cells</div><div class="tlist">${rs.map(row).join('')}</div>
  ${bad?'<p class="muted cnote"><b style="color:#b91c1c">Placed digits break the thermo.</b></p>':''}<div class="r"><button class="btn" id="mClose">Close</button></div>`;
  showModal({pinTop:true});$('#mClose').onclick=closeModal}
 $('#bCalc').onclick=()=>{const T=calcTarget();if(!T)return;if(T.type==='thermo'){openThermoCalc(T.k);return}if(T.type==='arrow'){openArrowCalc(T.k);return}if(T.type==='whisper'){openWhisperCalc(T.k);return}if(T.type==='between'){openBetweenCalc(T.k);return}if(T.type==='renban'){openRenbanCalc(T.k);return}if(T.type==='palindrome'){openPalindromeCalc(T.k);return}if(T.type==='rsl'){openRslCalc(T.k);return}if(T.type==='zipper'){openZipperCalc(T.k);return}if(T.type==='kropki'){openKropkiCalc(T.k);return}if(T.type==='xv'){openXvCalc(T.k);return}if(T.type==='odd'||T.type==='even'){openParityCalc(T);return}if(T.type==='cage')openCalculator(T.k);else if(T.type==='group')openGroupCalc(T.G);else openLineCalc(T.L)};
@@ -1730,7 +1745,7 @@ function puzzleFingerprint(p){
  if(!p)return '';
  const cells=x=>(x&&x.cells?x.cells:x||[]).join(',');
  const pack=(arr,fn)=>(arr||[]).map(fn).sort();
- return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,cells),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,r=>(r.ooo?'o:':'')+cells(r)),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV,...(p.antiknight?{ak:1}:{}),...(p.diagonal?{dg:p.diagonal}:{}),...((p.betweens||[]).length?{bt:pack(p.betweens,cells)}:{})});
+ return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,t=>(t.slow?'s:':'')+cells(t)),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,r=>(r.ooo?'o:':'')+cells(r)),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV,...(p.antiknight?{ak:1}:{}),...(p.diagonal?{dg:p.diagonal}:{}),...((p.betweens||[]).length?{bt:pack(p.betweens,cells)}:{})});
 }
 // v64: puzzles that share a name are numbered by when they were added: "Name", "Name #2", "Name #3".
 function addedAt(p){return (p&&(p.added||p.updated))||0}
@@ -1744,7 +1759,7 @@ function displayName(p,all){
 function listRank(p){const s=statusOf(p);return s==='prog'?0:(s==='new'&&p.catalog)?1:s==='new'?2:3}
 function cmpList(a,b){const d=listRank(a)-listRank(b);return d||((b.updated||0)-(a.updated||0))}
 function renderList(){const ps=Object.values(DB).sort(cmpList);const cardErrs=[];
- $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',p.thermos],['arrow',p.arrows],['whisper',p.whispers],['between line',p.betweens],['renban',p.renbans],['region-sum line',rslGroupsOf(p.rsls)],['palindrome',p.palindromes],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).concat(p.diagonal==='both'?['both diagonals']:p.diagonal?['diagonal']:[]).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
+ $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',(p.thermos||[]).filter(t=>!t.slow)],['slow thermo',(p.thermos||[]).filter(t=>t.slow)],['arrow',p.arrows],['whisper',p.whispers],['between line',p.betweens],['renban',p.renbans],['region-sum line',rslGroupsOf(p.rsls)],['palindrome',p.palindromes],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).concat(p.diagonal==='both'?['both diagonals']:p.diagonal?['diagonal']:[]).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
  if(cardErrs.length){CAT_STATUS.errs.push(...cardErrs.map(x=>'list: '+x));CAT_STATUS.state='err'}
  if(typeof renderCatStatus==='function')renderCatStatus()}
 $('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;
@@ -1943,7 +1958,7 @@ const HELP_ELEMENTS=[
  {id:'cage',title:'Killer cages',body:`<p>A dashed outline is a <b>cage</b>. Its digits add up to the small number in its top-left corner, and no digit repeats inside a cage.</p><p>Σ Combos lists every set of different digits that makes the sum. Tap a combo to rule it out; nothing is crossed out for you.</p>`},
  {id:'45',title:'Uncaged sums and the rule of 45',body:`<p>Every row, column and box adds up to <b>45</b>. If a box's other cells are all in cages that stay inside it, the leftover cells must make 45 minus those cages. Double-tap an uncaged cell to select that leftover group and see its sum.</p><p>You can also select 2+ cells in one row, column or box (or part of a cage) and type a sum for them with Σ. The status line shows the total and how far it is from a multiple of 45.</p>`},
  {id:'kropki',title:'Kropki dots',body:`<p>A dot on the line between two cells links their digits.</p><ul><li><span class="hdots"></span> <b>White</b>: the digits are <b>consecutive</b> (differ by 1), e.g. 4 and 5.</li><li><span class="hdots b"></span> <b>Black</b>: one digit is <b>double</b> the other, e.g. 3 and 6. Possible pairs: 1–2, 2–4, 3–6, 4–8.</li><li>1 and 2 fit either colour.</li></ul><p>Usually <b>not all dots are given</b>: a missing dot tells you nothing. If a puzzle says <b>all dots are given</b>, two neighbours with no dot can be neither consecutive nor double.</p><p>Tips: 9 can't be on a black dot, and 5 or 7 only pair with 1 less or 1 more. A dot turns red when the digits beside it break its rule.</p><p>Select exactly the two cells beside a dot and press <b>Σ Pairs</b> to list its pairs (white: 12 23 34 45 56 67 78 89; black: 12 24 36 48). Tap a pair to cross it out.</p>`},
- {id:'thermo',title:'Thermometers',body:`<p>A grey line with a round <b>bulb</b> is a thermometer. Digits must <b>strictly increase</b> from the bulb to the far end, so no digit repeats on a thermo.</p><p>On a 4-cell thermo the bulb can only be 1–6 and the tip 4–9. Select a thermo (or one uncaged cell on it) and press Σ to see each cell's possible range, narrowed by digits you've placed. Digits that break the order turn red.</p>`},
+ {id:'thermo',title:'Thermometers',body:`<p>A grey line with a round <b>bulb</b> is a thermometer. Digits must <b>strictly increase</b> from the bulb to the far end, so no digit repeats on a thermo.</p><p>A thermo with a <b>dashed white stripe</b> down its middle is a <b>slow thermo</b>: digits <b>never decrease</b> from the bulb, so a digit may repeat on the next cell, but only when the two cells don't share a row, column or box. In a puzzle file: <code>thermo slow BULB r1c2 …</code>; in the editor the thermo tab has a <b>Slow</b> toggle.</p><p>On a 4-cell thermo the bulb can only be 1–6 and the tip 4–9. Select a thermo (or one uncaged cell on it) and press Σ to see each cell's possible range, narrowed by digits you've placed. Digits that break the order turn red.</p>`},
  {id:'arrow',title:'Arrows',body:`<p>A grey <b>circle</b> with a line and an arrowhead is an arrow. The digits along the line (the <b>shaft</b>) <b>add up to the digit in the circle</b>. A forked arrow has several shafts; <b>each sums to the circle on its own</b>.</p><p>Digits can repeat on an arrow unless the cells share a row, column, box or cage. A 2-cell oval circle is read as a 2-digit number.</p><p>Select an arrow and press Σ for each circle value and the shaft sets that make it. Tap a value or a set to cross it out. A circle value is crossed out for you only if that digit is already in the circle's box.</p>`},
  {id:'whisper',title:'German whispers',body:`<p>A thick <b>green line</b> is a German whisper. Any two cells <b>next to each other on the line</b> must differ by <b>at least 5</b>.</p><ul><li><b>5</b> can never be on a whisper (nothing is 5 away from it).</li><li>So digits alternate <b>low</b> (1–4) and <b>high</b> (6–9) along the line.</li><li><b>4</b> only fits next to 9, and <b>6</b> only next to 1 — so a 4 or 6 can't sit between two cells that see each other.</li><li>Digits can repeat on a whisper if sudoku rules allow.</li></ul><p>Select a whisper (or one uncaged cell on it) and press Σ to see the digits each cell can take, given the digits already placed on the line. Neighbours that break the rule turn red.</p>`},
  {id:'between',title:'Between lines',body:`<p>A thin <b>grey line</b> with a hollow <b>circle</b> at each end is a between line. Every digit on the line (not the circles) lies <b>strictly between</b> the two circle digits — e.g. circles 2 and 7 allow only 3, 4, 5, 6 on the line.</p><ul><li>Either circle can be the low one.</li><li>The circles are never equal, and differ by at least 2.</li><li>Digits can repeat on the line where sudoku allows; cells in the same row, column or box need different digits, so a long line in one box forces a wide gap.</li><li>Σ on a between line (or one cell on it) shows each cell's options.</li><li>Where a circle is also an <b>arrow's circle</b>, the cell gets <b>one shared ring</b>: the between line stops at the arrow's ring, and that digit is both the arrow total and the line's end.</li></ul>`},
@@ -1992,7 +2007,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=77;
+const APP_V=78;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

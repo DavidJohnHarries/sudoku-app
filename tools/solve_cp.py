@@ -1,4 +1,4 @@
-# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
+# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
 cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
@@ -7,7 +7,8 @@ for l in open(sys.argv[1]).read().splitlines():
     if not t:continue
     if t[0]=='givens':giv=[0 if ch=='.' else int(ch) for ch in ''.join(t[1:])]
     if t[0]=='solution':sol=''.join(t[1:])
-    if t[0]=='thermo':thermos.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0]=='thermo':
+        slowflag=len(t)>1 and t[1]=='slow';thermos.append((slowflag,[(int(x[1])-1)*9+int(x[3])-1 for x in t[2 if slowflag else 1:]]))
     if t[0]=='kropki' and len(t)==4:dots.append((t[1].lower(),)+tuple((int(x[1])-1)*9+int(x[3])-1 for x in t[2:4]))
     if t[0]=='kropki-negative':neg=True
     if t[0] in('antiknight','anti-knight'):antiknight=True
@@ -72,8 +73,8 @@ if xvNegX or xvNegV:
             if (j==i+1 and i%9==8) or j>80 or (min(i,j),max(i,j)) in have: continue
             if xvNegX: m.Add(x[i]+x[j]!=10)
             if xvNegV: m.Add(x[i]+x[j]!=5)
-for th in thermos:
-    for a,b in zip(th,th[1:]):m.Add(x[a]<x[b])
+for slowflag,th in thermos:
+    for a,b in zip(th,th[1:]):m.Add(x[a]<=x[b] if slowflag else x[a]<x[b])
 for circ,shafts in arrows:
     circv=sum(x[c]*10**(len(circ)-1-k) for k,c in enumerate(circ))
     for sh in shafts:

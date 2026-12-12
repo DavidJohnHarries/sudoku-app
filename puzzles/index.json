@@ -1,5 +1,9 @@
 [
   {
+    "file": "region-thermo-3-redbarchetta.txt",
+    "name": "Region Thermo 3"
+  },
+  {
     "file": "reflections-wuschel.txt",
     "name": "Reflections"
   },
