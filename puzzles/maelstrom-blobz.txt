@@ -1,0 +1,23 @@
+SUDOKU v1
+name Maelstrom
+author Blobz
+# Author: Blobz
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000BY5
+# Source: https://sudokupad.app/005aenz0pg
+# Stars: 1 (LMD official); Rating: 94%; Solves: 510 (as of 12 Dec 2026)
+# Rules: normal sudoku; green lines: adjacent digits differ by 5 or more; region-sum lines: box borders cut each line into sections whose digit sums are all equal (different lines may have different sums); digits cannot repeat along the two marked main diagonals.
+givens .9.....7.......................................................................8.
+solution 592836174674521398138947652743265819926718435815394726357682941489153267261479583
+tip Start with the four lines' single-cell segments: r3c3, r3c7, r7c3 and r7c7. Each of those digits is its line's common sum. The other segments on those lines are three different digits, which add up to at least 1+2+3 = 6, and a single digit is at most 9, so each of the four cells is 6, 7, 8 or 9. All six pairs of them see each other (rows 3 and 7, columns 3 and 7, and the two diagonals), so together they are exactly 6, 7, 8, 9. The givens narrow them: r1c2 = 9 means r3c3 is not 9, r1c8 = 7 means r3c7 is not 7, and r9c8 = 8 means r7c7 is not 8. As a bonus, every three-cell segment (r2c4-r2c6, r4c8-r6c8, r8c4-r8c6, r4c2-r6c2) adds up to at most 9, so it only uses digits 1-6.
+tip Those 1-6-only segments put row 2's 7, 8 and 9 in boxes 1 and 3 (likewise row 8, column 2 and column 8 in their outer boxes). Try r3c3 = 7: box 1's 7 would be r3c3, box 3's 7 is already r1c8, and row 2's middle segment can't hold a 7, so row 2 has no place for a 7. So r3c3 is 6 or 8. The same kind of thinking (I confirmed this one with a solver rather than finding a short hand proof) leaves r3c7 as 6 or 8 as well. Then r3c3 and r3c7 are 6 and 8, so r7c3 and r7c7 are 7 and 9, and r8c3 = r7c7 because they are the two ends of the same line. Keep going with the line sums and the diagonals from there and most of the grid opens up.
+tip Late on, the grid comes down to four cells, r4c1, r6c1, r4c7 and r6c7, each still 7 or 8. By then r7c1 = 3 is placed, and r6c1 touches it on the whisper line r6c1-r7c1-r8c2-r9c3. 7 is only 4 away from 3, so r6c1 must be 8. That makes r4c1 = 7 (column 1), then r4c7 = 8 (row 4) and r6c7 = 7.
+whisper r1c6 r1c7 r2c8 r3c9 r4c9
+whisper r1c5 r1c4 r1c3 r2c2 r3c1 r4c1
+whisper r6c1 r7c1 r8c2 r9c3
+whisper r8c8 r7c9 r6c9
+whisper r4c3 r3c4 r3c5
+rsl r8c3 r8c4 r8c5 r8c6 r7c7
+rsl r8c7 r7c8 r6c8 r5c8 r4c8 r3c7
+rsl r3c8 r2c7 r2c6 r2c5 r2c4 r3c3
+rsl r2c3 r3c2 r4c2 r5c2 r6c2 r7c3
+diagonal both

@@ -311,6 +311,9 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v80: Maelstrom
+- **New puzzle:** Maelstrom (Blobz, LMD 000BY5): five German whisper lines, four region-sum lines and both main diagonals, 3 givens. Three tips. Uses existing mechanics only.
+
 ## v79: Rules card, thermo region Σ, Select button removed
 - **Rules card:** the button left of Σ (always i, plus the whole-grid rule icons when there are any) opens the puzzle's rules: name, "by <author>" ("Generated" for generator puzzles; none for pasted/new), then "Normal sudoku rules apply." and one sentence per mechanic. 
 - **Format:** `author NAME` and `rules TEXT` (the author's wording; replaces the generated paragraph; several lines join). `# Author:` comments are still read. All built-ins carry `author`. Editor **Info** tab.
