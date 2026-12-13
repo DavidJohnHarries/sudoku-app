@@ -1,0 +1,20 @@
+SUDOKU v1
+name Nautilus
+author Bellsita
+# Author: Bellsita
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000BY1
+# Source: https://f-puzzles.com/?id=2kb9pqmt (also https://tinyurl.com/mr2z5f84 on SudokuPad)
+# Stars: 1 (LMD official); Rating: 94%; Solves: 984 (as of 12 Dec 2026)
+# Rules: normal sudoku; any set of three sequential cells along the orange entropic line contains a low digit (1,2,3), a middle digit (4,5,6) and a high digit (7,8,9); X: digits sum to 10; V: digits sum to 5 (not all Xs and Vs are given); white dot: consecutive digits (not all dots are given).
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 296374185738951462145862739483219576927685341651437928872593614514726893369148257
+tip Label the spiral's cells A, B, C, A, B, C… starting from r9c1 (so r9c1, r9c4, r9c7 are A). Any three cells in a row on the line hold one low, one middle and one high digit, so all the A cells share one band, all the B cells another and all the C cells the third. Every row, column and box has exactly three digits of each band, so count letters. Row 1 has only two As on the line (r1c4, r1c7), so r1c1 is A. Column 2 has three Bs and three Cs on the line, so r8c2 is A. Row 7 already has three Bs (r7c4, r7c7, r7c9), so r7c1 and r7c8 are not B.
+tip Box 7 already has three As (r7c3, r8c2, r9c1), two Cs and one B, and r7c1 can't be B, so r7c1 is C and r8c1 and r8c3 are B. The V at r8c2-r8c3 (an A and a B) needs 1+4 or 2+3, and 2 and 3 are both low, so A and B are low and middle in some order, and C is high. In box 3, r1c8, r3c7 and r3c9 are already the three Cs, and column 7 already has three As, so r2c7 is B. If B were low, the X would force r2c8 to be high (C), which box 3 rules out. So A is low (1-3), B is middle (4-6) and C is high (7-9). Then the V gives r8c2 = 1 and r8c3 = 4, and the white dot gives r5c7 = 3 and r5c8 = 4.
+tip The high digits (7-9) are the last to settle, and the X clues help: each X pairs a low digit with a high one (or 4 with 6). Once r7c6 = 3, r7c8 = 1 and r4c3 = 3 are in, the Xs give r6c6 = 7, r8c8 = 9 and r5c3 = 7. Then fill the rest of the 7s, 8s and 9s using the high cells left in each row, column and box.
+entropic r9c1 r9c2 r9c3 r9c4 r9c5 r9c6 r9c7 r9c8 r9c9 r8c9 r7c9 r6c9 r5c9 r4c9 r3c9 r2c9 r1c9 r1c8 r1c7 r1c6 r1c5 r1c4 r1c3 r1c2 r2c2 r3c2 r4c2 r5c2 r6c2 r7c2 r7c3 r7c4 r7c5 r7c6 r7c7 r6c7 r5c7 r4c7 r3c7 r3c6 r3c5 r3c4 r4c4 r5c4 r5c5
+xv x r2c7 r2c8
+xv v r8c3 r8c2
+xv x r6c6 r7c6
+xv x r8c8 r7c8
+xv x r5c3 r4c3
+kropki w r5c7 r5c8

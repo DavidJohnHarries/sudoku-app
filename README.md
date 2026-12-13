@@ -311,6 +311,11 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v81: Nautilus, entropic lines, update check
+- **New puzzle:** Nautilus (Bellsita, LMD 000BY1): one long orange entropic line, X/V clues and a white dot, no givens. Three tips.
+- **Entropic lines (new mechanic):** any three consecutive cells on the line hold one low (1-3), one middle (4-6) and one high (7-9) digit. File line `entropic r1c1 r1c2 ...` (aliases `ent`, `entropy`). Drawn as a thick orange line (red on a clash), rules-card sentence, Σ Bands pane, editor tab, Help entry.
+- **Update check:** the app looks for a new version when it returns to the foreground and every 30 minutes. On the menu or puzzle list it updates and reloads at once; mid-puzzle it saves and shows a small "Update ready · tap to refresh" pill in the header. See `sw.js` (no automatic skipWaiting) and the `UPD` block in `app.js`.
+
 ## v80: Maelstrom
 - **New puzzle:** Maelstrom (Blobz, LMD 000BY5): five German whisper lines, four region-sum lines and both main diagonals, 3 givens. Three tips. Uses existing mechanics only.
 

@@ -23,8 +23,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
    digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
    under the ink (bulbs stay grey; the halo is the ink stroke). */
 #grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
-#grid,#diag,#renbans,#rsl,#zippers,#palindromes,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
-#diag,#renbans,#arrows,#rsl,#zippers,#palindromes,#betweens,#parity,#thermo,#whispers{z-index:1}
+#grid,#diag,#renbans,#rsl,#zippers,#palindromes,#entropics,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
+#diag,#renbans,#arrows,#rsl,#zippers,#palindromes,#entropics,#betweens,#parity,#thermo,#whispers{z-index:1}
 #betweens{width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 /* v77: the diagonal rule line sits with the other constraint layers, under #ink, multiplied. */
 #diag{width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
@@ -241,7 +241,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .arow .acb.off{opacity:.3;text-decoration:line-through}
 .arow.off{background:#f3f4f6}.arow.off .av{opacity:.35;text-decoration:line-through}
 /* German whispers (v20): thick translucent green line, multiplied under digits like thermos. */
-#whispers,#palindromes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+#whispers,#palindromes,#entropics{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 .wrow .trng{letter-spacing:.06em}
 
 /* ===== v23: one selection / highlight system (colours from JS: applyContrast, ☰ → UI contrast) =====
@@ -447,3 +447,8 @@ body.on-home #topstrip{background:transparent}
 .einf{display:flex;flex-direction:column;gap:3px;margin:6px 0}.einf input,.einf textarea{font:inherit;font-size:16px;padding:7px 9px;border:1px solid #d1d5db;border-radius:8px;width:100%;box-sizing:border-box}.einf textarea{resize:vertical}
 @media (max-height:700px){#info{height:40px}#info .akb.rulesb{height:40px}}
 .akb.rulesb.wide .rbi{background:none}
+
+/* v81 update-ready pill: sits in the header in place of the puzzle name, never over the grid */
+#updBar{flex:1;min-width:0;height:34px;border:0;border-radius:17px;background:#dbeafe;color:#1e3a8a;font:600 13px/1 -apple-system,system-ui,sans-serif;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.upd-ready #pname{display:none}
+#updBar.hidden{display:none}

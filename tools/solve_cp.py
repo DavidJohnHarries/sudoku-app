@@ -1,7 +1,7 @@
-# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
+# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -44,6 +44,7 @@ for l in open(sys.argv[1]).read().splitlines():
         else: cages.append((int(t[1]),[(int(x[1])-1)*9+int(x[3])-1 for x in t[2:]]))
     if t[0] in('rsl','regionsum','region-sum','region_sum'):rsls.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('zipper','zippers','zip'):zippers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0] in('entropic','entropy','ent'):entropics.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
 m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
 for k in range(9):
@@ -167,6 +168,13 @@ for pl in palindromes:
     n=len(pl)
     for d in range(n//2):
         m.Add(x[pl[d]]==x[pl[n-1-d]])
+# v81 entropic lines: every three consecutive cells hold one low (1-3), one middle (4-6) and one high (7-9) digit.
+for el in entropics:
+    g=[]
+    for c in el:
+        v=m.NewIntVar(0,2,'')
+        m.AddAllowedAssignments([x[c],v],[(d,(d-1)//3) for d in range(1,10)]);g.append(v)
+    for a,b,c in zip(g,g[1:],g[2:]):m.AddAllDifferent([a,b,c])
 
 def rel(a,b,kind):
     # bool var: kind 'w' consecutive, 'b' ratio 1:2
