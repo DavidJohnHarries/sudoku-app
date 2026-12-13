@@ -1,7 +1,7 @@
-# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
+# Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic/quadruple file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -44,6 +44,7 @@ for l in open(sys.argv[1]).read().splitlines():
         else: cages.append((int(t[1]),[(int(x[1])-1)*9+int(x[3])-1 for x in t[2:]]))
     if t[0] in('rsl','regionsum','region-sum','region_sum'):rsls.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('zipper','zippers','zip'):zippers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0] in('quad','quadruple','quads'):quads.append(((int(t[1][1])-1)*9+int(t[1][3])-1,[int(d) for d in t[2:]]))
     if t[0] in('entropic','entropy','ent'):entropics.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
 m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
@@ -175,6 +176,14 @@ for el in entropics:
         v=m.NewIntVar(0,2,'')
         m.AddAllowedAssignments([x[c],v],[(d,(d-1)//3) for d in range(1,10)]);g.append(v)
     for a,b,c in zip(g,g[1:],g[2:]):m.AddAllDifferent([a,b,c])
+# v82 quadruples: each digit in the circle appears in the 2x2 block (top-left cell named) at least as often as it is listed.
+for tl,ds in quads:
+    blk=[tl,tl+1,tl+9,tl+10]
+    for d in set(ds):
+        bs=[]
+        for c in blk:
+            b=m.NewBoolVar('');m.Add(x[c]==d).OnlyEnforceIf(b);m.Add(x[c]!=d).OnlyEnforceIf(b.Not());bs.append(b)
+        m.Add(sum(bs)>=ds.count(d))
 
 def rel(a,b,kind):
     # bool var: kind 'w' consecutive, 'b' ratio 1:2

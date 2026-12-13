@@ -311,6 +311,10 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v82: Midstream, quadruples
+- **New puzzle:** Midstream (James Sinclair, LMD 000QF1): renban lines and quadruple circles, no givens. Three tips.
+- **Quadruples (new mechanic):** a white circle on the corner of four cells; each digit in it appears at least once in those cells (a doubled digit twice). File line `quad r1c6 4 5 5` (top-left cell of the 2×2, then 1–4 digits; aliases `quadruple`, `quads`). Drawn with its digits (red when there's no room left), rules-card sentence, Σ Digits pane, Quads editor tab, Help entry.
+
 ## v81: Nautilus, entropic lines, update check
 - **New puzzle:** Nautilus (Bellsita, LMD 000BY1): one long orange entropic line, X/V clues and a white dot, no givens. Three tips.
 - **Entropic lines (new mechanic):** any three consecutive cells on the line hold one low (1-3), one middle (4-6) and one high (7-9) digit. File line `entropic r1c1 r1c2 ...` (aliases `ent`, `entropy`). Drawn as a thick orange line (red on a clash), rules-card sentence, Σ Bands pane, editor tab, Help entry.

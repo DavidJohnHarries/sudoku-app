@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=81">
+<link rel="stylesheet" href="style.css?v=82">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
@@ -26,7 +26,7 @@
   </div>
  </div>
  <div id="edit" class="hidden">
-  <div class="tabs"><button data-t="cage" class="on">Cages</button><button data-t="thermo">Thermos</button><button data-t="arrow">Arrows</button><button data-t="whisper">Whispers</button><button data-t="between">Between</button><button data-t="renban">Renban</button><button data-t="rsl">RSL</button><button data-t="zipper">Zippers</button><button data-t="palindrome">Palindromes</button><button data-t="entropic">Entropic</button><button data-t="kropki">Dots</button><button data-t="parity">Odd/Even</button><button data-t="giv">Givens</button><button data-t="info">Info</button></div>
+  <div class="tabs"><button data-t="cage" class="on">Cages</button><button data-t="thermo">Thermos</button><button data-t="arrow">Arrows</button><button data-t="whisper">Whispers</button><button data-t="between">Between</button><button data-t="renban">Renban</button><button data-t="rsl">RSL</button><button data-t="zipper">Zippers</button><button data-t="palindrome">Palindromes</button><button data-t="entropic">Entropic</button><button data-t="quad">Quads</button><button data-t="kropki">Dots</button><button data-t="parity">Odd/Even</button><button data-t="giv">Givens</button><button data-t="info">Info</button></div>
   <div id="eCage">
    <div class="sumrow"><span class="muted">Sum</span><div id="sumBuf">–</div><button id="bCreate" class="btn">Create cage</button><button id="bDelCage" class="btn danger hidden">Delete</button></div>
    <div class="pad sumpad" id="sumPad"></div>
@@ -54,6 +54,10 @@
   <div id="eZipper" class="hidden">
    <div class="sumrow"><button id="bZpClear" class="btn sec">Clear</button><button id="bZpCreate" class="btn">Create zipper line</button><button id="bZpDel" class="btn danger hidden">Delete</button></div>
    <p class="muted ehint">Drag (or tap cells one by one) along the lavender zipper line, in order; diagonal steps are fine. The centre is the middle cell (odd length) or the midpoint of the two central cells (even length). Tap the last cell again to remove it. With nothing selected, tap a zipper line to edit or delete it.</p>
+  </div>
+  <div id="eQuad" class="hidden">
+   <div class="sumrow"><button id="bQdClear" class="btn sec">Clear</button><input id="qDigits" class="qdig" inputmode="numeric" maxlength="4" placeholder="digits" aria-label="Quadruple digits"><button id="bQdCreate" class="btn">Create quadruple</button><button id="bQdDel" class="btn danger hidden">Delete</button></div>
+   <p class="muted ehint">Tap the top-left cell of the four cells around the circle, type 1–4 digits (repeat a digit that must appear twice) and press Create. Tap an existing circle's top-left cell to edit or delete it.</p>
   </div>
   <div id="eEntropic" class="hidden">
    <div class="sumrow"><button id="bEnClear" class="btn sec">Clear</button><button id="bEnCreate" class="btn">Create entropic line</button><button id="bEnDel" class="btn danger hidden">Delete</button></div>
@@ -146,7 +150,7 @@
   <div class="vgrp"><div class="vgt">Lines</div>
    <div class="vrow"><div class="vlab"><span>Strength</span><span id="vLineVal">100</span></div>
     <input type="range" id="vLine" min="0" max="200" step="5" value="100" aria-label="Lines strength">
-    <div class="mnote">Arrows, thermos, whispers, renbans, region-sum lines, zipper lines, palindromes, entropic lines and dots.</div></div>
+    <div class="mnote">Arrows, thermos, whispers, renbans, region-sum lines, zipper lines, palindromes, entropic lines, quadruples and dots.</div></div>
    <div class="vrow"><div class="vlab"><span>Line knockout margin</span><span id="vKoVal">0%</span></div>
     <input type="range" id="vKo" min="-40" max="40" step="5" value="0" aria-label="Line knockout margin">
     <div class="mnote">Cuts each line out of cell colours so it looks the same as on a plain cell. 0 is an exact cut; negative leaves a fine blended outline, positive widens the gap.</div></div>
@@ -177,4 +181,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=81"></script><script src="puzzles/catalog.js?v=81"></script><script src="app.js?v=81"></script></body></html>
+<script src="tools/gen_killer.js?v=82"></script><script src="puzzles/catalog.js?v=82"></script><script src="app.js?v=82"></script></body></html>

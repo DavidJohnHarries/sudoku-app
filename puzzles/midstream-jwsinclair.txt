@@ -1,0 +1,30 @@
+SUDOKU v1
+name Midstream
+author James Sinclair
+# Author: James Sinclair (jwsinclair)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QF1
+# Source: https://sudokupad.app/james-sinclair/midstream
+# Stars: 1 (LMD official); Rating: 95%; Solves: 366 (as of 13 Dec 2026)
+# Rules: normal sudoku; renban lines: purple lines contain a non-repeating set of consecutive digits in any order; quadruple circles: a digit inside a white circle must appear in at least one of the four cells surrounding that circle (if a digit repeats in the circle, it must appear twice).
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 281675439639412587457389612548261793962753841713948265894127356325896174176534928
+tip How quadruples work: each digit in a white circle must appear in one of the four cells touching it, and a digit written twice must appear twice. Two equal digits can't share a row or column, so a doubled digit goes on a diagonal of the 2×2. Look at the 5 5 circles. The 4 5 5 circle touches r1c6, r1c7, r2c6, r2c7, so its 5s are r1c6+r2c7 or r1c7+r2c6. But r1c7 and r2c6 are both on the same renban, which can't repeat a digit, so r1c6 = 5 and r2c7 = 5. The same trick on the 5 5 6 circle (r8c3, r8c4, r9c3, r9c4, where r8c4 and r9c3 share a renban) gives r8c3 = 5 and r9c4 = 5.
+tip Now the circles' other digits sit on those renbans. The 4 from the top circle is in r1c7 or r2c6, so the renban r1c8-r1c7-r2c6-r2c5 holds a 4. None of its cells can be 5 (they see r1c6 or r2c7), so it is {1,2,3,4}. Likewise the 6 puts the bottom renban r9c2-r9c3-r8c4-r8c5 on {6,7,8,9}. Then the 8 9 circle at r2c5-r3c6 needs its 8 and 9 in r3c5 and r3c6, and the 1 2 circle at r7c4-r8c5 needs its 1 and 2 in r7c4 and r7c5.
+tip The centre comes together late: the vertical renban r4c5-r5c5-r6c5 ends up as 6, 5, 4 (top to bottom). The 7 from the circle at r4c4 goes in r5c4, and the 3 from the circle at r5c5 goes in r5c6.
+renban r9c2 r9c3 r8c4 r8c5
+renban r1c8 r1c7 r2c6 r2c5
+renban r1c4 r2c3 r3c3 r4c3
+renban r9c6 r8c7 r7c7 r6c7
+renban r4c5 r5c5 r6c5
+renban r4c2 r5c3 r6c3 r7c4
+renban r6c8 r5c7 r4c7 r3c6
+renban r1c1 r2c2 r1c3
+renban r9c7 r8c8 r9c9
+quad r1c6 4 5 5
+quad r8c3 5 5 6
+quad r2c5 8 9
+quad r7c4 1 2
+quad r5c1 1 9
+quad r4c4 7
+quad r5c5 3
+quad r4c8 1 9
