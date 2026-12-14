@@ -311,6 +311,9 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v84: Chainmail Zippers
+- **New puzzle:** Chainmail Zippers (NicoD, LMD 000OJ8, 2★, 98%): anti-knight plus six zipper lines, no givens. One break-in tip. No app changes.
+
 ## v83: bug fixes
 - **Quadruple circles and pencil marks:** the dots layer (kropki, X/V, quadruple circles) now paints under the digits and pencil marks, so no clue covers them. Corner pencil marks and corner letters that would sit on a quadruple circle's digits move inward, clear of them (letters at large sizes move to the side of the cell). Quadruple circles are slightly smaller (radius 26 instead of 31).
 - **Duplicate built-in copies:** an older app that synced the catalog before updating could save a copy of a built-in puzzle missing clue lines it didn't know (two Midstream cards after v82). v83 replaces such a copy in place, or deletes it if the real copy is already there, when it has no player progress; copies with progress are kept. To prevent new ones, catalog sync is skipped while an update is waiting or being applied, a catalog puzzle whose parse reports unknown lines is not added, and catalog copies are stamped with `appV`.

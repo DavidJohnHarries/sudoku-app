@@ -1,0 +1,18 @@
+SUDOKU v1
+name Chainmail Zippers
+author NicoD
+# Author: NicoD (Nicolas Duhail)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OJ8
+# Source: https://sudokupad.app/86j615necb
+# Stars: 2 (LMD official); Rating: 98%; Solves: 194 (as of 13 Dec 2026)
+# Rules: normal sudoku; anti-knight (cells a knight's move apart cannot contain the same digit); digits equidistant from the centre of a lavender zipper line sum to the digit in the centre of the line.
+antiknight
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 987435216216987543345621987754219368869753421123864795532146879471598632698372154
+zipper r8c3 r7c3 r6c3 r5c4 r4c3 r3c3 r2c3
+zipper r8c2 r7c1 r6c1 r5c1 r4c1 r3c1 r2c2
+zipper r1c2 r1c3 r2c4 r3c5 r3c6
+zipper r7c4 r8c4 r9c3 r9c4 r9c5
+zipper r7c5 r6c6 r6c7 r5c6 r4c7
+zipper r8c7 r7c8 r7c9 r8c9 r8c8
+tip Break in on the left. The long zipper down column 3 has its centre at r5c4, and its other six cells all lie in column 3. Those six cells are different digits, and they form three pairs that each add up to r5c4, so together they add up to 3 × r5c4. Six different digits add up to at least 1+2+3+4+5+6 = 21, so r5c4 is 7, 8 or 9. It isn't 9: the two long zippers on the left, with anti-knight, can't be filled that way. It isn't 8 either: then those six cells are 1, 2, 3, 5, 6 and 7, so r1c3 is 8 or 9. On the top zipper, r1c3 is paired with r3c5 and r1c2 with r3c6, and each pair adds up to the centre r2c4. If r1c3 = 9, that centre would be at least 10. If r1c3 = 8, the left side forces r1c2 = 9, and then r1c2's pair is too big. So r5c4 = 7.

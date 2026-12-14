@@ -1,10 +1,18 @@
 # Change requests (batch into next release)
 
-## Next release (v84)
+## Next release (v85)
 
 (none yet)
 
+## Queued for a later release (v84 shipped the puzzle only, no CRs)
+
+- CR (Dec 13, David): add an optional difficulty rating to puzzles in the menu (no need to backfill old ones). Use our own scale and translate each source's rating into it (LMD stars etc.), not a blind 1:1 mapping; Dev's own opinion can adjust it.
+
+## Back burner (David, Dec 13: wait for a puzzle that needs letters, then test)
+- Letters: must never overlap pencil marks (big letters currently can). Letters are hard to tell apart: try slightly different colours per letter, a design that stands out more, and capitals.
+
 ## Done
+- Chainmail Zippers (v84): new built-in puzzle Chainmail Zippers (NicoD, LMD 000OJ8, 2★, 98%, 194 solves; anti-knight plus six zipper lines, no givens) with one verified break-in tip, first in the catalog. No app changes and no CRs in this release; the difficulty-rating CR stays queued.
 - BUG (Dec 13, David; v83): a quadruple circle covered corner pencil marks in the cells around it. The dots layer (kropki, X/V, quadruple circles) now paints under the digits/pencil-mark layer, and corner pencil marks and corner letters next to a circle's digits move inward (letters at large sizes move to the side of the cell), clear of the circle digits. The circle is slightly smaller (r 26 instead of 31). Checked for corner marks, centre marks, given/placed digits, cage-anchored marks and letters at 60–150%.
 - BUG (Dec 13, David): two Midstream cards after the v82 update. One had renbans only, with no quadruple circles. Cause: the still-running v81 app synced the new catalog before the update reloaded it. v81's parser ignored the `quad` lines, so it saved a renban-only copy as `cat:midstream-jwsinclair`. v82 then parsed the real puzzle, got a different fingerprint, added it as `cat:midstream-jwsinclair-<uid>`, and stripped the catalog tag from the stale copy (app.js _syncCatalog ~2240-2262). Fix: (a) when a stale built-in copy with no player progress doesn't match the current catalog parse, replace it in place or delete it (this also cleans up David's existing state); (b) stop old apps from making this copy again: skip catalog sync while an update is waiting or installing, and/or don't add a catalog puzzle whose parse reported unknown lines, and/or stamp catalog copies with APP_V so a newer app replaces untouched copies made by an older one. Add a test that simulates an old-parser copy. Fixed in v83: untouched stale copies saved under a built-in's catalog id are replaced in place or deleted (copies with progress are kept); catalog sync is skipped while an update is waiting or being applied; catalog puzzles whose parse reports unknown lines are not added; catalog copies are stamped with appV.
 - Midstream + quadruples (v82): new authored puzzle Midstream (James Sinclair / jwsinclair, LMD 000QF1, 1★, 95%, 366 solves; 9 renban lines and 8 quadruple circles, no givens) with three verified tips, first in the catalog. New mechanic: quadruples (`quad r1c6 4 5 5` names the top-left cell of the 2×2, then 1–4 digits; aliases `quadruple`/`quads`): white circle on the shared corner with its digits, red when there's no room left for them, rules-card sentence (mentions doubled digits when present), Σ Digits pane (each circle digit: placed or where it can still go), double-tap cycle, Quads editor tab, export/import, undo, card label, Help entry, solve_cp.py and check_dupes.js support. Test suite takes list-view screenshots only.
