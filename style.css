@@ -455,3 +455,24 @@ body.upd-ready #pname{display:none}
 
 /* v82 quadruple editor digits box */
 .qdig{width:72px;height:38px;font-size:18px;text-align:center;border:1px solid #cbd5e1;border-radius:8px}
+
+/* v83: the dots layer (kropki, X/V, quadruple circles) sits under the ink, so no clue can cover a digit or pencil mark.
+   Corner pencil marks and corner letters that would sit on a quadruple circle's digits move inward instead. */
+#dots{z-index:1}
+.cn.qtl .cn-top>span:first-child,.cn.qtl.qtr .cn-top>span:first-child{transform:translateY(82%)}
+.cn.qtr .cn-top>span:last-child,.cn.qtl.qtr .cn-top>span:last-child{transform:translateY(82%)}
+.cn.qtl.a .cn-top>span:first-child{transform:none}
+.cn.qbl .cn-bot>span:first-child,.cn.qbl.qbr .cn-bot>span:first-child{transform:translateY(-82%)}
+.cn.qbr .cn-bot>span:last-child,.cn.qbl.qbr .cn-bot>span:last-child{transform:translateY(-82%)}
+.lets span.qin.tl{transform:translate(-50%,calc(-50% + 55%))}
+.lets span.qin.tr{transform:translate(-50%,calc(-50% + 55%))}
+.lets span.qin.bl{transform:translate(-50%,calc(-50% - 55%))}
+.lets span.qin.br{transform:translate(-50%,calc(-50% - 55%))}
+.lets span.qih.tl{left:14%;top:50%;transform:translate(-50%,-50%) scale(.62)}
+.lets span.qih.tr{left:86%;top:50%;transform:translate(-50%,-50%) scale(.62)}
+.lets span.qih.bl{left:14%;top:50%;transform:translate(-50%,-50%) scale(.62)}
+.lets span.qih.br{left:86%;top:50%;transform:translate(-50%,-50%) scale(.62)}
+.lets span.qih.qa{top:36%}
+.lets span.qih.qb{top:64%}
+.lets span.qih.qu{top:42%}
+.lets span.qih.qd{top:58%}

@@ -725,15 +725,23 @@ function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();
 function noteMark(d,weak){return numSel&&+d===numSel?(weak===true?`<span class="nh2">${d}</span>`:`<span class="nh">${d}</span>`):`<span>${d}</span>`}
 function lettersHTML(i){
  const lets=normLetters((P.lt||[])[i]);if(!lets)return '';
- const slots=['tl','tr','bl','br'];
- return `<div class="lets n${lets.length}${valAt(i)?' onval':''}">${[...lets].map((ch,k)=>`<span class="${slots[k]}">${ch}</span>`).join('')}</div>`}
+ const slots=['tl','tr','bl','br'],qc=(P.quads||[]).length?quadCorners(i):{};
+ // v83: a corner letter beside a quadruple circle moves inward, vertically (qin) or, when the letter above/below it
+ // also moves (or sits there at a large letter size), toward the middle of its row (qih).
+ const n=Math.min(lets.length,4),mv=k=>k<n&&qc[slots[k]],vert=k=>{const o=k<2?k+2:k-2;return !mv(o)&&!(n===4&&(vis.letSize||100)>115)};
+ return `<div class="lets n${lets.length}${valAt(i)?' onval':''}">${[...lets].map((ch,k)=>`<span class="${slots[k]}${mv(k)?(vert(k)?' qin':' qih'+(mv(k<2?k+2:k-2)?(k<2?' qa':' qb'):(k<2?' qu':' qd'))):''}">${ch}</span>`).join('')}</div>`}
+// v83: a quadruple circle sits on a cell corner, next to the digits of its circle, so corner pencil marks (and
+// corner letters) near that corner move inward, clear of the circle. Returns which corners of cell i touch one.
+function quadCorners(i){const r=Math.floor(i/9),c=i%9,Q=P.quads||[],has=(R,C)=>R>=1&&R<=8&&C>=1&&C<=8&&Q.some(q=>q.tl===(R-1)*9+C-1);
+ return {tl:has(r,c),tr:has(r,c+1),bl:has(r+1,c),br:has(r+1,c+1)}}
 function marksHTML(i){
  if(valAt(i))return '';
  let h='';
  const anc=cagesOf[i].find(k=>P.cages[k].cells[0]===i);
  if(P.cn[i]){const have=new Set([...P.cn[i]]),w=!!(P.mn[i]&&P.mn[i].includes(String(numSel))); // v47: fixed slots 1–5 top, 6–9 bottom
   const slot=d=>have.has(String(d))?noteMark(String(d),w):'<span class="cne"></span>';
-  h+=`<div class="cn${anc!==undefined?' a':''}"><div class="cn-top">${[1,2,3,4,5].map(slot).join('')}</div><div class="cn-bot">${[6,7,8,9].map(slot).join('')}</div></div>`}
+  const qc=(P.quads||[]).length?quadCorners(i):{},qcn=['tl','tr','bl','br'].filter(k=>qc[k]).map(k=>' q'+k).join('');
+  h+=`<div class="cn${anc!==undefined?' a':''}${qcn}"><div class="cn-top">${[1,2,3,4,5].map(slot).join('')}</div><div class="cn-bot">${[6,7,8,9].map(slot).join('')}</div></div>`}
  if(P.mn[i])h+=`<span class="mn m${P.mn[i].length}">${[...P.mn[i]].map(x=>noteMark(x)).join('')}</span>`; // v29: pass only the digit — .map(noteMark) was feeding the index as `weak`
  return h}
 function inkHTML(i){const v=valAt(i);return (v?`<span class="val">${v}</span>`:marksHTML(i))+lettersHTML(i)}
@@ -782,7 +790,7 @@ function renderDots(){const el=$('#dots');if(!el)return;let g='';
  (P.quads||[]).forEach((q,k)=>{const x=(q.tl%9+1)*100,y=(Math.floor(q.tl/9)+1)*100,bd=quadBad.has(k),hot=editing&&etab==='quad'&&k===editLine,col=bd?'#dc2626':'#111827',n=q.ds.length;
   const pos=n===1?[[0,0]]:n===2?[[-11,0],[11,0]]:n===3?[[-11,-10],[11,-10],[0,11]]:[[-11,-10],[11,-10],[-11,11],[11,11]],fs=n===1?30:n===2?25:20;
   if(hot)g+=`<circle cx="${x}" cy="${y}" r="38" fill="none" stroke="#2563eb" stroke-width="4"/>`;
-  g+=`<circle class="quad" cx="${x}" cy="${y}" r="31" fill="#fff" stroke="${col}" stroke-width="${bd?4:2.6}"/>`;
+  g+=`<circle class="quad" cx="${x}" cy="${y}" r="26" fill="#fff" stroke="${col}" stroke-width="${bd?4:2.6}"/>`;
   q.ds.forEach((d,j)=>{g+=`<text class="qd" x="${x+pos[j][0]}" y="${y+pos[j][1]+1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="600" font-family="system-ui,sans-serif" fill="${col}">${d}</text>`})});
  for(const [a,b] of negBad){const [x,y]=dotXY({a,b});g+=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#dc2626" stroke-width="3" stroke-dasharray="4 3"/>`}
  for(const [a,b] of (typeof xvNegBad!=='undefined'?xvNegBad:[])){const [x,y]=dotXY({a,b});g+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="18" font-weight="700" fill="#dc2626">?</text>`}
@@ -1898,6 +1906,8 @@ let cameFrom=null;
 function go(s){if(s===curScreen)return showScreen(s);cameFrom=curScreen;showScreen(s);try{history.pushState({s},'');navDepth++}catch(e){}}
 function back(){if(navDepth>0)history.back();else go('home')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModal();showScreen((e.state&&e.state.s)||'home')});
+// v83: no player progress at all (entries, pencil marks, letters, colours, timer).
+function catUntouched(p){return !p.solved&&!(p.v||[]).some(x=>x)&&!(p.cn||[]).some(x=>x)&&!(p.mn||[]).some(x=>x)&&!(p.lt||[]).some(x=>x)&&!(p.col||[]).some(x=>x&&((x.c&&x.c.length)||x.b))&&!(p.time>0)}
 const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||p.time>=60)?'prog':'new';
 const STATUS_TXT={solved:'Solved ✓',prog:'In progress',new:'Not started'};
 // v73 backdrop: scattered pencil-mark digits (fixed pseudo-random layout so it never jumps), built once.
@@ -2181,7 +2191,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=82;
+const APP_V=83;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
@@ -2209,6 +2219,9 @@ function renderCatStatus(){
  el.innerHTML=h;el.classList.toggle('bad',S.state==='err'||miss.length>0||S.errs.length>0)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='catRestore'){SV('sdk_catalog_hidden',[]);syncCatalog()}});
 async function _syncCatalog(){
+ // v83: don't sync the catalog while a newer version is waiting or being applied: the old app could save a
+ // copy of a puzzle whose new clue lines its parser doesn't know yet.
+ if(UPD.waiting||UPD.asked){CAT_STATUS.state='ok';return}
  const S=CAT_STATUS;S.errs=[];S.added=0;S.hidden=[];S.src='net';
  let idx=null;
  try{idx=await catGet(CAT_FILE('index.json'),true)}catch(e){S.errs.push('index.json: '+(e&&e.message||e))}
@@ -2222,12 +2235,12 @@ async function _syncCatalog(){
  ents=ents.filter(ent=>{const f=String(ent.file||'').trim();return f&&!f.includes('/')&&!f.includes('\\')&&f.endsWith('.txt')});
  const hidden=new Set(LS('sdk_catalog_hidden')||[]);
  const now=Date.now();
- const tryParse=text=>{try{const r=parsePuzzle(text);return r&&r.p?{p:r.p}:{err:(r&&r.errs&&r.errs[0])||'?'}}catch(e){return {err:'parse error '+(e&&e.message||e)}}};
+ const tryParse=text=>{try{const r=parsePuzzle(text);return r&&r.p?{p:r.p,unk:(r.errs||[]).some(e=>/aren't supported yet/.test(e))}:{err:(r&&r.errs&&r.errs[0])||'?'}}catch(e){return {err:'parse error '+(e&&e.message||e)}}};
  async function catalogText(file){
   let note='';
-  try{const text=await catGet(CAT_FILE(file),false);const r=tryParse(text);if(!r.err)return {p:r.p,note:''};note=file+': could not parse ('+r.err+')'}
+  try{const text=await catGet(CAT_FILE(file),false);const r=tryParse(text);if(!r.err)return {p:r.p,note:'',unk:r.unk};note=file+': could not parse ('+r.err+')'}
   catch(e){note=file+': '+(e&&e.message||e)}
-  if(embBy[file]){const r=tryParse(embBy[file].text);if(!r.err)return {p:r.p,note:''};note=file+': could not parse ('+r.err+')'}
+  if(embBy[file]){const r=tryParse(embBy[file].text);if(!r.err)return {p:r.p,note:'',unk:r.unk};note=file+': could not parse ('+r.err+')'}
   return {p:null,note};
  }
  const expect=[];
@@ -2236,6 +2249,7 @@ async function _syncCatalog(){
   if(hidden.has(slug)){S.hidden.push(slug);return}
   expect.push(slug);
   const got=await catalogText(file);if(!got.p){if(got.note)S.errs.push(got.note);return}
+  if(got.unk){S.errs.push(file+': has lines this version doesn\'t understand; not added');expect.splice(expect.indexOf(slug),1);return} // v83
   const fp=puzzleFingerprint(got.p);
   const nameK=String(ent.name||got.p.name||'').trim().toLowerCase();
   const cands=[];
@@ -2244,7 +2258,20 @@ async function _syncCatalog(){
    if(!q||cands.includes(q))continue;
    if(q.catalog===slug||(nameK&&String(q.name||'').trim().toLowerCase()===nameK))cands.push(q);
   }
-  const match=cands.find(q=>puzzleFingerprint(q)===fp);
+  // v83: a copy saved under this built-in's catalog id by an older app (whose parser may have dropped clue
+  // lines it didn't know) that doesn't match the current parse and has no player progress is replaced in
+  // place (or, if the real copy is already here, deleted). Copies with progress are never touched.
+  const isStale=q=>q&&q!==DB[cid]?String(q.id||'').startsWith(cid+'-')||q.catalog===slug:!!q;
+  const stale=Object.values(DB).filter(q=>q&&(q.id===cid||isStale(q))&&puzzleFingerprint(q)!==fp&&catUntouched(q)&&q.id!==curId);
+  let match=cands.find(q=>puzzleFingerprint(q)===fp),cleaned=false;
+  if(stale.length){
+   if(!match&&DB[cid]&&stale.includes(DB[cid])){
+    const keep=DB[cid],p=got.p;p.id=cid;p.catalog=slug;p.added=keep.added;p.updated=now;p.appV=APP_V;DB[cid]=p;match=p;S.added++;
+    for(const q of stale)if(q!==keep)delete DB[q.id];
+   }else for(const q of stale)delete DB[q.id];
+   cleaned=true;
+  }
+  if(cleaned){catSave();catRefreshViews()}
   let changed=false;
   for(const q of Object.values(DB)){if(q&&q.catalog===slug&&q!==match){delete q.catalog;changed=true}}
   if(match){
@@ -2257,7 +2284,7 @@ async function _syncCatalog(){
   }
   const p=got.p;
   p.id=(DB[cid]&&puzzleFingerprint(DB[cid])!==fp)?cid+'-'+uid():cid;
-  p.catalog=slug;p.updated=now-i;
+  p.catalog=slug;p.updated=now-i;p.appV=APP_V;
   DB[p.id]=p;S.added++;
   catSave();catRefreshViews();
  }));

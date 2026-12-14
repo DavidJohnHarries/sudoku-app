@@ -311,6 +311,10 @@ A published hard killer is in `puzzles/escape-room-sujoyku.txt` — *Escape Room
 - The descriptive text at the top of the pane is gone.
 - Release checklist addition: `tools/gen_worker.js` loads the generator with its own `?v=` query, so only the app version needs bumping.
 
+## v83: bug fixes
+- **Quadruple circles and pencil marks:** the dots layer (kropki, X/V, quadruple circles) now paints under the digits and pencil marks, so no clue covers them. Corner pencil marks and corner letters that would sit on a quadruple circle's digits move inward, clear of them (letters at large sizes move to the side of the cell). Quadruple circles are slightly smaller (radius 26 instead of 31).
+- **Duplicate built-in copies:** an older app that synced the catalog before updating could save a copy of a built-in puzzle missing clue lines it didn't know (two Midstream cards after v82). v83 replaces such a copy in place, or deletes it if the real copy is already there, when it has no player progress; copies with progress are kept. To prevent new ones, catalog sync is skipped while an update is waiting or being applied, a catalog puzzle whose parse reports unknown lines is not added, and catalog copies are stamped with `appV`.
+
 ## v82: Midstream, quadruples
 - **New puzzle:** Midstream (James Sinclair, LMD 000QF1): renban lines and quadruple circles, no givens. Three tips.
 - **Quadruples (new mechanic):** a white circle on the corner of four cells; each digit in it appears at least once in those cells (a doubled digit twice). File line `quad r1c6 4 5 5` (top-left cell of the 2×2, then 1–4 digits; aliases `quadruple`, `quads`). Drawn with its digits (red when there's no room left), rules-card sentence, Σ Digits pane, Quads editor tab, Help entry.
