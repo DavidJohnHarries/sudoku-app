@@ -1,0 +1,29 @@
+SUDOKU v1
+name Double Down
+author FullDeck and Missing a Few Cards
+# Author: FullDeck and Missing a Few Cards (FullDeck-Missing)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000N7H
+# Source: https://sudokupad.app/ipq9ipq3th
+# Stars: 1 (LMD official); Rating: 97%; Solves: 210 (as of 15 Dec 2026)
+# Rules: normal sudoku; X-sums: a number outside the grid gives the sum of the first X digits in that row or column, counted from the side nearest the clue, where X is the first digit seen from that side; digits in a cage do not repeat and sum to the value shown.
+givens ................. ................. ................. ................. ................. ................. ................. ................. .................
+solution 174625893 982713546 356894217 813952764 297346185 465178329 748239651 639581472 521467938
+cage 14 r3c3 r3c4
+cage 15 r4c3 r5c3 r6c3
+cage 16 r6c4 r6c5 r6c6
+cage 18 r9c3 r9c4 r9c5 r9c6
+cage 12 r4c4 r5c4
+cage 16 r3c9 r4c9 r5c9
+cage 9 r8c5 r8c6
+cage 15 r3c8 r4c8 r5c8
+xsum left 3 14
+xsum top 3 15
+xsum left 6 16
+xsum left 9 18
+xsum bottom 4 12
+xsum top 9 16
+xsum right 8 9
+xsum bottom 8 15
+xsum right 4 19
+xsum top 6 20
+tip Break in with the X-sums. The number outside the grid is the sum of the first X digits in that row or column, counted from the side nearest the clue, and X is the first of those digits. So the 9 to the right of row 8 tells you about r8c9, the first digit seen from the right. If r8c9 were 1, the sum would be 1. If it were 4 or more, the first 4 digits would add up to at least 4 + 1 + 2 + 3 = 10, which is more than 9. So r8c9 is 2 or 3.

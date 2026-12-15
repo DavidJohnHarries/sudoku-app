@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic/quadruple file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];xsums=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -47,7 +47,17 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0] in('quad','quadruple','quads'):quads.append(((int(t[1][1])-1)*9+int(t[1][3])-1,[int(d) for d in t[2:]]))
     if t[0] in('entropic','entropy','ent'):entropics.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0] in('xsum','xsums','x-sum','x-sums'):xsums.append((t[1].lower(),int(t[2]),int(t[3])))
 m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
+# v85 X-sums: the clue is the sum of the first X cells from its side, X = the first cell
+for sd,n,sm in xsums:
+    k=n-1
+    L={'left':[k*9+i for i in range(9)],'right':[k*9+8-i for i in range(9)],'top':[i*9+k for i in range(9)],'bottom':[(8-i)*9+k for i in range(9)]}[sd]
+    bs=[]
+    for X in range(1,10):
+        b=m.NewBoolVar(f'xs{sd}{n}_{X}');m.Add(x[L[0]]==X).OnlyEnforceIf(b);m.Add(x[L[0]]!=X).OnlyEnforceIf(b.Not())
+        m.Add(sum(x[L[j]] for j in range(X))==sm).OnlyEnforceIf(b);bs.append(b)
+    m.Add(sum(bs)==1)
 for k in range(9):
     m.AddAllDifferent([x[k*9+j] for j in range(9)]);m.AddAllDifferent([x[j*9+k] for j in range(9)])
     m.AddAllDifferent([x[(k//3*3+j//3)*9+k%3*3+j%3] for j in range(9)])
@@ -209,3 +219,4 @@ st=sv.Solve(m,cb)
 print('status',sv.StatusName(st),'solutions found (stops at 2):',len(cb.sols))
 for s in cb.sols:print(' '.join(''.join(map(str,s[r*9:r*9+9])) for r in range(9)))
 if sol and cb.sols:print('matches solution line:',''.join(map(str,cb.sols[0]))==sol)
+

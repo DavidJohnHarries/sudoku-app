@@ -476,3 +476,16 @@ body.upd-ready #pname{display:none}
 .lets span.qih.qb{top:64%}
 .lets span.qih.qu{top:42%}
 .lets span.qih.qd{top:58%}
+
+/* v85 X-sums: outside clues in a margin around the (slightly smaller) grid */
+#gridWrap{--xsm:19px}
+#gridWrap.xsw>#grid,#gridWrap.xsw>svg,#gridWrap.xsw>#ink,#gridWrap.xsw>#sums{top:var(--xst,0px);right:var(--xsr,0px);bottom:var(--xsb,0px);left:var(--xsl,0px)}
+#xsums{position:absolute;inset:0;pointer-events:none;z-index:2}
+#xsums .xs{position:absolute;display:flex;align-items:center;justify-content:center;font:600 13px/1 -apple-system,system-ui,sans-serif;color:#1d4ed8;font-variant-numeric:tabular-nums}
+#xsums .xs-top,#xsums .xs-bottom{height:var(--xsm);width:calc((100% - var(--xsl,0px) - var(--xsr,0px))/9);left:calc(var(--xsl,0px) + var(--n)*(100% - var(--xsl,0px) - var(--xsr,0px))/9)}
+#xsums .xs-top{top:0}#xsums .xs-bottom{bottom:0}
+#xsums .xs-left,#xsums .xs-right{width:var(--xsm);height:calc((100% - var(--xst,0px) - var(--xsb,0px))/9);top:calc(var(--xst,0px) + var(--n)*(100% - var(--xst,0px) - var(--xsb,0px))/9)}
+#xsums .xs-left{left:0}#xsums .xs-right{right:0}
+#xsums .xs.xbad{color:#dc2626}
+#xsums .xs.xok{color:#15803d}
+@media (max-height:700px){#gridWrap{--xsm:17px}#xsums .xs{font-size:12px}}
