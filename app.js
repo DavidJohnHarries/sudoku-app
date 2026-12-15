@@ -614,7 +614,10 @@ function pie(o){o=normCol(o);const cs=o.c;if(!cs.length)return'transparent';if(c
 // (only on the sides that carry clues) and draws the clues in the freed margin.
 function xsInset(){const X=(P&&P.xsums)||[],has=sd=>X.some(x=>x.side===sd);
  $('#gridWrap').classList.toggle('xsw',has('top')||has('bottom')||has('left')||has('right'));
- for(const [sd,k] of [['top','t'],['bottom','b'],['left','l'],['right','r']])$('#gridWrap').style.setProperty('--xs'+k,has(sd)?'var(--xsm)':'0px')}
+ // v86: reserve the margin on all four sides whenever the puzzle has X-sums, so the grid stays square and centred
+ const on=has('top')||has('bottom')||has('left')||has('right');
+ for(const k of ['t','b','l','r'])$('#gridWrap').style.setProperty('--xs'+k,on?'var(--xsm)':'0px');
+ if(on){const wr=$('#gridWrap').clientWidth;if(wr)$('#gridWrap').style.setProperty('--xsc',(wr/10)+'px')}}
 function renderXsums(){xsInset();let el=$('#xsums');if(!el){el=document.createElement('div');el.id='xsums';el.setAttribute('aria-hidden','true');$('#gridWrap').appendChild(el)}
  const X=(P&&P.xsums)||[];el.innerHTML=X.map((x,k)=>{const st=xsState(x);return `<span class="xs xs-${x.side}${st==='bad'?' xbad':st==='ok'?' xok':''}" data-k="${k}" style="--n:${x.n-1}">${x.sum}</span>`}).join('')}
 // v85 X-sums. xsLine returns the 9 cells of the clue's row/column, starting from the side nearest the clue.
@@ -2228,7 +2231,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=85;
+const APP_V=86;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
