@@ -73,7 +73,7 @@ cage 8 r8c9 r9c9
 cage 4 r9c3`;
 
 // ---------- Puzzle format (see README) ----------
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],entropics:[],quads:[],xsums:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],entropics:[],quads:[],xsums:[],sandwich:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -90,6 +90,7 @@ function parsePuzzle(text){
   const toks=rest.split(/\s+/).filter(Boolean);
   const grabGrid=()=>{let s=rest;while(s.replace(/[\s|]/g,'').length<81&&i+1<lines.length&&/^[\s.0-9|]+$/.test(lines[i+1])&&lines[i+1].trim()){i++;s+=lines[i]}return parseGrid81(s)};
   if(kw==='tip'){const t=raw.trim().slice(3).trim();if(t)p.tips.push(t);continue}
+  if(kw==='difficulty'||kw==='rating'){const d=parseFloat(toks[0]);if(d>=0.5&&d<=5)p.difficulty=Math.round(d*2)/2;else errs.push(`Line ${ln}: difficulty must be a number from 0.5 to 5, e.g. "difficulty 2" or "difficulty 1.5"`);continue} // v87
   if(kw==='author'){const a=raw.trim().slice(6).trim();if(a)p.author=a;continue} // v79: byline for the rules card (keeps '#')
   if(kw==='rules'){const t=raw.trim().slice(5).trim();if(t)p.rules=p.rules?p.rules+' '+t:t;continue} // v79: author's own rules wording (overrides the generated paragraph); several lines join with a space // v28: tips keep the full raw text, '#' included
   if(kw==='name'){const nm=raw.trim().slice(4).trim();p.name=nm||rest||p.name} // v64: names keep '#' (e.g. 'Generated #57960 · Killer')
@@ -115,6 +116,12 @@ function parsePuzzle(text){
   else if(kw==='zipper'||kw==='zippers'||kw==='zip'){const cs=toks.map(parseCell);
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "zipper r1c1 r1c2 ..."`);continue}
    const why=zipperProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.zippers.push({cells:cs})}
+  else if(kw==='sandwich'||kw==='sandwiches'){ // v87: sandwich left|right|top|bottom N SUM (N = row for left/right, column for top/bottom)
+   const side=(toks[0]||'').toLowerCase(),n=parseInt(toks[1]),sum=parseInt(toks[2]);
+   const sd={l:'left',r:'right',t:'top',b:'bottom'}[side[0]];
+   const sd2=['left','right','top','bottom'].includes(side)?side:(side.length===1?sd:null);
+   if(!sd2||!(n>=1&&n<=9)||!(sum>=0&&sum<=35)||toks.length<3){errs.push(`Line ${ln}: expected "sandwich left|right|top|bottom N SUM" (N 1–9, sum 0–35)`);continue}
+   p.sandwich=p.sandwich||[];p.sandwich.push({side:sd2,n,sum})}
   else if(kw==='xsum'||kw==='xsums'||kw==='x-sum'||kw==='x-sums'){ // v85: xsum left|right|top|bottom N SUM (N = row for left/right, column for top/bottom)
    const side=(toks[0]||'').toLowerCase(),n=parseInt(toks[1]),sum=parseInt(toks[2]),sd={l:'left',r:'right',t:'top',b:'bottom'}[side[0]];
    if(!['left','right','top','bottom'].includes(side)&&!(side.length===1&&sd)){errs.push(`Line ${ln}: expected "xsum left|right|top|bottom N SUM"`);continue}
@@ -347,7 +354,7 @@ function fmtArrow(a){const b=a.b||1,c=a.cells.map(RC),head='arrow '+(b>1?c.slice
  const extra=(a.forks||[]).filter(s=>s&&s.length).map(s=>' | '+s.map(RC).join(' ')).join('');return head+extra}
 function gridStr(a){let s='';for(let r=0;r<9;r++)s+=(r?' ':'')+a.slice(r*9,r*9+9).map(x=>x||'.').join('');return s}
 function exportPuzzle(p,state){
- const L=['SUDOKU v1','name '+p.name];if(p.author)L.push('author '+p.author);if(p.rules)L.push('rules '+p.rules);L.push('givens '+gridStr(p.givens));
+ const L=['SUDOKU v1','name '+p.name];if(p.author)L.push('author '+p.author);if(p.difficulty!=null)L.push('difficulty '+p.difficulty);if(p.rules)L.push('rules '+p.rules);L.push('givens '+gridStr(p.givens));
  if(p.sol&&p.sol.some(x=>x))L.push('solution '+gridStr(p.sol));
  for(const c of p.cages)L.push((c.sum!=null?`cage ${c.sum} `:'cage ')+c.cells.map(RC).join(' '));
  for(const t of p.thermos||[])L.push('thermo '+(t.slow?'slow ':'')+t.cells.map(RC).join(' '));
@@ -361,6 +368,7 @@ function exportPuzzle(p,state){
  for(const el of p.entropics||[])L.push('entropic '+el.cells.map(RC).join(' '));
  for(const q of p.quads||[])L.push('quad '+RC(q.tl)+' '+q.ds.join(' '));
  for(const x of p.xsums||[])L.push(`xsum ${x.side} ${x.n} ${x.sum}`);
+ for(const x of p.sandwich||[])L.push(`sandwich ${x.side} ${x.n} ${x.sum}`);
  for(const d of p.kropki||[])L.push(`kropki ${d.t} ${RC(d.a)} ${RC(d.b)}`);
  if(p.kropkiNeg)L.push('kropki-negative');
  if(p.antiknight)L.push('antiknight');
@@ -493,7 +501,7 @@ function calcTarget(){
 // ---------- Storage ----------
 let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
 if(!Object.keys(DB).length){const {p}=parsePuzzle(SAMPLE);DB[p.id]=p;curId=p.id}
-for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.rules=p.rules||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=(p.thermos||[]).map(t=>t.slow?{cells:t.cells,slow:true}:{cells:t.cells});p.whispers=p.whispers||[];p.betweens=(p.betweens||[]).map(b=>({cells:b.cells}));p.renbans=(p.renbans||[]).map(r=>r.ooo?{cells:r.cells,elim:r.elim||[],ooo:true}:{cells:r.cells,elim:r.elim||[]});p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.entropics=(p.entropics||[]).map(e=>({cells:e.cells}));p.quads=(p.quads||[]).map(q=>({tl:q.tl,ds:(q.ds||[]).slice()}));p.xsums=(p.xsums||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.diagonal=normDiag(p.diagonal)||'';p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
+for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.rules=p.rules||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=(p.thermos||[]).map(t=>t.slow?{cells:t.cells,slow:true}:{cells:t.cells});p.whispers=p.whispers||[];p.betweens=(p.betweens||[]).map(b=>({cells:b.cells}));p.renbans=(p.renbans||[]).map(r=>r.ooo?{cells:r.cells,elim:r.elim||[],ooo:true}:{cells:r.cells,elim:r.elim||[]});p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.entropics=(p.entropics||[]).map(e=>({cells:e.cells}));p.quads=(p.quads||[]).map(q=>({tl:q.tl,ds:(q.ds||[]).slice()}));p.xsums=(p.xsums||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));p.sandwich=(p.sandwich||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));if(p.difficulty!=null){const d=+p.difficulty;p.difficulty=(d>=0.5&&d<=5)?Math.round(d*2)/2:null}else p.difficulty=null;p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.diagonal=normDiag(p.diagonal)||'';p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);p.lt=p.lt&&p.lt.length===81?p.lt.map(normLetters):Array(81).fill('')}
 if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
 let P=DB[curId];
 let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
@@ -612,14 +620,33 @@ function pie(o){o=normCol(o);const cs=o.c;if(!cs.length)return'transparent';if(c
  return 'conic-gradient(from 30deg,'+stops.join(',')+')'}
 // v85 X-sums: clues sit outside the grid, so a puzzle with X-sums insets the grid inside #gridWrap
 // (only on the sides that carry clues) and draws the clues in the freed margin.
-function xsInset(){const X=(P&&P.xsums)||[],has=sd=>X.some(x=>x.side===sd);
+function xsInset(){const X=[...((P&&P.xsums)||[]),...((P&&P.sandwich)||[])],has=sd=>X.some(x=>x.side===sd);
  $('#gridWrap').classList.toggle('xsw',has('top')||has('bottom')||has('left')||has('right'));
  // v86: reserve the margin on all four sides whenever the puzzle has X-sums, so the grid stays square and centred
  const on=has('top')||has('bottom')||has('left')||has('right');
  for(const k of ['t','b','l','r'])$('#gridWrap').style.setProperty('--xs'+k,on?'var(--xsm)':'0px');
  if(on){const wr=$('#gridWrap').clientWidth;if(wr)$('#gridWrap').style.setProperty('--xsc',(wr/10)+'px')}}
 function renderXsums(){xsInset();let el=$('#xsums');if(!el){el=document.createElement('div');el.id='xsums';el.setAttribute('aria-hidden','true');$('#gridWrap').appendChild(el)}
- const X=(P&&P.xsums)||[];el.innerHTML=X.map((x,k)=>{const st=xsState(x);return `<span class="xs xs-${x.side}${st==='bad'?' xbad':st==='ok'?' xok':''}" data-k="${k}" style="--n:${x.n-1}">${x.sum}</span>`}).join('')}
+ const X=[...((P&&P.xsums)||[]).map(x=>({x,st:xsState(x)})),...((P&&P.sandwich)||[]).map(x=>({x,st:swState(x)}))];el.innerHTML=X.map(({x,st},k)=>{return `<span class="xs xs-${x.side}${st==='bad'?' xbad':st==='ok'?' xok':''}" data-k="${k}" style="--n:${x.n-1}">${x.sum}</span>`}).join('')}
+// v87 sandwich clues: the clue is the sum of the digits between the 1 and the 9 in its row/column.
+function swLine(x){const k=x.n-1,R=[...Array(9)].map((_,i)=>i);
+ if(x.side==='left'||x.side==='right')return R.map(i=>k*9+i);return R.map(i=>i*9+k)}
+function swState(x){const v=swLine(x).map(valAt);
+ const h1=v.indexOf(1),h9=v.indexOf(9),p1=[],p9=[];for(let i=0;i<9;i++){if(h1>=0?i===h1:!v[i])p1.push(i);if(h9>=0?i===h9:!v[i])p9.push(i)}
+ let any=false,all=true;
+ for(const a of p1)for(const b of p9){if(a===b)continue;
+  const lo=Math.min(a,b),hi=Math.max(a,b),bet=v.slice(lo+1,hi);
+  if(bet.includes(1)||bet.includes(9))continue;
+  const known=bet.filter(Boolean),unk=bet.length-known.length,sum=known.reduce((s,d)=>s+d,0);
+  if(known.length!==new Set(known).size)continue;
+  const pool=[2,3,4,5,6,7,8].filter(d=>!known.includes(d));
+  const mn=sum+(unk?pool.slice(0,unk).reduce((s,d)=>s+d,0):0),mx=sum+(unk?pool.slice(-unk).reduce((s,d)=>s+d,0):0);
+  if(x.sum<mn||x.sum>mx)continue;
+  any=true;if(unk||!v[a]||!v[b])all=false}
+ if(!any)return 'bad';
+ if(v.every(Boolean))return sandOk(v,x.sum)?'ok':'bad';
+ return (all&&v.includes(1)&&v.includes(9))?'ok':''}
+function sandOk(v,s){const a=v.indexOf(1),b=v.indexOf(9);if(a<0||b<0)return false;const lo=Math.min(a,b),hi=Math.max(a,b);return v.slice(lo+1,hi).reduce((x,d)=>x+d,0)===s}
 // v85 X-sums. xsLine returns the 9 cells of the clue's row/column, starting from the side nearest the clue.
 function xsLine(x){const k=x.n-1,R=[...Array(9)].map((_,i)=>i),out=[];
  if(x.side==='left')return R.map(i=>k*9+i);if(x.side==='right')return R.map(i=>k*9+8-i);
@@ -641,7 +668,7 @@ function xsState(x){const cs=xsLine(x),v=cs.map(valAt),X=v[0];
   const lo=s+pool.slice(0,unk).reduce((a,b)=>a+b,0),hi=s+pool.slice(-unk).reduce((a,b)=>a+b,0);
   if(x.sum>=lo&&x.sum<=hi)return ''}
  return 'bad'}
-let xsumBad=new Set();
+let xsumBad=new Set(),swBad=new Set();
 let bad=new Set(),cageBad=new Set(),thermoBad=new Set(),arrowBad=new Set(),whisperBad=new Set(),betweenBad=new Set(),renbanBad=new Set(),rslBad=new Set(),zipperBad=new Set(),palindromeBad=new Set(),entropicBad=new Set(),quadBad=new Set(),dotBad=new Set(),negBad=[],xvBad=new Set(),xvNegBad=[],parityBad=new Set();
 // Thermo: digits at positions a<b need v[b]-v[a] >= b-a, and position k (of n) can only hold k+1 .. 9-(n-1-k).
 function thermoConflicts(t,out){const cs=t.cells,n=cs.length;let broke=false;
@@ -691,6 +718,10 @@ const GLOBAL_RULES=[
  {id:'antiknight',icon:'♞',name:'Anti-knight',desc:"Identical digits can't be a chess knight's move apart.",on:p=>!!p.antiknight},
  {id:'diagonal',icon:p=>p.diagonal==='up'?'⤢':p.diagonal==='down'?'⤡':'✕',name:p=>p.diagonal==='both'?'Diagonals':'Diagonal',desc:p=>p.diagonal==='both'?'Both marked diagonals (r1c1–r9c9 and r9c1–r1c9) contain 1–9 once each; digits on a diagonal never repeat.':`The marked diagonal (${p.diagonal==='up'?'r9c1 to r1c9':'r1c1 to r9c9'}) contains 1–9 once each; digits on it never repeat.`,on:p=>!!p.diagonal}
 ];
+// v87 difficulty: optional `difficulty N` (0.5–5, halves allowed) on our own indicative scale. Shown as small stars.
+function diffStars(d){let h='';for(let i=1;i<=5;i++){const f=d>=i?1:d>=i-0.5?0.5:0;h+=`<span class="ds${f===1?' on':f===0.5?' half':''}">★</span>`}return h}
+function diffWord(d){return d<=1.5?'Easy':d<=2.5?'Medium':d<=3.5?'Hard':'Expert'}
+function diffHTML(p,where){const d=p&&p.difficulty;if(d==null)return '';return `<span class="dif dif-${where}" role="img" aria-label="Difficulty ${d} of 5, ${diffWord(d)}" title="Difficulty ${d} of 5 (indicative)">${diffStars(d)}</span>`}
 // v77: rule fields may be functions of the puzzle (the diagonal rule names its direction).
 const ruleF=(r,k)=>typeof r[k]==='function'?r[k](P):r[k];
 let badgeSig='';
@@ -714,6 +745,7 @@ function rulesSentences(p){p=p||P;const S=['Normal sudoku rules apply. (Place th
  if((p.zippers||[]).length)S.push("On a zipper line, digits the same distance from the line's centre sum to the same total; on an odd-length line that total is the centre digit.");
  if((p.palindromes||[]).length)S.push('A grey palindrome line reads the same forwards and backwards.');
  if((p.quads||[]).length)S.push('Every digit in a white circle appears at least once in the four cells around that circle'+((p.quads||[]).some(q=>new Set(q.ds).size<q.ds.length)?'; a digit shown twice appears twice':'')+'.');
+ if((p.sandwich||[]).length)S.push('Sandwich: a number outside the grid is the sum of the digits between the 1 and the 9 in that row or column.');
  if((p.xsums||[]).length)S.push('X-sums: a number outside the grid is the sum of the first X digits in that row or column, counted from the side nearest the clue, where X is the first digit seen from that side.');
  if((p.entropics||[]).length)S.push('Any three consecutive cells along an orange entropic line contain one low digit (1–3), one middle digit (4–6) and one high digit (7–9).');
  const kd=p.kropki||[],hw=kd.some(d=>d.t==='w'),hb=kd.some(d=>d.t==='b');
@@ -727,7 +759,7 @@ function rulesSentences(p){p=p||P;const S=['Normal sudoku rules apply. (Place th
  return S}
 function rulesText(p){p=p||P;return (p.rules&&p.rules.trim())?p.rules.trim():rulesSentences(p).join(' ')}
 function showRules(){if(!P)return;const act=activeRules(),by=bylineOf(P);
- $('#mbox').innerHTML=`<div class="rcard"><h2 class="rcname">${esc(P.name||'Untitled')}</h2>${by?`<div class="rcby">${esc(by)}</div>`:''}<p class="rctext" id="rcText">${esc(rulesText(P))}</p></div><div class="r"><button class="btn" id="gClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<div class="rcard"><h2 class="rcname">${esc(P.name||'Untitled')}</h2>${by?`<div class="rcby">${esc(by)}</div>`:''}${P.difficulty!=null?`<div class="rcdif">${diffHTML(P,'rules')}<span>Difficulty ${P.difficulty} of 5 · ${diffWord(P.difficulty)} (indicative)</span></div>`:''}<p class="rctext" id="rcText">${esc(rulesText(P))}</p></div><div class="r"><button class="btn" id="gClose">Close</button></div>`;
  showModal();$('#gClose').onclick=closeModal}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gBadges .rulesb');if(b)showRules()});
 // v70: cells a chess knight's move away (for the anti-knight rule).
@@ -744,7 +776,7 @@ function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();
  (P.arrows||[]).forEach((a,k)=>{if(arrowConflicts(a,bad))arrowBad.add(k)});
  whisperBad=new Set();(P.whispers||[]).forEach((w,k)=>{if(whisperConflicts(w,bad))whisperBad.add(k)});
  betweenBad=new Set();(P.betweens||[]).forEach((b,k)=>{if(betweenConflicts(b,bad))betweenBad.add(k)});
- renbanBad=new Set();(P.renbans||[]).forEach((r,k)=>{if(renbanConflicts(r,bad))renbanBad.add(k)});rslBad=new Set();(P.rsls||[]).forEach((r,k)=>{if(rslConflicts(r,bad))rslBad.add(k)});zipperBad=new Set();(P.zippers||[]).forEach((z,k)=>{if(zipperConflicts(z,bad))zipperBad.add(k)});palindromeBad=new Set();(P.palindromes||[]).forEach((pl,k)=>{if(palindromeConflicts(pl,bad))palindromeBad.add(k)});entropicBad=new Set();(P.entropics||[]).forEach((el,k)=>{if(entropicConflicts(el,bad))entropicBad.add(k)});quadBad=new Set();(P.quads||[]).forEach((q,k)=>{if(quadBroken(q))quadBad.add(k)});xsumBad=new Set();(P.xsums||[]).forEach((x,k)=>{if(xsState(x)==='bad'){xsumBad.add(k);const cs=xsLine(x),X=valAt(cs[0]);if(X)cs.slice(0,X).forEach(i=>{if(valAt(i))bad.add(i)});else if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});dotBad=new Set();negBad=[];
+ renbanBad=new Set();(P.renbans||[]).forEach((r,k)=>{if(renbanConflicts(r,bad))renbanBad.add(k)});rslBad=new Set();(P.rsls||[]).forEach((r,k)=>{if(rslConflicts(r,bad))rslBad.add(k)});zipperBad=new Set();(P.zippers||[]).forEach((z,k)=>{if(zipperConflicts(z,bad))zipperBad.add(k)});palindromeBad=new Set();(P.palindromes||[]).forEach((pl,k)=>{if(palindromeConflicts(pl,bad))palindromeBad.add(k)});entropicBad=new Set();(P.entropics||[]).forEach((el,k)=>{if(entropicConflicts(el,bad))entropicBad.add(k)});quadBad=new Set();(P.quads||[]).forEach((q,k)=>{if(quadBroken(q))quadBad.add(k)});xsumBad=new Set();(P.xsums||[]).forEach((x,k)=>{if(xsState(x)==='bad'){xsumBad.add(k);const cs=xsLine(x),X=valAt(cs[0]);if(X)cs.slice(0,X).forEach(i=>{if(valAt(i))bad.add(i)});else if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});swBad=new Set();(P.sandwich||[]).forEach((x,k)=>{if(swState(x)==='bad'){swBad.add(k);const cs=swLine(x);if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});dotBad=new Set();negBad=[];
  (P.kropki||[]).forEach((d,k)=>{const x=valAt(d.a),y=valAt(d.b);if(x&&y&&!dotOK(d.t,x,y)){dotBad.add(k);bad.add(d.a);bad.add(d.b)}});
  if(P.kropkiNeg)for(let i=0;i<81;i++)for(const j of [COL(i)<8?i+1:-1,i<72?i+9:-1]){if(j<0||dotAt(P,i,j)>=0)continue;const x=valAt(i),y=valAt(j);if(x&&y&&dotAny(x,y)){bad.add(i);bad.add(j);negBad.push([i,j])}}
  (P.thermos||[]).forEach((t,k)=>{if(thermoConflicts(t,bad))thermoBad.add(k)});
@@ -1966,7 +1998,7 @@ function puzzleFingerprint(p){
  if(!p)return '';
  const cells=x=>(x&&x.cells?x.cells:x||[]).join(',');
  const pack=(arr,fn)=>(arr||[]).map(fn).sort();
- return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,t=>(t.slow?'s:':'')+cells(t)),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,r=>(r.ooo?'o:':'')+cells(r)),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),...((p.entropics||[]).length?{en:pack(p.entropics,cells)}:{}),...((p.xsums||[]).length?{xs:(p.xsums||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.quads||[]).length?{qd:(p.quads||[]).map(q=>q.tl+':'+q.ds.join('')).sort().join('|')}:{}),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV,...(p.antiknight?{ak:1}:{}),...(p.diagonal?{dg:p.diagonal}:{}),...((p.betweens||[]).length?{bt:pack(p.betweens,cells)}:{})});
+ return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,t=>(t.slow?'s:':'')+cells(t)),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,r=>(r.ooo?'o:':'')+cells(r)),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),...((p.entropics||[]).length?{en:pack(p.entropics,cells)}:{}),...((p.sandwich||[]).length?{sw:(p.sandwich||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.xsums||[]).length?{xs:(p.xsums||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.quads||[]).length?{qd:(p.quads||[]).map(q=>q.tl+':'+q.ds.join('')).sort().join('|')}:{}),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV,...(p.antiknight?{ak:1}:{}),...(p.diagonal?{dg:p.diagonal}:{}),...((p.betweens||[]).length?{bt:pack(p.betweens,cells)}:{})});
 }
 // v64: puzzles that share a name are numbered by when they were added: "Name", "Name #2", "Name #3".
 function addedAt(p){return (p&&(p.added||p.updated))||0}
@@ -1980,7 +2012,7 @@ function displayName(p,all){
 function listRank(p){const s=statusOf(p);return s==='prog'?0:(s==='new'&&p.catalog)?1:s==='new'?2:3}
 function cmpList(a,b){const d=listRank(a)-listRank(b);return d||((b.updated||0)-(a.updated||0))}
 function renderList(){const ps=Object.values(DB).sort(cmpList);const cardErrs=[];
- $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}</span><span class="s2">${[['cage',p.cages],['thermo',(p.thermos||[]).filter(t=>!t.slow)],['slow thermo',(p.thermos||[]).filter(t=>t.slow)],['arrow',p.arrows],['whisper',p.whispers],['between line',p.betweens],['renban',p.renbans],['region-sum line',rslGroupsOf(p.rsls)],['palindrome',p.palindromes],['entropic line',p.entropics],['quadruple',p.quads],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`).concat(p.diagonal==='both'?['both diagonals']:p.diagonal?['diagonal']:[]).join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
+ $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}${diffHTML(p,'card')}</span><span class="s2">${[...((p.xsums||[]).length?[`${p.xsums.length} X-sum${p.xsums.length===1?'':'s'}`]:[]),...((p.sandwich||[]).length?[`${p.sandwich.length} sandwich clue${p.sandwich.length===1?'':'s'}`]:[]),...[['cage',p.cages],['thermo',(p.thermos||[]).filter(t=>!t.slow)],['slow thermo',(p.thermos||[]).filter(t=>t.slow)],['arrow',p.arrows],['whisper',p.whispers],['between line',p.betweens],['renban',p.renbans],['region-sum line',rslGroupsOf(p.rsls)],['palindrome',p.palindromes],['entropic line',p.entropics],['quadruple',p.quads],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1?'':'s'}`),...(p.antiknight?['anti-knight']:[]),...(p.diagonal==='both'?['both diagonals']:p.diagonal?['diagonal']:[])].join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
  if(cardErrs.length){CAT_STATUS.errs.push(...cardErrs.map(x=>'list: '+x));CAT_STATUS.state='err'}
  if(typeof renderCatStatus==='function')renderCatStatus()}
 $('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;
@@ -2231,7 +2263,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=86;
+const APP_V=87;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
@@ -2317,6 +2349,7 @@ async function _syncCatalog(){
   if(match){
    if(match.catalog!==slug){match.catalog=slug;changed=true}
    if(got.p.author&&match.author!==got.p.author){match.author=got.p.author;changed=true} // v79: built-in byline follows the catalog
+   if((got.p.difficulty??null)!==(match.difficulty??null)){match.difficulty=got.p.difficulty??null;changed=true} // v87: built-in difficulty follows the catalog
    if((got.p.rules||'')!==(match.rules||'')){match.rules=got.p.rules||'';changed=true}
    if(got.p.tips&&JSON.stringify(got.p.tips)!==JSON.stringify(match.tips||[])){match.tips=got.p.tips.slice();match.tipReveal=1;changed=true}
    if(changed){catSave();catRefreshViews()}

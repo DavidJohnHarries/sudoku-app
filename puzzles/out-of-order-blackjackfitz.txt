@@ -1,6 +1,7 @@
 SUDOKU v1
 name Out of Order
 author blackjackfitz
+difficulty 2
 # Author: blackjackfitz
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KIP
 # Source: https://sudokupad.app/egn520dswg

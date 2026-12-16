@@ -1,6 +1,7 @@
 SUDOKU v1
 name Double Down
 author FullDeck and Missing a Few Cards
+difficulty 1
 # Author: FullDeck and Missing a Few Cards (FullDeck-Missing)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000N7H
 # Source: https://sudokupad.app/ipq9ipq3th

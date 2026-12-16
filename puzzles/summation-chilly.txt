@@ -1,6 +1,7 @@
 SUDOKU v1
 name Summation
 author Chilly
+difficulty 2
 # Author: Chilly
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000T71
 # Source: https://sudokupad.app/kph9c65k80

@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic/quadruple file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];xsums=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];xsums=[];sandwich=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -48,8 +48,24 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0] in('entropic','entropy','ent'):entropics.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('xsum','xsums','x-sum','x-sums'):xsums.append((t[1].lower(),int(t[2]),int(t[3])))
+    if t[0] in('sandwich','sandwiches'):sandwich.append((t[1].lower(),int(t[2]),int(t[3])))
 m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
 # v85 X-sums: the clue is the sum of the first X cells from its side, X = the first cell
+# v87 sandwich: the clue is the sum of the digits between the 1 and the 9
+for sd,n,sm in sandwich:
+    k=n-1
+    L=[k*9+i for i in range(9)] if sd in('left','right') else [i*9+k for i in range(9)]
+    bs=[]
+    for a in range(9):
+        for b in range(9):
+            if a==b:continue
+            lo,hi=min(a,b),max(a,b)
+            t=m.NewBoolVar(f'sw{sd}{n}_{a}_{b}')
+            m.Add(x[L[a]]==1).OnlyEnforceIf(t);m.Add(x[L[b]]==9).OnlyEnforceIf(t)
+            if hi-lo>1:m.Add(sum(x[L[j]] for j in range(lo+1,hi))==sm).OnlyEnforceIf(t)
+            elif sm!=0:m.Add(t==0)
+            bs.append(t)
+    m.Add(sum(bs)==1)
 for sd,n,sm in xsums:
     k=n-1
     L={'left':[k*9+i for i in range(9)],'right':[k*9+8-i for i in range(9)],'top':[i*9+k for i in range(9)],'bottom':[(8-i)*9+k for i in range(9)]}[sd]

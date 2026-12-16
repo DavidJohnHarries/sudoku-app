@@ -1,6 +1,7 @@
 SUDOKU v1
 name A Square Odd & Even Ring
 author meggen033
+difficulty 2
 # Author: meggen033
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000N4O
 # Source: https://sudokupad.app/m5cxtn0406

@@ -1,6 +1,7 @@
 SUDOKU v1
 name Target Locked
 author Garizon
+difficulty 2
 # Author: Garizon
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000M9N
 # Source: https://sudokupad.app/vzrjagozme

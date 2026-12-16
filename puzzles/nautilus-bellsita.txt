@@ -1,6 +1,7 @@
 SUDOKU v1
 name Nautilus
 author Bellsita
+difficulty 1
 # Author: Bellsita
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000BY1
 # Source: https://f-puzzles.com/?id=2kb9pqmt (also https://tinyurl.com/mr2z5f84 on SudokuPad)

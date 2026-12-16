@@ -1,6 +1,7 @@
 SUDOKU v1
 name Midstream
 author James Sinclair
+difficulty 1
 # Author: James Sinclair (jwsinclair)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QF1
 # Source: https://sudokupad.app/james-sinclair/midstream

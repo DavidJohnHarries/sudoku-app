@@ -1,6 +1,7 @@
 SUDOKU v1
 name Ascension
 author Florian Wortmann
+difficulty 2
 # Author: Florian Wortmann
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KCS
 # Source: https://sudokupad.app/4umjglf7z5

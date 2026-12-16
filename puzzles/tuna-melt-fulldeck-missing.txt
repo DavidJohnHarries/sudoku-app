@@ -1,0 +1,28 @@
+SUDOKU v1
+name Tuna Melt
+author FullDeck and Missing a Few Cards
+# Author: FullDeck and Missing a Few Cards (FullDeck-Missing)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OD0
+# Source: https://sudokupad.app/yj8yui1clt
+# Stars: 2 (LMD official); Rating: 97%; Solves: 150 (as of 16 Dec 2026)
+# Rules: normal sudoku; sandwich: a number outside the grid gives the sum of the digits between the 1 and the 9 in that row or column; digits on thermometers strictly increase from the bulb.
+difficulty 2
+givens ................. ................. ................. ................. ................. ................. ................. ................. .................
+solution 561234978 794518236 328679541 936145782 417892653 852367194 245781369 183956427 679423815
+thermo r1c3 r1c4 r1c5 r1c6 r1c7
+thermo r7c1 r7c2 r7c3 r7c4 r7c5
+thermo r4c4 r4c5 r4c6 r4c7 r4c8
+thermo r9c5 r9c4 r9c3
+thermo r8c8 r8c7 r8c6
+sandwich left 1 9
+sandwich left 4 9
+sandwich left 7 9
+sandwich top 4 18
+sandwich top 6 14
+sandwich right 3 9
+sandwich top 9 9
+sandwich bottom 5 11
+sandwich right 5 15
+sandwich bottom 8 8
+sandwich right 8 11
+tip Break in on row 1. Its sandwich clue is 9, and the thermometer runs from r1c3 to r1c7. The 1 has to be the bulb, r1c3: a thermometer rises, so a 1 anywhere later on it is impossible, and if the 1 were outside it, the 9 would have to sit on the thermometer with a later thermometer cell, which would then be above 9. With the 1 at r1c3, the digits between the 1 and the 9 add up to 9, so the 9 can't be at r1c6, because r1c7 would then be above 9, and it can't be at r1c5 or earlier, because a single digit between them can't be 9. It can't be at r1c8 or r1c9 either, because four or more digits between them would add up to at least 2 + 3 + 4 + 5 = 14. So the 9 is the tip, r1c7, and r1c4, r1c5 and r1c6 add up to 9. They rise, so they are 2, 3 and 4.

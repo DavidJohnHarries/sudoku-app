@@ -1,6 +1,7 @@
 SUDOKU v1
 name Walk around the cages
 author sujoyku
+difficulty 2
 # Author: sujoyku
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000BLC
 # Source: https://f-puzzles.com/?id=2gqnmrj9

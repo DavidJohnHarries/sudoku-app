@@ -6,13 +6,15 @@
 
 ## Queued for a later release (v84 shipped the puzzle only, no CRs)
 
-- CR (Dec 13, David): add an optional difficulty rating to puzzles in the menu (no need to backfill old ones). Use our own scale and translate each source's rating into it (LMD stars etc.), not a blind 1:1 mapping; Dev's own opinion can adjust it.
-- CR (Dec 14, David): show global rules (anti-knight, anti-king, diagonals, etc.) on the puzzle's list card, e.g. "anti-knight · 6 zippers"; currently they only appear on the in-puzzle rules card.
+(none)
 
 ## Back burner (David, Dec 13: wait for a puzzle that needs letters, then test)
 - Letters: must never overlap pencil marks (big letters currently can). Letters are hard to tell apart: try slightly different colours per letter, a design that stands out more, and capitals.
 
 ## Done
+- Tuna Melt (v87): new built-in puzzle Tuna Melt (FullDeck and Missing a Few Cards, LMD 000OD0, 2★, 97%, 150 solves; eleven sandwich clues outside the grid plus five thermometers, no givens) with one verified break-in tip that teaches sandwich clues, first in the catalog. New mechanic: sandwich clues (`sandwich left|right|top|bottom N SUM`), drawn in the outside margin like X-sums; a clue turns red when it can't hold and green when it's met.
+- DONE CR (Dec 13, David; v87): optional difficulty rating. A puzzle file can carry `difficulty N` (0.5–5, halves allowed) on our own indicative scale; it shows as five small stars (half stars for .5) at the right of the list card's status line and on the rules card as "Difficulty N of 5 · Easy/Medium/Hard/Expert (indicative)". Export and import keep it, and the catalog sync updates it on built-ins. All 25 earlier built-ins were backfilled from their LMD stars (checked on each LMD page), which our scale follows closely: David's 1★ solves took 45 min–1:30 and his 2★ solves 1:35–1:45.
+- DONE CR (Dec 14, David; v87): list cards now show global rules, e.g. "6 zippers · anti-knight" and "both diagonals", plus counts for X-sums and sandwich clues, e.g. "10 X-sums · 8 cages" and "11 sandwich clues · 5 thermos".
 - BUG (Dec 15, David; v86): on Double Down the grid was not shrunk on the right and bottom: the border lines ran off the right edge and down into the mode bar, and the right and bottom X-sum clues sat on the grid. Cause: the grid-lines layer (#lines, plus #selsvg and #dots) sets width/height 100%, so the v85 inset moved it right and down but kept it full size. Those layers now also get width/height auto when inset. The outside clues are smaller (about 0.3 of a cell) in a margin of half a cell on all four sides, as David suggested. The v85 layout check only measured #grid, which was inset correctly, so it missed this; the check now measures every grid layer and the clue text.
 - Double Down (v85): new built-in puzzle Double Down (FullDeck and Missing a Few Cards, LMD 000N7H, 1★, 97%, 210 solves; ten X-sum clues outside the grid plus eight killer cages, no givens) with one verified break-in tip that teaches X-sums, first in the catalog. New mechanic: X-sums (`xsum left|right|top|bottom N SUM`); the grid shrinks slightly so the clues fit in the margin, clues turn red when broken and green when met, and the rules card explains X-sums. No CRs in this release; the queued CRs stay queued.
 - Chainmail Zippers (v84): new built-in puzzle Chainmail Zippers (NicoD, LMD 000OJ8, 2★, 98%, 194 solves; anti-knight plus six zipper lines, no givens) with one verified break-in tip, first in the catalog. No app changes and no CRs in this release; the difficulty-rating CR stays queued.

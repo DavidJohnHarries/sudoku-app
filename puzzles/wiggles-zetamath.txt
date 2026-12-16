@@ -1,6 +1,7 @@
 SUDOKU v1
 name Wiggles
 author zetamath
+difficulty 2
 # Author: zetamath
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000UB3
 # Source: https://sudokupad.app/pxqsvtk7yj

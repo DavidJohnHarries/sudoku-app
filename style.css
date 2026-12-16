@@ -490,3 +490,11 @@ body.upd-ready #pname{display:none}
 #xsums .xs-left{left:0}#xsums .xs-right{right:0}
 #xsums .xs.xbad{color:#dc2626}
 #xsums .xs.xok{color:#15803d}
+
+/* v87 difficulty stars */
+.ds{position:relative;display:inline-block;color:#d1d5db;font-size:11px;line-height:1;letter-spacing:.5px}
+.ds.on{color:#d9a21b}
+.ds.half{background:linear-gradient(90deg,#d9a21b 50%,#d1d5db 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dif-card{margin-left:6px;white-space:nowrap;vertical-align:baseline}
+.rcdif{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:14px;color:#4b5563}
+.rcdif .ds{font-size:15px}

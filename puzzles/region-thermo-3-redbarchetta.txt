@@ -1,6 +1,7 @@
 SUDOKU v1
 name Region Thermo 3
 author RedBarchetta
+difficulty 1
 # Author: RedBarchetta
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SB6
 # Source: https://sudokupad.app/fw76zhgxq0

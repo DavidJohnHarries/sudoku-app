@@ -1,6 +1,7 @@
 SUDOKU v1
 name Sum-things in the corners
 author RedBarchetta
+difficulty 2
 # Author: RedBarchetta
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000JQC
 # Source: https://sudokupad.app/i852pelbly

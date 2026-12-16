@@ -1,6 +1,7 @@
 SUDOKU v1
 name Maelstrom
 author Blobz
+difficulty 1
 # Author: Blobz
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000BY5
 # Source: https://sudokupad.app/005aenz0pg

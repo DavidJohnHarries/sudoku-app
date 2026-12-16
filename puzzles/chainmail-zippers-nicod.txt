@@ -1,6 +1,7 @@
 SUDOKU v1
 name Chainmail Zippers
 author NicoD
+difficulty 2
 # Author: NicoD (Nicolas Duhail)
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OJ8
 # Source: https://sudokupad.app/86j615necb

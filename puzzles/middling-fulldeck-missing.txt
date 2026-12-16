@@ -1,6 +1,7 @@
 SUDOKU v1
 name Middling
 author FullDeck and Missing a Few Cards
+difficulty 2
 # Author: FullDeck and Missing a Few Cards
 # Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000NFZ
 # Source: https://sudokupad.app/fa1pfahst4
