@@ -1,0 +1,24 @@
+SUDOKU v1
+name Take it to the Limit
+author PDN777
+# Author: PDN777 (PDN)
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000GEG
+# Source: https://sudokupad.app/eql2gid0zp
+# Stars: 1 (LMD official); Rating: 95%; Solves: 193 (as of 17 Dec 2026)
+# Rules: normal sudoku; killer cages (digits sum to the small number, no repeats in a cage); little killer: a number outside the grid is the sum of the digits on its indicated diagonal, and digits may repeat on a diagonal if the other rules allow it.
+difficulty 1
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 194627358 728531496 563489721 246158937 981374562 357962184 439816275 675243819 812795643
+cage 12 r4c5 r5c5
+cage 6 r4c1 r4c2
+cage 15 r6c1 r6c2 r6c3
+cage 10 r4c8 r4c9
+cage 11 r2c7 r3c7
+cage 10 r1c1 r1c2
+cage 14 r7c9 r8c9
+cage 7 r8c3 r9c3
+littlekiller r10c0 ur 72
+littlekiller r10c10 ul 22
+littlekiller r6c10 ul 15
+littlekiller r7c0 ur 31
+tip Break in on the two long diagonals. A little killer clue is the sum of the digits along its arrow's diagonal. Digits can repeat on a diagonal, but never inside one box. The 72 diagonal (bottom-left to top-right) crosses three boxes, three cells in each, and three different digits add up to at most 9 + 8 + 7 = 24. Since 3 × 24 = 72, each box's three cells on it are exactly 7, 8 and 9, so the centre cell r5c5 is 7, 8 or 9. Now the 22 diagonal (top-left to bottom-right): its three cells in each corner box add up to at least 1 + 2 + 3 = 6, and its middle three include r5c5, so they add up to at least r5c5 + 1 + 2. 6 + 6 + r5c5 + 3 can only be 22 or less if r5c5 = 7. So r5c5 is 7, the corner boxes hold 1, 2 and 3 on that diagonal, r4c4 and r6c6 are 1 and 2, and the 12 cage makes r4c5 a 5.

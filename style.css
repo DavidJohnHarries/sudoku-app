@@ -81,20 +81,15 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .modes .ml{overflow:visible;text-overflow:clip}
 .mi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;font-weight:700}
 .mi.mv{font-size:10px}.mi.mc{font-size:6px;line-height:1.05;text-align:left;align-items:flex-start;justify-content:flex-start;padding:1.5px 2px;letter-spacing:-.02em}.mi.mm{font-size:7.5px;letter-spacing:-.03em}
-/* v67/v68: Colour/Letter button = two icons side by side. The active submode (data-sub) is large and bright, the other ~55–60% and dimmed; sizes/opacity transition in 150 ms. */
-.modes button[data-m="k"]{width:68px;min-width:68px;padding:0;gap:0}
-.kic{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px}
-.ki{flex:none;display:inline-flex;align-items:center;justify-content:center;transition:width .15s ease,height .15s ease,font-size .15s ease,opacity .15s ease,border-radius .15s ease;width:16px;height:16px;opacity:.45}
+/* v88: Colour is a plain mode button (a colour pie); ABC is a compact toggle beside it, on the same row. */
+.modes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 40px 42px}
+.modes button[data-m="k"]{padding:0;gap:0}
+.ki{flex:none;display:inline-block;width:22px;height:22px;transition:opacity .15s ease}
 .ki.kcol{border-radius:50%;background:conic-gradient(from 30deg,#fca5a5 0 25%,#fde047 0 50%,#86efac 0 75%,#93c5fd 0);box-shadow:0 0 0 1px #0003}
-.ki.klet{border-radius:3px;background:#9d174d;color:#fff;font-weight:700;font-size:10px;line-height:1;box-shadow:none}
-.modes button[data-sub="k"] .ki.kcol,.modes button[data-sub="l"] .ki.klet{width:28px;height:28px;opacity:1}
-/* v69: the active Colour pie is drawn in brighter, more saturated colours so it does not look faded; the inactive (dimmed) pie keeps the pastel palette. */
-.modes button[data-sub="k"] .ki.kcol{background:conic-gradient(from 30deg,#ef4444 0 25%,#facc15 0 50%,#22c55e 0 75%,#3b82f6 0)}
-.modes button[data-sub="l"] .ki.klet{border-radius:6px;font-size:18px}
-@media (min-width:390px){
- .modes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 72px}
- .modes button[data-m="k"]{width:72px;min-width:72px}
-}
+.modes button[data-m="k"].on .ki.kcol{background:conic-gradient(from 30deg,#ef4444 0 25%,#facc15 0 50%,#22c55e 0 75%,#3b82f6 0)}
+.modes .abc{padding:0;font-size:11px;font-weight:800;letter-spacing:-.02em;color:#0f766e;box-shadow:inset 0 0 0 1.5px #0f766e80;border-radius:18px}
+.modes .abc.on{background:#0f766e;color:#fff;box-shadow:0 1px 3px #0003}
+@media (min-width:390px){.modes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px 44px}}
 @media (prefers-reduced-motion:reduce){.ki{transition:none}}
 .modebar .multi{flex:none;height:42px;border-radius:21px;padding:0 12px 0 10px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:transparent;color:#4b5563;box-shadow:inset 0 0 0 2px #c3c8d0}
 .mbx{display:inline-block;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;position:relative}
@@ -498,3 +493,36 @@ body.upd-ready #pname{display:none}
 .dif-card{margin-left:6px;white-space:nowrap;vertical-align:baseline}
 .rcdif{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:14px;color:#4b5563}
 .rcdif .ds{font-size:15px}
+
+/* v88 CR: packed corner marks. Each mark is placed by JS at a slot centre (left/top %), so the layout depends only
+   on how many marks there are; --cfs shrinks the font for 9+ marks. Centre marks keep clear of side slots (.side). */
+.cn{inset:0;display:block;font-size:calc(var(--cfs,23)*1cqh)}
+.cn>span{position:absolute;transform:translate(-50%,-50%);line-height:1;white-space:nowrap}
+.mn.side{inset:0 27%;padding:0;flex-wrap:wrap;align-content:center}
+.mn.side.m1,.mn.side.m2,.mn.side.m3,.mn.side.m4{flex-wrap:nowrap;white-space:nowrap}
+.mn.side.m3,.mn.side.m4{--mn-size:20}.mn.side.m5,.mn.side.m6{--mn-size:17}
+.mn.side.m7,.mn.side.m8,.mn.side.m9{--mn-size:15}
+.mn.mx{--mn-size:14;flex-wrap:wrap;align-content:center;padding:0 12%}
+.mn.side.mx{--mn-size:12}
+.mn.mx.side{padding:0;--mn-size:13}
+/* v88 CR: big letters are drawn like placed digits, in a distinct teal ink. */
+.cell .val.blt{color:#0f766e}
+.cell.bad .val.blt{color:#dc2626}
+/* v88 little killers: number + small diagonal arrow in the margin spot; the arrow sits in the spot's corner that
+   touches the diagonal, the number is pushed to the other side of the spot. */
+#xsums .xs.lk{display:block}
+#xsums .lk .lkn{position:absolute;font-weight:600;line-height:1;transform:translate(-50%,-50%)}
+#xsums .lk .lka{position:absolute;width:calc(var(--xsc,40px)*0.22);height:calc(var(--xsc,40px)*0.22);overflow:visible}
+#xsums .lks .lkn{left:50%;top:50%}
+#xsums .lks.lk-ur .lkn,#xsums .lks.lk-ul .lkn{top:64%}
+#xsums .lks.lk-dr .lkn,#xsums .lks.lk-dl .lkn{top:36%}
+#xsums .lkt .lkn{top:50%;left:50%}
+#xsums .lkt.lk-ur .lkn,#xsums .lkt.lk-dr .lkn{left:38%}
+#xsums .lkt.lk-ul .lkn,#xsums .lkt.lk-dl .lkn{left:62%}
+#xsums .lkc .lkn{font-size:calc(var(--xsc,40px)*0.24)}
+#xsums .lkc.lk-ur .lkn{left:38%;top:62%}#xsums .lkc.lk-ul .lkn{left:62%;top:62%}
+#xsums .lkc.lk-dr .lkn{left:38%;top:38%}#xsums .lkc.lk-dl .lkn{left:62%;top:38%}
+#xsums .lkc .lka{width:calc(var(--xsc,40px)*0.17);height:calc(var(--xsc,40px)*0.17)}
+/* v88: little-killer arrows stay inside their margin spot (no overflow into the grid). */
+#xsums .lk .lka{overflow:hidden}
+.cn>span.qk{font-size:.66em}

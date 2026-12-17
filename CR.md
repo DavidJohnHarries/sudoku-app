@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v85)
+## Next release (v88)
 
 (none yet)
 
@@ -8,10 +8,10 @@
 
 (none)
 
-## Back burner (David, Dec 13: wait for a puzzle that needs letters, then test)
-- Letters: must never overlap pencil marks (big letters currently can). Letters are hard to tell apart: try slightly different colours per letter, a design that stands out more, and capitals.
-
 ## Done
+- Take it to the Limit (v88): new built-in puzzle Take it to the Limit (PDN777, LMD 000GEG, 1★, 95%, 193 solves; four little-killer clues outside the grid plus eight killer cages, no givens) with one verified break-in tip that teaches little killers, first in the catalog. New mechanic: little killer, written `littlekiller rRcC ul|ur|dl|dr SUM`; the clue and a small diagonal arrow sit in the outside-clue margin, green when satisfied and red when impossible; list card "4 little killers · 8 cages"; solve_cp.py supports it (unique solution verified).
+- DONE CR (v88): packed and sorted corner pencil marks. Corner marks are no longer in fixed digit slots; they are placed by count in sorted order (letters A–I first, then 1–9): 1 top-left; 2 top-left, top-right; 3 across the top; 4 adds bottom-left; 5 bottom-right; 6 bottom-middle; 7 middle-left; 8 middle-right (centre stays clear). More than 8 use a compact layout that shrinks to fit. In a cage's top-left cell the top row moves right of the cage total; marks next to quadruple circles move inward; with 7+ marks the centre marks narrow to the middle of the cell.
+- DONE CR (v88; replaces the Dec 13 letters back-burner item): letters A–I are first-class marks. No square backing: letters are drawn like numbers with the same typography and halo. Letters work in Digit, Corner and Centre modes; big letters are teal. Placing a big letter clears that letter from peer corner/centre marks. Big letters are excluded from % complete and the solved check, the same big letter twice in a row/column/box shows red, and Test ignores centre letters. Erase, undo/redo, double-tap and save/load handle letters; old colour-style letters (a–g ★ ◆) become corner letters A–I. The dual Colour/Letter button is split into a plain Colour button and an ABC toggle that flips the pad and the Digit/Corner/Centre icons between 1–9 and A–I, all on one row down to 375 px.
 - Tuna Melt (v87): new built-in puzzle Tuna Melt (FullDeck and Missing a Few Cards, LMD 000OD0, 2★, 97%, 150 solves; eleven sandwich clues outside the grid plus five thermometers, no givens) with one verified break-in tip that teaches sandwich clues, first in the catalog. New mechanic: sandwich clues (`sandwich left|right|top|bottom N SUM`), drawn in the outside margin like X-sums; a clue turns red when it can't hold and green when it's met.
 - DONE CR (Dec 13, David; v87): optional difficulty rating. A puzzle file can carry `difficulty N` (0.5–5, halves allowed) on our own indicative scale; it shows as five small stars (half stars for .5) at the right of the list card's status line and on the rules card as "Difficulty N of 5 · Easy/Medium/Hard/Expert (indicative)". Export and import keep it, and the catalog sync updates it on built-ins. All 25 earlier built-ins were backfilled from their LMD stars (checked on each LMD page), which our scale follows closely: David's 1★ solves took 45 min–1:30 and his 2★ solves 1:35–1:45.
 - DONE CR (Dec 14, David; v87): list cards now show global rules, e.g. "6 zippers · anti-knight" and "both diagonals", plus counts for X-sums and sandwich clues, e.g. "10 X-sums · 8 cages" and "11 sandwich clues · 5 thermos".

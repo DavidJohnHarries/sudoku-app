@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic/quadruple file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];xsums=[];sandwich=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];xsums=[];sandwich=[];lks=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -49,8 +49,15 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('xsum','xsums','x-sum','x-sums'):xsums.append((t[1].lower(),int(t[2]),int(t[3])))
     if t[0] in('sandwich','sandwiches'):sandwich.append((t[1].lower(),int(t[2]),int(t[3])))
+    if t[0] in('littlekiller','little-killer','lk'):
+        import re as _re;_m=_re.match(r'r(\d+)c(\d+)$',t[1].lower());lks.append((int(_m.group(1)),int(_m.group(2)),t[2].lower(),int(t[3])))
 m=cp_model.CpModel();x=[m.NewIntVar(1,9,f'x{i}') for i in range(81)]
 # v85 X-sums: the clue is the sum of the first X cells from its side, X = the first cell
+# v88 little killer: the clue is the sum of the digits along its diagonal (repeats allowed)
+for r0,c0,dd,sm in lks:
+    dr,dc={'ul':(-1,-1),'ur':(-1,1),'dl':(1,-1),'dr':(1,1)}[dd];r,c=r0+dr,c0+dc;L=[]
+    while 1<=r<=9 and 1<=c<=9:L.append((r-1)*9+c-1);r+=dr;c+=dc
+    m.Add(sum(x[i] for i in L)==sm)
 # v87 sandwich: the clue is the sum of the digits between the 1 and the 9
 for sd,n,sm in sandwich:
     k=n-1
