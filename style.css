@@ -23,8 +23,8 @@ header{display:flex;align-items:center;gap:6px;height:50px}
    digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
    under the ink (bulbs stay grey; the halo is the ink stroke). */
 #grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
-#grid,#diag,#renbans,#rsl,#zippers,#palindromes,#entropics,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
-#diag,#renbans,#arrows,#rsl,#zippers,#palindromes,#entropics,#betweens,#parity,#thermo,#whispers{z-index:1}
+#grid,#diag,#renbans,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
+#diag,#renbans,#arrows,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#parity,#thermo,#whispers{z-index:1}
 #betweens{width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 /* v77: the diagonal rule line sits with the other constraint layers, under #ink, multiplied. */
 #diag{width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
@@ -526,3 +526,6 @@ body.upd-ready #pname{display:none}
 /* v88: little-killer arrows stay inside their margin spot (no overflow into the grid). */
 #xsums .lk .lka{overflow:hidden}
 .cn>span.qk{font-size:.66em}
+
+/* v90 lockout lines: under #ink like the other lines, multiplied so cell colours show through. */
+#lockouts{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}

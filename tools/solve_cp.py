@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic/quadruple file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];entropics=[];quads=[];xsums=[];sandwich=[];lks=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];lockouts=[];entropics=[];quads=[];xsums=[];sandwich=[];lks=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -46,6 +46,7 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0] in('zipper','zippers','zip'):zippers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('quad','quadruple','quads'):quads.append(((int(t[1][1])-1)*9+int(t[1][3])-1,[int(d) for d in t[2:]]))
     if t[0] in('entropic','entropy','ent'):entropics.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
+    if t[0] in('lockout','lockouts','lockout-line'):lockouts.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('xsum','xsums','x-sum','x-sums'):xsums.append((t[1].lower(),int(t[2]),int(t[3])))
     if t[0] in('sandwich','sandwiches'):sandwich.append((t[1].lower(),int(t[2]),int(t[3])))
@@ -197,6 +198,13 @@ for zl in zippers:
         half=n//2
         for d in range(half):
             m.Add(x[zl[d]]+x[zl[n-1-d]]==T)
+# v90 lockout lines: the diamond ends differ by at least 4; digits between them on the line are below both or above both (never equal).
+for lo in lockouts:
+    a,b=x[lo[0]],x[lo[-1]]
+    dd=m.NewIntVar(0,9,'');m.AddAbsEquality(dd,a-b);m.Add(dd>=4)
+    l_=m.NewIntVar(1,9,'');h_=m.NewIntVar(1,9,'');m.AddMinEquality(l_,[a,b]);m.AddMaxEquality(h_,[a,b])
+    for c in lo[1:-1]:
+        bl=m.NewBoolVar('');m.Add(x[c]<l_).OnlyEnforceIf(bl);m.Add(x[c]>h_).OnlyEnforceIf(bl.Not())
 # Palindrome: digits an equal distance from the ends are equal.
 for pl in palindromes:
     n=len(pl)
