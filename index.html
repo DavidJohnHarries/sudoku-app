@@ -3,13 +3,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=91">
+<link rel="stylesheet" href="style.css?v=92">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
  <header><button id="bMenu" class="hb" aria-label="Menu" aria-haspopup="true">☰</button><div id="pname"></div><button id="updBar" class="updbar hidden" aria-live="polite">Update ready · tap to refresh</button><button id="timer" class="hb tm">0:00</button><button id="bEdit" class="hb" aria-label="Edit puzzle">✎</button></header>
  <div id="info"><span id="infoTxt">No cage selected</span><span class="ib"><span id="gBadges" class="gbs"></span><button id="bCalc" class="calc" disabled>Σ</button></span></div>
- <div id="gridWrap"><div id="grid"><div id="cellcol" aria-hidden="true"></div><svg id="lineko" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg></div><svg id="diag" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="zippers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lockouts" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="palindromes" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="entropics" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="betweens" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
+ <div id="gridWrap"><div id="grid"><div id="cellcol" aria-hidden="true"></div><svg id="lineko" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg><svg id="gridlines" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg></div><svg id="diag" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true"></svg><svg id="renbans" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="rsl" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="zippers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lockouts" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="palindromes" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="entropics" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="betweens" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="arrows" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="parity" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="ink" aria-hidden="true"></div><svg id="thermo" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="whispers" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="lines" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><svg id="selsvg" viewBox="0 0 900 900" preserveAspectRatio="none"><path id="selPath" d=""/></svg><svg id="dots" viewBox="0 0 900 900" preserveAspectRatio="none"></svg><div id="sums" aria-hidden="true"></div></div>
  <div id="play">
    <div class="modebar">
    <div class="modes" role="radiogroup" aria-label="Entry mode">
@@ -120,7 +120,7 @@
  </div>
 </div></div>
 <div id="visuals" class="hidden"><div class="vpop" role="dialog" aria-label="Visuals" aria-modal="true">
- <div class="vhead"><h2>Visuals</h2><div class="vhead-actions"><button type="button" class="vreset" id="vReset">Reset</button><button type="button" class="vdone" id="vDone">Done</button></div></div>
+ <div class="vhead"><h2>Visuals</h2><div class="vhead-actions"><button type="button" class="vreset" id="vReset">Reset</button><button type="button" class="vreset" id="bVisCopy">Copy settings</button><button type="button" class="vdone" id="vDone">Done</button></div></div>
  <div class="vscroll">
   <div class="vgrp"><div class="vgt">Corner marks</div>
    <div class="vrow"><div class="vlab"><span>Darkness</span><span id="vCnDarkVal">100</span></div>
@@ -177,4 +177,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=91"></script><script src="puzzles/catalog.js?v=91"></script><script src="app.js?v=91"></script></body></html>
+<script src="tools/gen_killer.js?v=92"></script><script src="puzzles/catalog.js?v=92"></script><script src="app.js?v=92"></script></body></html>

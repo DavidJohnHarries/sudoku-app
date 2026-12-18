@@ -909,9 +909,11 @@ function renderLines(){
   const hot=editing&&k===editCage,badc=cageBad.has(k);
   const cageCol=vis.cageDark===100?'#374151':shadeHex('#374151',vis.cageDark);
   g+=`<path d="${p}" fill="none" stroke="${hot?'#2563eb':badc?'#dc2626':cageCol}" stroke-width="${hot?5:2.6}" stroke-dasharray="${hot?'':'7 6'}"/>`});
- for(let k=1;k<9;k++){const w=k%3?1.5:5,c=k%3?'#9ca3af':'#111827';g+=`<path d="M${k*S} 0V900M0 ${k*S}H900" stroke="${c}" stroke-width="${w}"/>`}
- g+='<rect x="2.5" y="2.5" width="895" height="895" fill="none" stroke="#111827" stroke-width="5"/>';
- $('#lines').innerHTML=g}
+ $('#lines').innerHTML=g;
+ // v92: grid lines + box borders in #gridlines (inside #grid, under the constraint layers and #dots)
+ let q='';for(let k=1;k<9;k++){const w=k%3?1.5:5,c=k%3?'#9ca3af':'#111827';q+=`<path d="M${k*S} 0V900M0 ${k*S}H900" stroke="${c}" stroke-width="${w}"/>`}
+ q+='<rect x="2.5" y="2.5" width="895" height="895" fill="none" stroke="#111827" stroke-width="5"/>';
+ const gl=$('#gridlines');if(gl)gl.innerHTML=q}
 // Kropki: small circles centred on the shared edge, in their own SVG above the cage lines.
 // r=10 of a 100-unit cell, so they stay clear of the central digit and most notes.
 function dotXY(d){return d.b-d.a===1?[COL(d.b)*100,ROW(d.a)*100+50]:[COL(d.a)*100+50,ROW(d.b)*100]}
@@ -924,8 +926,8 @@ function renderDots(){const el=$('#dots');if(!el)return;let g='';
  (P.xv||[]).forEach((d,k)=>{const [x,y]=dotXY(d),bd=xvBad.has(k),hot=editing&&etab==='kropki'&&lastDotEdge&&lastDotEdge[0]===d.a&&lastDotEdge[1]===d.b;
   const col=bd?'#dc2626':L.col,op=bd||hot||vis.line===100?1:L.op;
   if(hot)g+=`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#2563eb" stroke-width="4"/>`;
-  // v91: opaque white backing with a thin grey border, so grid lines, box borders and lockout lines are cleanly broken even with Lines turned down
-  g+=`<rect x="${x-14}" y="${y-14}" width="28" height="28" rx="5" fill="#fff" opacity="1" stroke="${bd?'#dc2626':'#9ca3af'}" stroke-width="${bd?2.5:1.6}"/>`;
+  // v92: opaque white backing, no border; grid/box lines now sit under #dots, so the backing cleanly breaks them (and lockout lines) even with Lines turned down
+  g+=`<rect x="${x-13}" y="${y-13}" width="26" height="26" rx="4" fill="#fff" opacity="1"/>`;
   g+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="26" font-weight="800" font-family="system-ui,sans-serif" fill="${bd?'#dc2626':'#111827'}" opacity="1">${d.t==='x'?'X':'V'}</text>`});
  (P.quads||[]).forEach((q,k)=>{const x=(q.tl%9+1)*100,y=(Math.floor(q.tl/9)+1)*100,bd=quadBad.has(k),hot=editing&&etab==='quad'&&k===editLine,col=bd?'#dc2626':'#111827',n=q.ds.length;
   const pos=n===1?[[0,0]]:n===2?[[-11,0],[11,0]]:n===3?[[-11,-10],[11,-10],[0,11]]:[[-11,-10],[11,-10],[-11,11],[11,11]],fs=n===1?30:n===2?25:20;
@@ -2253,6 +2255,16 @@ $('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu()});
 $('#visuals').addEventListener('click',e=>{if(e.target.id==='visuals')closeVisuals()});
 $('#mVisuals').onclick=openVisuals;
 $('#vDone').onclick=closeVisuals;
+// v92: Copy settings - compact JSON of all Visuals values, for sending tuning data
+function visSettingsText(){const o={};for(const k of [...VIS_KEYS,'markOutA','letSize','koMargin'])o[k]=vis[k];o.contrast=Math.round(uiK*100);return `Sudoku Visuals (v${APP_V}): `+JSON.stringify(o)}
+function copyTextFallback(t){const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';document.body.appendChild(ta);
+ const sel=document.getSelection(),saved=sel&&sel.rangeCount?sel.getRangeAt(0):null;ta.focus();ta.select();ta.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+ ta.remove();if(saved&&sel){sel.removeAllRanges();sel.addRange(saved)}return ok}
+let visCopyT=0;
+$('#bVisCopy').onclick=async()=>{const t=visSettingsText(),btn=$('#bVisCopy');let ok=false;
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);ok=true}}catch(e){}
+ if(!ok)ok=copyTextFallback(t);
+ btn.textContent=ok?'Copied ✓':'Copy failed';clearTimeout(visCopyT);visCopyT=setTimeout(()=>{btn.textContent='Copy settings'},1500)};
 $('#vReset').onclick=()=>{vis={...VIS_DEF};uiK=1;syncVisSliders();applyVisuals(true);saveVis()};
 function bindVis(id,key){$('#'+id).addEventListener('input',e=>{vis[key]=+e.target.value;$('#'+id+'Val').textContent=e.target.value;applyVisuals(true);saveVis()})}
 bindVis('vCnDark','cnDark');bindVis('vCnOut','cnOut');bindVis('vMnDark','mnDark');bindVis('vMnOut','mnOut');
@@ -2338,7 +2350,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=91;
+const APP_V=92;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

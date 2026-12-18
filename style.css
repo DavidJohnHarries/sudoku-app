@@ -529,3 +529,8 @@ body.upd-ready #pname{display:none}
 
 /* v90 lockout lines: under #ink like the other lines, multiplied so cell colours show through. */
 #lockouts{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+
+/* v92: grid lines and 3x3 box borders moved out of #lines (above #dots) into #gridlines, inside #grid above the cells' dimming but under constraint layers, #dots and #ink. */
+#gridlines{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+/* v92: cage lines and the selection outline drop below #ink, so no line covers a digit or pencil mark. */
+#lines,#selsvg{z-index:1}
