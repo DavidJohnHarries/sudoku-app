@@ -756,7 +756,7 @@ const GLOBAL_RULES=[
 // v87 difficulty: optional `difficulty N` (0.5–5, halves allowed) on our own indicative scale. Shown as small stars.
 function diffStars(d){let h='';for(let i=1;i<=5;i++){const f=d>=i?1:d>=i-0.5?0.5:0;h+=`<span class="ds${f===1?' on':f===0.5?' half':''}">★</span>`}return h}
 function diffWord(d){return d<=1.5?'Easy':d<=2.5?'Medium':d<=3.5?'Hard':'Expert'}
-function diffHTML(p,where){const d=p&&p.difficulty;if(d==null)return '';return `<span class="dif dif-${where}" role="img" aria-label="Difficulty ${d} of 5, ${diffWord(d)}" title="Difficulty ${d} of 5 (indicative)">${diffStars(d)}</span>`}
+function diffHTML(p,where){const d=p&&p.difficulty;if(d==null)return '';return `<span class="dif dif-${where}" role="img" aria-label="Difficulty ${d} of 5, ${diffWord(d)}" title="Difficulty ${d} of 5">${diffStars(d)}</span>`}
 // v77: rule fields may be functions of the puzzle (the diagonal rule names its direction).
 const ruleF=(r,k)=>typeof r[k]==='function'?r[k](P):r[k];
 let badgeSig='';
@@ -795,7 +795,7 @@ function rulesSentences(p){p=p||P;const S=['Normal sudoku rules apply. (Place th
  return S}
 function rulesText(p){p=p||P;return (p.rules&&p.rules.trim())?p.rules.trim():rulesSentences(p).join(' ')}
 function showRules(){if(!P)return;const act=activeRules(),by=bylineOf(P);
- $('#mbox').innerHTML=`<div class="rcard"><h2 class="rcname">${esc(P.name||'Untitled')}</h2>${by?`<div class="rcby">${esc(by)}</div>`:''}${P.difficulty!=null?`<div class="rcdif">${diffHTML(P,'rules')}<span>Difficulty ${P.difficulty} of 5 · ${diffWord(P.difficulty)} (indicative)</span></div>`:''}<p class="rctext" id="rcText">${esc(rulesText(P))}</p></div><div class="r"><button class="btn" id="gClose">Close</button></div>`;
+ $('#mbox').innerHTML=`<div class="rcard"><h2 class="rcname">${esc(P.name||'Untitled')}</h2>${by?`<div class="rcby">${esc(by)}</div>`:''}${P.difficulty!=null?`<div class="rcdif">${diffHTML(P,'rules')}<span>Difficulty ${P.difficulty} of 5 · ${diffWord(P.difficulty)}</span></div>`:''}<p class="rctext" id="rcText">${esc(rulesText(P))}</p></div><div class="r"><button class="btn" id="gClose">Close</button></div>`;
  showModal();$('#gClose').onclick=closeModal}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gBadges .rulesb');if(b)showRules()});
 // v70: cells a chess knight's move away (for the anti-knight rule).
@@ -832,7 +832,9 @@ function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();
  // v88: the same big letter twice in a row, column or box clashes (letters stand for one digit each)
  {const B=P.bl||[];for(let i=0;i<81;i++){if(!B[i])continue;for(let j=i+1;j<81;j++)if(B[j]===B[i]&&(ROW(i)===ROW(j)||COL(i)===COL(j)||BOX(i)===BOX(j))){bad.add(i);bad.add(j)}}}
  (P.parity||[]).forEach((m,i)=>{const v=valAt(i);if(!m||!v)return;if((m==='o'&&v%2===0)||(m==='e'&&v%2===1)){parityBad.add(i);bad.add(i)}})}
-function noteMark(d,weak){return numSel&&+d===numSel?(weak===true?`<span class="nh2">${d}</span>`:`<span class="nh">${d}</span>`):`<span>${d}</span>`}
+// v89: the highlight key is a digit 1–9 or a big letter 'A'–'I' (letters highlight like digits).
+const bigAt=i=>valAt(i)||((P.bl||[])[i]||'');
+function noteMark(d,weak){return numSel&&String(d)===String(numSel)?(weak===true?`<span class="nh2">${d}</span>`:`<span class="nh">${d}</span>`):`<span>${d}</span>`}
 // v83: a quadruple circle sits on a cell corner, next to the digits of its circle, so corner pencil marks (and
 // corner letters) near that corner move inward, clear of the circle. Returns which corners of cell i touch one.
 function quadCorners(i){const r=Math.floor(i/9),c=i%9,Q=P.quads||[],has=(R,C)=>R>=1&&R<=8&&C>=1&&C<=8&&Q.some(q=>q.tl===(R-1)*9+C-1);
@@ -1113,7 +1115,7 @@ function near45(sum){
 // v27: Σ button says what the sheet will show.
 const SIGMA_LABEL={cage:'Σ Combos',group:'Σ Combos',set:'Σ Combos',thermo:'Σ Ranges',arrow:'Σ Sums',whisper:'Σ Digits',between:'Σ Range',renban:'Σ Runs',rsl:'Σ Sums',palindrome:'Σ Pairs',entropic:'Σ Bands',quad:'Σ Digits',kropki:'Σ Pairs',xv:'Σ Pairs',odd:'Σ Odd',even:'Σ Even'};
 function selInfoText(){
- if(!sel.size)return numSel?(multi?`Number ${numSel} locked (Multi) — tap ${numSel} to clear`:`Number ${numSel} — tap ${numSel} again to clear`):(P.kropkiNeg||P.xvNegX||P.xvNegV||P.antiknight||P.diagonal?'Tap a cell · '+[P.diagonal==='both'?'diagonals':P.diagonal?'diagonal':'',P.antiknight?'anti-knight':'',P.kropkiNeg?'all dots given':'', (P.xvNegX&&P.xvNegV)?'all X/V given':P.xvNegX?'all X given':P.xvNegV?'all V given':''].filter(Boolean).join(' · '):'Tap a cell to select');
+ if(!sel.size)return numSel?(multi?`${typeof numSel==='string'?'Letter':'Number'} ${numSel} locked (Multi) — tap ${numSel} to clear`:`${typeof numSel==='string'?'Letter':'Number'} ${numSel} — tap ${numSel} again to clear`):(P.kropkiNeg||P.xvNegX||P.xvNegV||P.antiknight||P.diagonal?'Tap a cell · '+[P.diagonal==='both'?'diagonals':P.diagonal?'diagonal':'',P.antiknight?'anti-knight':'',P.kropkiNeg?'all dots given':'', (P.xvNegX&&P.xvNegV)?'all X/V given':P.xvNegX?'all X given':P.xvNegV?'all V given':''].filter(Boolean).join(' · '):'Tap a cell to select');
  const t=selTotal(),T0=calcTarget();
  {const pr=(T0&&(T0.type==='thermo'||T0.type==='rsl')&&!(t.known&&sel.size>1))?thermoRslPair(T0):null;if(pr){const th=P.thermos[pr.tk];return `${th.slow?'Slow thermo':'Thermo'} region (${th.cells.length} cells) — Σ for sums`}}
  if(T0&&T0.type==='thermo'&&!(t.known&&sel.size>1))return `${P.thermos[T0.k].slow?'Slow thermo':'Thermo'} (${P.thermos[T0.k].cells.length} cells) — Σ for ranges`;
@@ -1143,15 +1145,15 @@ function syncNumSel(){
  if(editing){numSel=0;return}
  if(multi)return;
  if(sel.size>1)numSel=0;
- else if(sel.size===1&&!valAt([...sel][0]))numSel=0}
+ else if(sel.size===1&&!bigAt([...sel][0]))numSel=0}
 function blockedCells(){const s=new Set();if(!numSel)return s;
- for(let i=0;i<81;i++)if(valAt(i)===numSel){
+ for(let i=0;i<81;i++)if(bigAt(i)===numSel){
   for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||BOX(j)===BOX(i)))s.add(j);
   for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);
   for(const k of thermosOf[i])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);
   for(const k of renbansOf[i])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);
   for(const j of diagPeers(i))s.add(j)}
- for(let i=0;i<81;i++)if(valAt(i)===numSel)s.delete(i);return s}
+ for(let i=0;i<81;i++)if(bigAt(i)===numSel)s.delete(i);return s}
 function hasPencil(i,n){if(!n||valAt(i))return false;const d=String(n);return P.cn[i].includes(d)||P.mn[i].includes(d)}
 function parseRgba(s){if(!s)return null;s=String(s).trim();
  let m=/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(s);
@@ -1189,16 +1191,16 @@ function renderSel(){
  // other cell darkens a little. Tints (blue selection, amber/yellow highlight) only when the grid
  // has no coloured cells at all — one rule for the whole grid.
  if(editing||mode!=='k'||!sel.size)colHl=0;
- const hlOn=!editing&&(numSel>0||colHl>0);
- for(let i=0;i<81;i++){const same=!!numSel&&valAt(i)===numSel,nm=hasPencil(i,numSel),inCol=colHl>0&&normCol(P.col[i]).c.includes(colHl);
+ const hlOn=!editing&&(!!numSel||colHl>0);
+ for(let i=0;i<81;i++){const same=!!numSel&&bigAt(i)===numSel,nm=hasPencil(i,numSel),inCol=colHl>0&&normCol(P.col[i]).c.includes(colHl);
   const c=cells[i].classList;c.toggle('sel',sel.has(i));c.toggle('same',same);c.toggle('nmark',nm);c.toggle('hl',hlOn&&(colHl?inCol:same||nm));c.toggle('blocked',!colHl&&blocked.has(i))}
- padBtns.forEach((b,k)=>{const L=abc&&mode!=='k';b.classList.toggle('nsel',mode!=='k'&&!L&&!editing&&numSel===k+1);b.classList.toggle('done',!editing&&mode!=='k'&&!L&&digitComplete(k+1))});
+ padBtns.forEach((b,k)=>{const L=abc&&mode!=='k';b.classList.toggle('nsel',mode!=='k'&&!editing&&numSel===(L?ABC[k]:k+1));b.classList.toggle('done',!editing&&mode!=='k'&&!L&&digitComplete(k+1))});
  grid.classList.toggle('hlon',hlOn);
  // v24/v25: a selection darkens every unselected cell (every grid since v25: the tint mode is gone); this stacks with the highlight darkening.
  grid.classList.toggle('sdim',!editing&&sel.size>0);
  renderInk();
  drawSelOutline();
- pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!(abc&&mode!=='k')&&!sel.size);
+ pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!sel.size);
  if(editing){if(etab==='thermo')renderThermos();if(etab==='arrow')renderArrows();if(etab==='whisper')renderWhispers();if(etab==='between')renderBetweens();if(etab==='renban')renderRenbans();if(etab==='rsl')renderRsl();if(etab==='zipper')renderZippers();if(etab==='palindrome')renderPalindromes();if(etab==='entropic')renderEntropics();$('#infoTxt').textContent=etab==='info'?'Author and rules text for the rules card':etab==='kropki'?`${(P.kropki||[]).length} dot${(P.kropki||[]).length===1?'':'s'} · ${(P.xv||[]).length} X/V — tap an edge to cycle`:etab==='parity'?'Tap a cell to cycle: none → odd (circle) → even (square)':etab==='thermo'?(sel.size?(editLine>=0?`Editing thermo: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} · bulb ${RC([...sel][0])}`):'Drag from the bulb to the tip'):etab==='renban'?(sel.size?(editLine>=0?`Editing renban: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the renban line'):etab==='between'?(sel.size?(editLine>=0?`Editing between line: ${sel.size} cells — tap cells to extend`:sel.size<3?`Circle ${RC([...sel][0])} — now the line, ending on the other circle`:`Circles ${RC([...sel][0])} and ${RC([...sel].pop())} · ${sel.size-2} between`):'Drag from one circle along the line to the other'):etab==='whisper'?(sel.size?(editLine>=0?`Editing whisper: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the whisper line'):etab==='arrow'?(sel.size?(editLine>=0?`Editing arrow: ${sel.size} cells — tap cells to extend`:sel.size<=arrowB?`Circle ${[...sel].map(RC).join(' ')} — now the shaft`:`Circle ${RC([...sel][0])} · shaft ${sel.size-arrowB}`):'Tap the circle, then the shaft'):etab==='rsl'?(sel.size?(editLine>=0?`Editing region-sum line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the region-sum line'):etab==='zipper'?(sel.size?(editLine>=0?`Editing zipper line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the zipper line'):etab==='quad'?(sel.size===4?(editLine>=0?`Editing quadruple at ${RC([...sel][0])}`:`New quadruple at ${RC([...sel][0])} — type 1–4 digits`):'Tap the top-left cell of the four around the circle'):etab==='entropic'?(sel.size?(editLine>=0?`Editing entropic line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the entropic line'):etab==='palindrome'?(sel.size?(editLine>=0?`Editing palindrome: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the palindrome line'):sel.size?`${sel.size} cell${sel.size>1?'s':''} selected`:'Drag across cells to make a cage';$('#bCalc').classList.add('hidden');$('#bTest').disabled=true;return}
  $('#bCalc').classList.toggle('hidden',!FEATURES.calculator);
  $('#infoTxt').textContent=selInfoText();
@@ -1233,7 +1235,7 @@ function renderControls(){
  $$('.modes button[data-m]').forEach(b=>{b.classList.toggle('on',b.dataset.m===mode);b.setAttribute('aria-checked',b.dataset.m===mode?'true':'false')});
  {const I=abc?{v:'A',c:'A B<br>C',m:'AB'}:{v:'1',c:'1 2<br>3',m:'12'};for(const k of ['v','c','m']){const e=$(`.modes button[data-m="${k}"] .mi`);if(e&&e.innerHTML!==I[k])e.innerHTML=I[k]}
   const b=$('#bAbc');if(b){b.classList.toggle('on',abc);b.setAttribute('aria-pressed',abc?'true':'false')}}
- pad.classList.toggle('cmode',mode==='k');pad.classList.toggle('abcmode',L);pad.classList.toggle('nmode',mode==='c'||mode==='m');pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!L&&!sel.size);
+ pad.classList.toggle('cmode',mode==='k');pad.classList.toggle('abcmode',L);pad.classList.toggle('nmode',mode==='c'||mode==='m');pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!sel.size);
  padBtns.forEach((b,k)=>{b.classList.toggle('done',!editing&&mode!=='k'&&!L&&digitComplete(k+1));b.querySelector('.sw').style.background=mode==='k'?COLOURS[k]:'transparent';
   const n=b.querySelector('.n'),t=L?ABC[k]:String(k+1);if(n.textContent!==t)n.textContent=t});
  $('#bErase').textContent=mode==='k'?'⌫ Colours':'⌫ Erase';
@@ -1305,7 +1307,8 @@ function runTest(){
 function pressDigit(d,el){
  const L=abc&&mode!=='k'&&!editing; // v88: the ABC toggle turns keys 1–9 into letters A–I in Digit, Corner and Centre modes
  // No cell selected (and not in Colour mode): the pad selects / toggles that number's highlight.
- if(!editing&&!sel.size&&mode!=='k'){if(L){if(el)nudge(el);return}numSel=numSel===d?0:d;render();return}
+ // v89: with ABC on, a letter key with no cell selected toggles that letter's highlight, like a digit key.
+ if(!editing&&!sel.size&&mode!=='k'){const key=L?ABC[d-1]:d;numSel=numSel===key?0:key;render();return}
  if(mode==='k'){pressColour(d,true,el);return}
  const cs=editable();if(!cs.length){if(el)nudge(el);return}
  if(!P.bl||P.bl.length!==81)P.bl=Array(81).fill('');
@@ -1480,9 +1483,9 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
  gp={id:e.pointerId,start:i,moved:false,wasOnly:sel.size===1&&sel.has(i),wasSel:sel.has(i),add,rep,already};
  try{grid.setPointerCapture(e.pointerId)}catch(_){}
  if(rep)return; // upgrade happens on pointerup
- if(already){const v=valAt(i);if(v&&numSel!==v){numSel=v;renderSel();return}sel.clear();numSel=0;renderSel();return}
+ if(already){const v=bigAt(i);if(v&&numSel!==v){numSel=v;renderSel();return}sel.clear();numSel=0;renderSel();return}
  if(!add){sel=new Set();colHl=0}sel.add(i);
- if(!editing&&!add)numSel=valAt(i)||0; // selecting a cell that already has a digit turns highlight on
+ if(!editing&&!add)numSel=bigAt(i)||0; // selecting a cell that already has a digit (or big letter, v89) turns highlight on
  renderSel()});
 // Thermo drawing only takes a cell when the finger is near its centre, so a diagonal drag doesn't clip the corner cells.
 function nearCentre(x,y){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.width*9,fy=(y-r.top)/r.height*9;return Math.hypot(fx-Math.floor(fx)-.5,fy-Math.floor(fy)-.5)<.36}
@@ -1497,10 +1500,9 @@ function endGP(e){if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;con
   renderThermos();renderWhispers();renderBetweens();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderEntropics();renderArrows();renderSel();renderControls();return}
  if(g.moved){if(editing&&editCage>=0){editCage=-1;sumBuf='';renderLines();renderControls()}renderSel();return}
  if(g.rep){tapSeq.n++;tapSeq.t=Date.now();const i=g.start,ks=cagesOf[i];let grp;
-  const full=(mode==='k'&&tapSeq.n===1)?fullColour(i):0,lone=(abc&&mode!=='k'&&tapSeq.n===1)?((P.bl||[])[i]||''):'';
+  const full=(mode==='k'&&tapSeq.n===1)?fullColour(i):0
   if(full){grp=cellsOfFullColour(full);colHl=full}
-  else if(lone){grp=cellsOfLetter(lone);colHl=0} // v88: with ABC on, double-tap a big letter → every cell with that big letter
-  else{colHl=0;const L=tapGroups(i);
+  else{colHl=0;const L=tapGroups(i); // v89: a big letter double-taps like a digit (cage/box groups)
    // Non-multi: the cycle position survives the pause between separate double-taps on the same cell
    // (the first tap of each new double-tap resets the selection to that one cell, so it can't be read from sel).
    if(!multi&&L.length){if(tapSeq.n===1)tapSeq.i0=(dtCycle.cell===i&&dtCycle.len===L.length)?(dtCycle.idx+1)%L.length:0;
@@ -2280,7 +2282,7 @@ const HELP_CONTROLS=[
  {id:'modes',title:'Digit, Corner, Centre, Colour, ABC',body:`<p>Pick a mode, then a number. Digit places a value; Corner and Centre add pencil marks; Colour paints cells. Placing a digit clears that digit's marks from the same row, column, box, cage and thermo.</p><p><b>Corner marks</b> are packed by how many there are, in sorted order (letters A–I first, then 1–9): one sits top-left; two top-left and top-right; three across the top; a fourth goes bottom-left, a fifth bottom-right, a sixth bottom-middle, a seventh middle-left and an eighth middle-right, so the centre stays clear for centre marks. More than eight shrink to fit around the edge. In a cage's top-left cell the top row moves right of the cage total.</p><p>With cells selected, <b>double-tap Centre</b> while Centre is already on to move every corner mark into the centre marks (a single undo). A tap when Centre is not already on just switches mode. With nothing selected, the number keys <b>highlight</b> that number. Tap the key again to clear.</p>`},
  {id:'look',title:'Selection vs highlight',body:`<ul><li><b>Selected</b> cells get a navy outline drawn on the grid lines around the selection, and turn slightly brighter. Every unselected cell also darkens a little.</li><li><b>Highlighted</b> cells (holding the number, or a pencil mark of it — shown as an amber chip) have no border; every other cell darkens a little, and cells where the number can't go darken a bit more.</li><li>A cell that is both keeps the border and isn't darkened.</li><li>A cell that is neither selected nor highlighted gets both darkenings, so the three kinds stay easy to tell apart.</li><li><b>☰ → Visuals</b> opens a pane of sliders (mark darkness and outlines, letter-tile size, cage darkness, line strength, line knockout margin, placed-digit outlines, and UI contrast) so you can tune how the grid looks. The pane stays below the grid and updates it live.</li></ul>`},
  {id:'rulescard',title:'Rules card',body:`<p>The button just left of Σ opens the puzzle's <b>rules card</b>: the puzzle name, <b>by</b> the author (or <b>Generated</b> for puzzles made by the generator; pasted or new puzzles have no byline), then the rules in plain English — “Normal sudoku rules apply.” and one sentence for each kind of clue in the puzzle.</p><p>The button always shows <b>i</b>, followed by the whole-grid rule icon(s) (✕ ⤡ ⤢ ♞) when the puzzle has any (e.g. <b>i ⤡</b>). A puzzle file can set <code>author NAME</code> and <code>rules TEXT</code> (the author's own wording, used instead of the app's summary); in the editor they're on the <b>Info</b> tab.</p>`},
- {id:'colour',title:'Colours and letters',body:`<p>In Colour mode (the colour-pie button) each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it. <b>Double-tap</b> a cell that is <b>one solid colour</b> to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>.</p><p><b>ABC</b> flips the keys between <b>1–9</b> and <b>A–I</b> (the Digit, Corner and Centre icons change to A, A B C and AB). Letters work like digits in every entry mode: Digit places a big letter (drawn in teal), Corner and Centre add letter pencil marks, listed before the numbers. Placing a big letter clears that letter from the corner and centre marks of its row, column, box and cage. Big letters don't count towards % complete or the solved check, and the same big letter twice in a row, column or box shows red. Tap ABC again to go back to 1–9; tapping it in Colour mode returns to your last entry mode with A–I on. With ABC on, <b>double-tap</b> a big letter to select every cell with that letter. Erase, undo and redo treat letters like digits, and letters are saved with the puzzle. (Letters from older versions became corner letters.)</p>`},
+ {id:'colour',title:'Colours and letters',body:`<p>In Colour mode (the colour-pie button) each key has a <b>+</b> half and a <b>−</b> half. + adds a colour (up to <b>4</b> per cell, drawn as pie wedges); + on a colour already there makes it 2/3 of the cell. − shrinks or removes it. <b>Double-tap</b> a cell that is <b>one solid colour</b> to <b>select</b> every cell that is <b>fully</b> that colour; cells with only <b>part</b> of it are <b>highlighted</b>.</p><p><b>ABC</b> flips the keys between <b>1–9</b> and <b>A–I</b> (the Digit, Corner and Centre icons change to A, A B C and AB). Letters work like digits in every entry mode: Digit places a big letter (drawn in teal), Corner and Centre add letter pencil marks, listed before the numbers. Placing a big letter clears that letter from the corner and centre marks of its row, column, box and cage. Big letters don't count towards % complete or the solved check, and the same big letter twice in a row, column or box shows red. Tap ABC again to go back to 1–9; tapping it in Colour mode returns to your last entry mode with A–I on. Selecting a cell with a big letter, or tapping a letter key with no cell selected, <b>highlights</b> that letter everywhere, just like a number: other cells with the same big letter, and its corner and centre marks. Double-tap works the same on a big letter as on a digit. Erase, undo and redo treat letters like digits, and letters are saved with the puzzle. (Letters from older versions became corner letters.)</p>`},
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations; on a line that is also a thermometer, the thermo region sheet filters the totals and sets by the thermo order), a palindrome (the equal pairs), an entropic line (its three band groups), a quadruple's four cells (where each circle digit can go), a zipper line (type the common total and list each pair's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
  {id:'generator',title:'Generate puzzle',body:`<p><b>Select Puzzle → Generate</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
@@ -2313,7 +2315,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=88;
+const APP_V=89;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

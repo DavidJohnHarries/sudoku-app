@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v88)
+## Next release (v89)
 
 (none yet)
 
@@ -9,6 +9,8 @@
 (none)
 
 ## Done
+- DONE CR (Dec 17, David; v89): letter highlighting works like number highlighting. Selecting a cell with a big letter (A–I), tapping that selected cell again, or tapping a letter key on the pad with no cell selected highlights that letter everywhere, the same way as a digit: other cells with the same big letter, its corner and centre pencil marks (amber chips; the grey-bold twin when the centre marks also hold it), the dimming of other cells and the darker cells where it can't go. The pad key lights up and the status line says "Letter A — tap A again to clear". Switching to another cell moves or clears it like digits, and Multi keeps it. Double-tap on a big letter now does the same cage/box cycle as on a digit (before, it selected every cell with that letter).
+- DONE (Dec 17, David; v89): the difficulty rating no longer says "(indicative)"; the rules card reads e.g. "Difficulty 1 of 5 · Easy", and the stars' tooltip drops it too.
 - Take it to the Limit (v88): new built-in puzzle Take it to the Limit (PDN777, LMD 000GEG, 1★, 95%, 193 solves; four little-killer clues outside the grid plus eight killer cages, no givens) with one verified break-in tip that teaches little killers, first in the catalog. New mechanic: little killer, written `littlekiller rRcC ul|ur|dl|dr SUM`; the clue and a small diagonal arrow sit in the outside-clue margin, green when satisfied and red when impossible; list card "4 little killers · 8 cages"; solve_cp.py supports it (unique solution verified).
 - DONE CR (v88): packed and sorted corner pencil marks. Corner marks are no longer in fixed digit slots; they are placed by count in sorted order (letters A–I first, then 1–9): 1 top-left; 2 top-left, top-right; 3 across the top; 4 adds bottom-left; 5 bottom-right; 6 bottom-middle; 7 middle-left; 8 middle-right (centre stays clear). More than 8 use a compact layout that shrinks to fit. In a cage's top-left cell the top row moves right of the cage total; marks next to quadruple circles move inward; with 7+ marks the centre marks narrow to the middle of the cell.
 - DONE CR (v88; replaces the Dec 13 letters back-burner item): letters A–I are first-class marks. No square backing: letters are drawn like numbers with the same typography and halo. Letters work in Digit, Corner and Centre modes; big letters are teal. Placing a big letter clears that letter from peer corner/centre marks. Big letters are excluded from % complete and the solved check, the same big letter twice in a row/column/box shows red, and Test ignores centre letters. Erase, undo/redo, double-tap and save/load handle letters; old colour-style letters (a–g ★ ◆) become corner letters A–I. The dual Colour/Letter button is split into a plain Colour button and an ABC toggle that flips the pad and the Digit/Corner/Centre icons between 1–9 and A–I, all on one row down to 375 px.
