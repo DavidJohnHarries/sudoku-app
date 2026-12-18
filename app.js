@@ -924,8 +924,9 @@ function renderDots(){const el=$('#dots');if(!el)return;let g='';
  (P.xv||[]).forEach((d,k)=>{const [x,y]=dotXY(d),bd=xvBad.has(k),hot=editing&&etab==='kropki'&&lastDotEdge&&lastDotEdge[0]===d.a&&lastDotEdge[1]===d.b;
   const col=bd?'#dc2626':L.col,op=bd||hot||vis.line===100?1:L.op;
   if(hot)g+=`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#2563eb" stroke-width="4"/>`;
-  g+=`<rect x="${x-13}" y="${y-13}" width="26" height="26" rx="4" fill="#fff" opacity="${op}"/>`;
-  g+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="22" font-weight="700" font-family="system-ui,sans-serif" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke fill" opacity="${op}">${d.t==='x'?'X':'V'}</text>`});
+  // v91: opaque white backing with a thin grey border, so grid lines, box borders and lockout lines are cleanly broken even with Lines turned down
+  g+=`<rect x="${x-14}" y="${y-14}" width="28" height="28" rx="5" fill="#fff" opacity="1" stroke="${bd?'#dc2626':'#9ca3af'}" stroke-width="${bd?2.5:1.6}"/>`;
+  g+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="26" font-weight="800" font-family="system-ui,sans-serif" fill="${bd?'#dc2626':'#111827'}" opacity="1">${d.t==='x'?'X':'V'}</text>`});
  (P.quads||[]).forEach((q,k)=>{const x=(q.tl%9+1)*100,y=(Math.floor(q.tl/9)+1)*100,bd=quadBad.has(k),hot=editing&&etab==='quad'&&k===editLine,col=bd?'#dc2626':'#111827',n=q.ds.length;
   const pos=n===1?[[0,0]]:n===2?[[-11,0],[11,0]]:n===3?[[-11,-10],[11,-10],[0,11]]:[[-11,-10],[11,-10],[-11,11],[11,11]],fs=n===1?30:n===2?25:20;
   if(hot)g+=`<circle cx="${x}" cy="${y}" r="38" fill="none" stroke="#2563eb" stroke-width="4"/>`;
@@ -2337,7 +2338,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=90;
+const APP_V=91;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
