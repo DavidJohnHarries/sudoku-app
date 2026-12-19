@@ -553,7 +553,8 @@ let undoS=[],redoS=[];
 // v23 UI contrast (☰ menu slider, saved per device): one factor k scales how strongly
 // non-highlighted cells darken and how strong the selection border / brightening is.
 try{localStorage.removeItem('sdk_hlstyle')}catch(e){} // v22 setting retired
-let uiK=(()=>{const v=+LS('sdk_contrast');return v>=.3&&v<=2?v:1})();
+const K_DEF=.9; // v93 default UI contrast 90%
+let uiK=(()=>{const v=+LS('sdk_contrast');return v>=.3&&v<=2?v:K_DEF})();
 // v25: slider S% now gives the strength the v24 slider gave at 0.7*S% (David's 70% became the new 100%). Stored values are not migrated.
 const K_SCALE=.7;
 function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a=(x,m)=>Math.min(m,x).toFixed(3);
@@ -568,14 +569,14 @@ function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a
 // toward #d1d5db (0) or black (200). Centre-mark --mn-light/#374151 and --mn-dark/#222 keep
 // the size-based ramp; only the endpoints move. Outline vars multiply halo width (alpha stays 60%).
 const VIS_KEYS=['cnDark','cnOut','mnDark','mnOut','cageDark','line','valOut'];
-const VIS_DEF=Object.fromEntries(VIS_KEYS.map(k=>[k,100]));
-VIS_DEF.markOutA=60;VIS_DEF.letSize=100;VIS_DEF.koMargin=0;
+// v93: David's v92 Visuals settings are the defaults (fresh install and Reset).
+const VIS_DEF={cnDark:70,cnOut:110,mnDark:115,mnOut:120,cageDark:70,line:70,valOut:105,markOutA:80,letSize:100,koMargin:0};
 function loadVis(){
  const o=LS('sdk_visuals')||{},out={};
- for(const k of VIS_KEYS){const v=+o[k];out[k]=(v>=0&&v<=200)?v:100}
- const a=+o.markOutA;out.markOutA=(a>=0&&a<=100)?a:60;
- const ls=+o.letSize;out.letSize=(ls>=50&&ls<=150)?ls:100;
- const km=+o.koMargin;out.koMargin=(km>=-40&&km<=40)?km:0;
+ for(const k of VIS_KEYS){const v=+o[k];out[k]=(o[k]!=null&&v>=0&&v<=200)?v:VIS_DEF[k]}
+ const a=+o.markOutA;out.markOutA=(o.markOutA!=null&&a>=0&&a<=100)?a:VIS_DEF.markOutA;
+ const ls=+o.letSize;out.letSize=(ls>=50&&ls<=150)?ls:VIS_DEF.letSize;
+ const km=+o.koMargin;out.koMargin=(o.koMargin!=null&&km>=-40&&km<=40)?km:VIS_DEF.koMargin;
  return out}
 let vis=loadVis();
 function hexRgb(h){h=String(h).replace('#','');if(h.length===3)h=[...h].map(c=>c+c).join('');const n=parseInt(h,16);return [n>>16&255,n>>8&255,n&255]}
@@ -1459,7 +1460,11 @@ const TAP_MS=250;
 // Groups reached by repeated taps on one cell, in order: its cage, then any thermo(s) through it,
 // then (for an uncaged cell) the box's uncaged group, then the whole box. Double-tap = first,
 // triple = second, and so on; extra taps stay on the last. Without thermos this is the old cage/group → box.
-function tapGroups(i){const L=[];for(const k of cagesOf[i])L.push(P.cages[k].cells);
+function tapGroups(i){const L=[];
+ // v93: a cell with a big letter selects every cell holding that letter first, then cycles cage/mechanics/box as before
+ // (except a fully solid-coloured cell in Colour mode, which keeps its colour double-tap).
+ const bl=(P.bl||[])[i];if(isLet(bl)&&!(mode==='k'&&fullColour(i)))L.push(cellsOfLetter(bl));
+ for(const k of cagesOf[i])L.push(P.cages[k].cells);
  for(const k of thermosOf[i])L.push(P.thermos[k].cells);
  for(const k of arrowsOf[i])L.push(arrowAllCells(P.arrows[k]));
  for(const k of whispersOf[i])L.push([...new Set(P.whispers[k].cells)]);
@@ -1527,7 +1532,7 @@ function endGP(e){if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;con
  if(g.rep){tapSeq.n++;tapSeq.t=Date.now();const i=g.start,ks=cagesOf[i];let grp;
   const full=(mode==='k'&&tapSeq.n===1)?fullColour(i):0
   if(full){grp=cellsOfFullColour(full);colHl=full}
-  else{colHl=0;const L=tapGroups(i); // v89: a big letter double-taps like a digit (cage/box groups)
+  else{colHl=0;const L=tapGroups(i); // v93: a big letter's first group is every cell with that letter
    // Non-multi: the cycle position survives the pause between separate double-taps on the same cell
    // (the first tap of each new double-tap resets the selection to that one cell, so it can't be read from sel).
    if(!multi&&L.length){if(tapSeq.n===1)tapSeq.i0=(dtCycle.cell===i&&dtCycle.len===L.length)?(dtCycle.idx+1)%L.length:0;
@@ -2265,7 +2270,7 @@ $('#bVisCopy').onclick=async()=>{const t=visSettingsText(),btn=$('#bVisCopy');le
  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);ok=true}}catch(e){}
  if(!ok)ok=copyTextFallback(t);
  btn.textContent=ok?'Copied ✓':'Copy failed';clearTimeout(visCopyT);visCopyT=setTimeout(()=>{btn.textContent='Copy settings'},1500)};
-$('#vReset').onclick=()=>{vis={...VIS_DEF};uiK=1;syncVisSliders();applyVisuals(true);saveVis()};
+$('#vReset').onclick=()=>{vis={...VIS_DEF};uiK=K_DEF;syncVisSliders();applyVisuals(true);saveVis()};
 function bindVis(id,key){$('#'+id).addEventListener('input',e=>{vis[key]=+e.target.value;$('#'+id+'Val').textContent=e.target.value;applyVisuals(true);saveVis()})}
 bindVis('vCnDark','cnDark');bindVis('vCnOut','cnOut');bindVis('vMnDark','mnDark');bindVis('vMnOut','mnOut');
 bindVis('vCageDark','cageDark');bindVis('vLine','line');bindVis('vValOut','valOut');
@@ -2313,7 +2318,7 @@ const HELP_ELEMENTS=[
  {id:'palindrome',title:'Palindrome lines',body:`<p>A thick <b>grey line</b> is a palindrome. Digits along it read the <b>same forwards and backwards</b>: cells the same distance from the ends are equal. An odd-length line has a free centre cell.</p><p>A palindrome may also be another kind of line (for example a region-sum line). The app draws it as a palindrome; open Σ on it for the pairs, and use <b>Also a region-sum line</b> if you want that sheet.</p><p>Select a palindrome and press Σ to see each pair. There are no combinations to cross out. Mismatched placed digits turn the line red.</p>`},
 ];
 const HELP_CONTROLS=[
- {id:'select',title:'Selecting cells',body:`<ul><li><b>Tap</b> a cell to select just that cell (and clear any other selected cells). Tap it again (after a short pause) to deselect.</li><li><b>Double-tap</b> selects the whole top-priority mechanic covering that cell (cage, then thermo, arrow, whisper, renban, palindrome, entropic line, region-sum line, zipper, quadruple, then the box). Each further double-tap on the same cell, even after a pause, cycles to the next mechanic, then back to the first. Tapping a different cell starts the cycle again.</li><li>If the cell is not in a cage, the uncaged cells of its box are in the cycle too, just before the whole box.</li><li>A single tap is instant — it is not delayed to see whether a double-tap is coming.</li><li><b>Drag</b> to select several cells, or turn on <b>Multi</b> to add/remove cells with taps (in Multi, double-tap still adds or removes a group, as before).</li><li>While <b>Multi</b> is on, the number highlight is <b>locked</b>: selecting cells won't change it. To change it, clear the selection (tap the status line) and tap a number key; tap the same key to turn it off.</li><li>Tap the status line to clear the selection.</li></ul>`},
+ {id:'select',title:'Selecting cells',body:`<ul><li><b>Tap</b> a cell to select just that cell (and clear any other selected cells). Tap it again (after a short pause) to deselect.</li><li><b>Double-tap</b> selects the whole top-priority mechanic covering that cell (cage, then thermo, arrow, whisper, renban, palindrome, entropic line, region-sum line, zipper, quadruple, then the box). Each further double-tap on the same cell, even after a pause, cycles to the next mechanic, then back to the first. If the cell holds a <b>big letter</b> (e.g. E), the first double-tap selects every cell with that letter (so you can replace them all with a number), and further double-taps cycle through the cage/box groups. Tapping a different cell starts the cycle again.</li><li>If the cell is not in a cage, the uncaged cells of its box are in the cycle too, just before the whole box.</li><li>A single tap is instant — it is not delayed to see whether a double-tap is coming.</li><li><b>Drag</b> to select several cells, or turn on <b>Multi</b> to add/remove cells with taps (in Multi, double-tap still adds or removes a group, as before).</li><li>While <b>Multi</b> is on, the number highlight is <b>locked</b>: selecting cells won't change it. To change it, clear the selection (tap the status line) and tap a number key; tap the same key to turn it off.</li><li>Tap the status line to clear the selection.</li></ul>`},
  {id:'modes',title:'Digit, Corner, Centre, Colour, ABC',body:`<p>Pick a mode, then a number. Digit places a value; Corner and Centre add pencil marks; Colour paints cells. Placing a digit clears that digit's marks from the same row, column, box, cage and thermo.</p><p><b>Corner marks</b> are packed by how many there are, in sorted order (letters A–I first, then 1–9): one sits top-left; two top-left and top-right; three across the top; a fourth goes bottom-left, a fifth bottom-right, a sixth bottom-middle, a seventh middle-left and an eighth middle-right, so the centre stays clear for centre marks. More than eight shrink to fit around the edge. In a cage's top-left cell the top row moves right of the cage total.</p><p>With cells selected, <b>double-tap Centre</b> while Centre is already on to move every corner mark into the centre marks (a single undo). A tap when Centre is not already on just switches mode. With nothing selected, the number keys <b>highlight</b> that number. Tap the key again to clear.</p>`},
  {id:'look',title:'Selection vs highlight',body:`<ul><li><b>Selected</b> cells get a navy outline drawn on the grid lines around the selection, and turn slightly brighter. Every unselected cell also darkens a little.</li><li><b>Highlighted</b> cells (holding the number, or a pencil mark of it — shown as an amber chip) have no border; every other cell darkens a little, and cells where the number can't go darken a bit more.</li><li>A cell that is both keeps the border and isn't darkened.</li><li>A cell that is neither selected nor highlighted gets both darkenings, so the three kinds stay easy to tell apart.</li><li><b>☰ → Visuals</b> opens a pane of sliders (mark darkness and outlines, letter-tile size, cage darkness, line strength, line knockout margin, placed-digit outlines, and UI contrast) so you can tune how the grid looks. The pane stays below the grid and updates it live.</li></ul>`},
  {id:'rulescard',title:'Rules card',body:`<p>The button just left of Σ opens the puzzle's <b>rules card</b>: the puzzle name, <b>by</b> the author (or <b>Generated</b> for puzzles made by the generator; pasted or new puzzles have no byline), then the rules in plain English — “Normal sudoku rules apply.” and one sentence for each kind of clue in the puzzle.</p><p>The button always shows <b>i</b>, followed by the whole-grid rule icon(s) (✕ ⤡ ⤢ ♞) when the puzzle has any (e.g. <b>i ⤡</b>). A puzzle file can set <code>author NAME</code> and <code>rules TEXT</code> (the author's own wording, used instead of the app's summary); in the editor they're on the <b>Info</b> tab.</p>`},
@@ -2350,7 +2355,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=92;
+const APP_V=93;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
