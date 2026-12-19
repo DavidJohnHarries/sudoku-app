@@ -553,10 +553,11 @@ let undoS=[],redoS=[];
 // v23 UI contrast (☰ menu slider, saved per device): one factor k scales how strongly
 // non-highlighted cells darken and how strong the selection border / brightening is.
 try{localStorage.removeItem('sdk_hlstyle')}catch(e){} // v22 setting retired
-const K_DEF=.9; // v93 default UI contrast 90%
+const K_DEF=1; // v94: David's 90% is re-centred to the new 100%
 let uiK=(()=>{const v=+LS('sdk_contrast');return v>=.3&&v<=2?v:K_DEF})();
 // v25: slider S% now gives the strength the v24 slider gave at 0.7*S% (David's 70% became the new 100%). Stored values are not migrated.
-const K_SCALE=.7;
+// v94: slider S% gives the strength v25 gave at 0.63*S% (David's v92 90% became the new 100%). Stored values are not migrated.
+const K_SCALE=.63;
 function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a=(x,m)=>Math.min(m,x).toFixed(3);
  st.setProperty('--dim',`rgba(17,24,39,${a(.2*k,.55)})`);       // darkening of non-highlighted cells
  st.setProperty('--blk',`rgba(17,24,39,${a(.12*k,.35)})`);      // extra darkening where the number can't go
@@ -570,7 +571,10 @@ function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a
 // the size-based ramp; only the endpoints move. Outline vars multiply halo width (alpha stays 60%).
 const VIS_KEYS=['cnDark','cnOut','mnDark','mnOut','cageDark','line','valOut'];
 // v93: David's v92 Visuals settings are the defaults (fresh install and Reset).
-const VIS_DEF={cnDark:70,cnOut:110,mnDark:115,mnOut:120,cageDark:70,line:70,valOut:105,markOutA:80,letSize:100,koMargin:0};
+// v94: sliders re-centred so David's v92 settings sit at 100 (markOutA stays a real 80% alpha, koMargin 0).
+const VIS_DEF={cnDark:100,cnOut:100,mnDark:100,mnOut:100,cageDark:100,line:100,valOut:100,markOutA:80,letSize:100,koMargin:0};
+// Piecewise-linear re-centring: 0 -> 0, 100 -> mid (the v92 effective value), 200 -> 200.
+function remap100(val,mid){return val<=100?val*mid/100:mid+(val-100)*(200-mid)/100}
 function loadVis(){
  const o=LS('sdk_visuals')||{},out={};
  for(const k of VIS_KEYS){const v=+o[k];out[k]=(o[k]!=null&&v>=0&&v<=200)?v:VIS_DEF[k]}
@@ -607,18 +611,19 @@ function outlineMult(pct,maxAt200){if(pct===100)return null;if(pct<=100)return p
 function setOutlineVar(st,name,pct,maxAt200){const m=outlineMult(pct,maxAt200);if(m===null)st.removeProperty(name);else st.setProperty(name,String(m))}
 // Idle constraint-line colour/opacity. At 100, returns the v40 values unchanged (pixel-identical).
 // Below 100, fade opacity. Above 100, opacity rises toward 1; coloured lines saturate, near-grey/dark lines darken toward black with no hue shift.
-function lineStyle(col,op){if(vis.line===100)return {col,op};const s=vis.line/100;if(s<=1)return {col,op:op*s};const t=s-1;return {col:(isNeutralLine(col)?darkenNeutralHex:saturateHex)(col,t),op:op+(1-op)*t}}
+function lineStyle(col,op){const vl=remap100(vis.line,70);if(vl===100)return {col,op};const s=vl/100;if(s<=1)return {col,op:op*s};const t=s-1;return {col:(isNeutralLine(col)?darkenNeutralHex:saturateHex)(col,t),op:op+(1-op)*t}}
 function applyVisuals(paint){
  const st=document.documentElement.style;
  // At default, leave the vars unset so the stylesheet is the v40 path (pixel-identical on uncoloured cells).
- setOutlineVar(st,'--mn-outline',vis.mnOut,5);
- setOutlineVar(st,'--cn-outline',vis.cnOut,5);
- setOutlineVar(st,'--val-outline',vis.valOut,4);
+ setOutlineVar(st,'--mn-outline',remap100(vis.mnOut,120),5);
+ setOutlineVar(st,'--cn-outline',remap100(vis.cnOut,110),5);
+ setOutlineVar(st,'--val-outline',remap100(vis.valOut,105),4);
  if(vis.markOutA===60)st.removeProperty('--outline-a');else st.setProperty('--outline-a',vis.markOutA+'%');
- if(vis.mnDark===100){st.removeProperty('--mn-light');st.removeProperty('--mn-dark')}
- else{st.setProperty('--mn-light',shadeHex('#374151',vis.mnDark));st.setProperty('--mn-dark',shadeHex('#222222',vis.mnDark))}
- if(vis.cnDark===100)st.removeProperty('--cn-color');
- else st.setProperty('--cn-color',rgbCss(...shadeRgb([44.5,49.5,57.5],vis.cnDark)));
+ const mnD=remap100(vis.mnDark,115),cnD=remap100(vis.cnDark,70);
+ if(mnD===100){st.removeProperty('--mn-light');st.removeProperty('--mn-dark')}
+ else{st.setProperty('--mn-light',shadeHex('#374151',mnD));st.setProperty('--mn-dark',shadeHex('#222222',mnD))}
+ if(cnD===100)st.removeProperty('--cn-color');
+ else st.setProperty('--cn-color',rgbCss(...shadeRgb([44.5,49.5,57.5],cnD)));
  if(vis.letSize===100)st.removeProperty('--let-scale');else st.setProperty('--let-scale',String(vis.letSize/100));
  applyContrast();
  if(paint&&typeof renderLines==='function'&&typeof P!=='undefined'&&P){
@@ -908,7 +913,7 @@ function renderLines(){
    if(!IN(r,cc-1)){const ys=IN(r-1,cc)?(IN(r-1,cc-1)?y0-d:y0):y0+d,ye=IN(r+1,cc)?(IN(r+1,cc-1)?y0+S+d:y0+S):y0+S-d;p+=`M${x0+d} ${ys}V${ye}`}
    if(!IN(r,cc+1)){const ys=IN(r-1,cc)?(IN(r-1,cc+1)?y0-d:y0):y0+d,ye=IN(r+1,cc)?(IN(r+1,cc+1)?y0+S+d:y0+S):y0+S-d;p+=`M${x0+S-d} ${ys}V${ye}`}}
   const hot=editing&&k===editCage,badc=cageBad.has(k);
-  const cageCol=vis.cageDark===100?'#374151':shadeHex('#374151',vis.cageDark);
+  const cgD=remap100(vis.cageDark,70),cageCol=cgD===100?'#374151':shadeHex('#374151',cgD);
   g+=`<path d="${p}" fill="none" stroke="${hot?'#2563eb':badc?'#dc2626':cageCol}" stroke-width="${hot?5:2.6}" stroke-dasharray="${hot?'':'7 6'}"/>`});
  $('#lines').innerHTML=g;
  // v92: grid lines + box borders in #gridlines (inside #grid, under the constraint layers and #dots)
@@ -919,13 +924,13 @@ function renderLines(){
 // r=10 of a 100-unit cell, so they stay clear of the central digit and most notes.
 function dotXY(d){return d.b-d.a===1?[COL(d.b)*100,ROW(d.a)*100+50]:[COL(d.a)*100+50,ROW(d.b)*100]}
 function renderDots(){const el=$('#dots');if(!el)return;let g='';
- const L=lineStyle('#111827',1),sw=vis.line===100?2.6:2.6*Math.max(vis.line/100,0.15);
+ const L=lineStyle('#111827',1),sw=remap100(vis.line,70)===100?2.6:2.6*Math.max(remap100(vis.line,70)/100,0.15);
  (P.kropki||[]).forEach((d,k)=>{const [x,y]=dotXY(d),bd=dotBad.has(k),hot=editing&&etab==='kropki'&&lastDotEdge&&lastDotEdge[0]===d.a&&lastDotEdge[1]===d.b;
   const fill=d.t==='b'?(bd?'#dc2626':L.col):'#fff',stroke=bd?'#dc2626':L.col,wd=bd?4:sw;
   if(hot)g+=`<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="#2563eb" stroke-width="4"/>`;
-  g+=`<circle cx="${x}" cy="${y}" r="10" fill="${fill}" stroke="${stroke}" stroke-width="${wd}"${bd||hot||vis.line===100?'':` opacity="${L.op}"`}/>`});
+  g+=`<circle cx="${x}" cy="${y}" r="10" fill="${fill}" stroke="${stroke}" stroke-width="${wd}"${bd||hot||remap100(vis.line,70)===100?'':` opacity="${L.op}"`}/>`});
  (P.xv||[]).forEach((d,k)=>{const [x,y]=dotXY(d),bd=xvBad.has(k),hot=editing&&etab==='kropki'&&lastDotEdge&&lastDotEdge[0]===d.a&&lastDotEdge[1]===d.b;
-  const col=bd?'#dc2626':L.col,op=bd||hot||vis.line===100?1:L.op;
+  const col=bd?'#dc2626':L.col,op=bd||hot||remap100(vis.line,70)===100?1:L.op;
   if(hot)g+=`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#2563eb" stroke-width="4"/>`;
   // v92: opaque white backing, no border; grid/box lines now sit under #dots, so the backing cleanly breaks them (and lockout lines) even with Lines turned down
   g+=`<rect x="${x-13}" y="${y-13}" width="26" height="26" rx="4" fill="#fff" opacity="1"/>`;
@@ -2270,7 +2275,9 @@ $('#bVisCopy').onclick=async()=>{const t=visSettingsText(),btn=$('#bVisCopy');le
  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);ok=true}}catch(e){}
  if(!ok)ok=copyTextFallback(t);
  btn.textContent=ok?'Copied ✓':'Copy failed';clearTimeout(visCopyT);visCopyT=setTimeout(()=>{btn.textContent='Copy settings'},1500)};
-$('#vReset').onclick=()=>{vis={...VIS_DEF};uiK=K_DEF;syncVisSliders();applyVisuals(true);saveVis()};
+let visResetT=0;
+$('#vReset').onclick=()=>{vis={...VIS_DEF};uiK=K_DEF;syncVisSliders();applyVisuals(true);saveVis();
+ const btn=$('#vReset');btn.textContent='Reset ✓';clearTimeout(visResetT);visResetT=setTimeout(()=>{btn.textContent='Reset'},1500)};
 function bindVis(id,key){$('#'+id).addEventListener('input',e=>{vis[key]=+e.target.value;$('#'+id+'Val').textContent=e.target.value;applyVisuals(true);saveVis()})}
 bindVis('vCnDark','cnDark');bindVis('vCnOut','cnOut');bindVis('vMnDark','mnDark');bindVis('vMnOut','mnOut');
 bindVis('vCageDark','cageDark');bindVis('vLine','line');bindVis('vValOut','valOut');
@@ -2355,7 +2362,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=93;
+const APP_V=94;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

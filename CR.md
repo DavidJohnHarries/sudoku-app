@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v94)
+## Next release (v95)
 
 (none yet)
 
@@ -9,6 +9,7 @@
 (none)
 
 ## Done
+- DONE (Dec 19, David; v94): Visuals sliders re-centred so David's v92 settings sit at the neutral 100 (fresh install and Reset): corner/centre/cage darkness, Lines, corner/centre/placed outline widths and UI contrast all default to 100; mark outline opacity stays 80%, letter size 100%, knockout margin 0%. At these defaults the rendering is identical to v92/v93 with David's settings (piecewise-linear remap: 0 and 200 unchanged). Reset now flashes "Reset ✓". Saved per-device settings are not migrated, so an existing install needs one tap on **Reset** in Visuals.
 - DONE CR (Dec 18, David; v93): David's v92 Visuals settings are the new defaults (fresh install and Visuals Reset): `{"cnDark":70,"cnOut":110,"mnDark":115,"mnOut":120,"cageDark":70,"line":70,"valOut":105,"markOutA":80,"letSize":100,"koMargin":0,"contrast":90}`. Saved per-device settings are kept, so an existing install needs a tap on **Reset** in Visuals.
 - DONE (Dec 18, David; v93): double-tapping a cell with a big letter (A–I) again selects every cell holding that letter first, in any mode (Digit, Corner, Centre, ABC), so all of them can be replaced with a number in one go (one undo step). Further double-taps cycle through the cage/mechanics/box groups as before. Colour mode keeps its solid-colour double-tap. In Multi, it adds the letter's cells, or removes them if the cell was already selected. This undoes the v89 change.
 - DONE CR (Dec 17, David; v89): letter highlighting works like number highlighting. Selecting a cell with a big letter (A–I), tapping that selected cell again, or tapping a letter key on the pad with no cell selected highlights that letter everywhere, the same way as a digit: other cells with the same big letter, its corner and centre pencil marks (amber chips; the grey-bold twin when the centre marks also hold it), the dimming of other cells and the darker cells where it can't go. The pad key lights up and the status line says "Letter A — tap A again to clear". Switching to another cell moves or clears it like digits, and Multi keeps it. Double-tap on a big letter now does the same cage/box cycle as on a digit (before, it selected every cell with that letter).
