@@ -1,0 +1,30 @@
+SUDOKU v1
+name Bread and Butter
+author sujoyku
+# Author: sujoyku
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000PR5
+# Source: https://sudokupad.app/sujoyku/bread-and-butter
+# Stars: 1 (LMD official); Rating: 97%; Solves: 319 (as of 19 Dec 2026)
+# Rules: normal sudoku; digits in a cage do not repeat and sum to the clue in the top left; entropic line: any three adjacent digits along a peach line contain one low digit (1, 2 or 3), one medium digit (4, 5 or 6) and one high digit (7, 8 or 9).
+difficulty 1
+givens .........................................................................
+solution 165842973 942673518 387519624 519286347 623497185 478135269 896324751 234751896 751968432
+cage 11 r1c2 r1c3
+cage 11 r3c1 r3c2
+cage 14 r1c4 r2c4
+cage 12 r2c6 r3c6
+cage 10 r1c8 r1c9
+cage 8 r3c7 r3c8
+cage 9 r4c6 r4c7
+cage 9 r6c3 r6c4
+cage 10 r7c1 r8c1
+cage 5 r8c3 r9c3
+cage 15 r9c4 r9c5
+cage 6 r7c5 r7c6
+cage 15 r7c7 r8c7
+cage 8 r8c9 r9c9
+entropic r1c1 r2c1 r2c2 r2c3 r3c3 r3c4 r3c5 r2c5 r1c5 r1c6 r1c7 r2c7 r2c8 r2c9 r3c9
+entropic r4c3 r4c4 r5c4
+entropic r6c7 r6c6 r5c6
+entropic r9c1 r9c2 r8c2 r7c2 r7c3 r7c4 r8c4 r8c5 r8c6 r9c6 r9c7 r9c8 r8c8 r7c8 r7c9
+tip Break in with the long peach lines. On an entropic line, any three cells in a row hold one low (1–3), one middle (4–6) and one high digit (7–9), so every third cell on the line is in the same group. Label the top line A, B, C, A, B, C… starting at r1c1: the five A cells (r1c1, r2c3, r3c5, r1c6, r2c8) are all one group, the five B cells (r2c1, r3c3, r2c5, r1c7, r2c9) another, and the five C cells (r2c2, r3c4, r1c5, r2c7, r3c9) the third. In box 1, r1c1 and r2c3 are both A cells, so they share a group, and r2c1 (B) and r2c2 (C) are in the other two groups. The same labelling works on the bottom line, starting at r9c1.

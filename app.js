@@ -1347,11 +1347,11 @@ function pressDigit(d,el){
  act(()=>{
   if(mode==='v'&&L){const all=cs.every(i=>P.bl[i]===key);
    if(!all)lastPlace=cs[cs.length-1];
-   for(const i of cs){if(all)P.bl[i]='';else{P.bl[i]=key;P.v[i]=0;for(const j of peers(i)){P.cn[j]=P.cn[j].replace(key,'');P.mn[j]=P.mn[j].replace(key,'')}}}
+   for(const i of cs){if(all)P.bl[i]='';else{P.bl[i]=key;P.v[i]=0;P.cn[i]='';P.mn[i]='';for(const j of peers(i)){P.cn[j]=P.cn[j].replace(key,'');P.mn[j]=P.mn[j].replace(key,'')}}}
    if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1}
   else if(mode==='v'){const all=cs.every(i=>P.v[i]===d);
    if(!all)lastPlace=cs[cs.length-1];
-   for(const i of cs){if(all)P.v[i]=0;else{P.v[i]=d;P.bl[i]='';for(const j of peers(i)){P.cn[j]=P.cn[j].replace(String(d),'');P.mn[j]=P.mn[j].replace(String(d),'')}}}
+   for(const i of cs){if(all)P.v[i]=0;else{P.v[i]=d;P.bl[i]='';P.cn[i]='';P.mn[i]='';for(const j of peers(i)){P.cn[j]=P.cn[j].replace(String(d),'');P.mn[j]=P.mn[j].replace(String(d),'')}}}
    if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1} // placing does not enter number-highlight mode; break any pending double-tap
   else if(mode==='c'||mode==='m'){const A=mode==='c'?P.cn:P.mn,t=cs.filter(i=>!P.v[i]&&!P.bl[i]);if(!t.length)return;const all=t.every(i=>A[i].includes(key));
    for(const i of t){const s=new Set(A[i]);all?s.delete(key):s.add(key);A[i]=normMarks([...s].join(''))}
@@ -2362,7 +2362,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=94;
+const APP_V=95;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
