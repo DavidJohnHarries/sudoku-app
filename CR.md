@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v96)
+## Next release (v97)
 
 (none yet)
 
@@ -9,6 +9,7 @@
 (none)
 
 ## Done
+- Fluid Mosaic (v96): new built-in puzzle Fluid Mosaic (tallcat, LMD 000MTT, 2★, 98%, 222 solves; five between lines plus nine renban lines, one given) with one verified break-in tip, first in the catalog. No new mechanics.
 - DONE CR (Dec 19, David; v95): placing a big digit (1–9) or big letter (A–I) in a cell clears any corner and centre pencil marks in that cell. Deleting/erasing the digit or letter later leaves the cell empty — the old pencil marks do not return. Undo right after placing still restores the previous marks. Works for single and multi-cell placement.
 - Bread and Butter (v95): new built-in puzzle Bread and Butter (sujoyku, LMD 000PR5, 1★, 97%, 319 solves; fourteen 2-cell killer cages plus four entropic lines, no givens) with one verified break-in tip, first in the catalog. No new mechanics.
 - DONE (Dec 19, David; v94): Visuals sliders re-centred so David's v92 settings sit at the neutral 100 (fresh install and Reset): corner/centre/cage darkness, Lines, corner/centre/placed outline widths and UI contrast all default to 100; mark outline opacity stays 80%, letter size 100%, knockout margin 0%. At these defaults the rendering is identical to v92/v93 with David's settings (piecewise-linear remap: 0 and 200 unchanged). Reset now flashes "Reset ✓". Saved per-device settings are not migrated, so an existing install needs one tap on **Reset** in Visuals.

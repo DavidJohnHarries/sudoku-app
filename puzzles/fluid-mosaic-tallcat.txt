@@ -1,0 +1,27 @@
+SUDOKU v1
+name Fluid Mosaic
+author tallcat
+# Author: tallcat
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000MTT
+# Source: https://sudokupad.app/5tv3zi49fd
+# Source: https://f-puzzles.com/?id=27co7ra8
+# Stars: 2 (LMD official); Rating: 98%; Solves: 222 (as of 19 Dec 2026)
+# Rules: normal sudoku; between lines: every digit on a grey line lies strictly between the digits in the circles at either end of that line (either circle can be the low one; digits may repeat on a line where sudoku allows); renban: the digits on a pink line form a set of consecutive digits with no repeats, in any order.
+difficulty 2
+givens ....2............................................................................
+solution 154829367 267543918 938176245 729684153 613952784 845317692 496238571 572491836 381765429
+between r3c1 r4c1 r5c1 r6c1 r7c1
+between r3c4 r4c4 r5c3 r6c2 r7c2
+between r7c4 r6c4 r5c5 r4c6 r3c6
+between r3c8 r4c8 r5c7 r6c6 r7c6
+between r7c9 r6c9 r5c9 r4c9 r3c9
+renban r5c6 r6c5 r7c5
+renban r3c5 r4c5 r5c4 r6c3 r7c3
+renban r7c7 r6c7 r5c8 r6c8 r7c8
+renban r4c7 r3c7 r2c6
+renban r5c2 r4c2 r3c2
+renban r2c3 r3c3 r4c3
+renban r1c3 r1c2
+renban r1c8 r1c9
+renban r9c7 r9c6 r9c5
+tip Break in with the two between lines that run straight down columns 1 and 9. Each has three cells between its two circles, and all five cells of the line share a column, so those three cells hold three different digits, each strictly between the two circled digits. The two circles on each of these lines must therefore differ by at least 4: a circle of 1 needs the other circle to be 5 or more, a circle of 2 needs 6 or more, and a circle of 3 or 4 needs 7 or more (and the same the other way round from 9).
