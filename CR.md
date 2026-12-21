@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v97)
+## Next release (v98)
 
 (none yet)
 
@@ -9,6 +9,8 @@
 (none)
 
 ## Done
+- DONE CR (Dec 19, David; v97): status-line messages shortened so they no longer clip next to the info and Σ buttons on 375–390 px screens. Mechanic selections now read e.g. "Between · 3 inner", "Renban · 5 cells", "Thermo · 4 cells", "Arrow · 3-cell shaft", "Cage"-style totals unchanged; the redundant "— Σ for …" suffixes are dropped because the Σ button beside the text already names what it shows. Number/letter highlight text is now "Number 5 · tap to clear" ("… locked (Multi) · tap to clear"), and the empty prompt is "Tap a cell".
+- Mercury Drop (v97): new built-in puzzle Mercury Drop (Antiknight, LMD 000VY6, 2★, 97%, 211 solves; seven thermometers plus five arrows, no givens) with one verified break-in tip, first in the catalog. No new mechanics.
 - Fluid Mosaic (v96): new built-in puzzle Fluid Mosaic (tallcat, LMD 000MTT, 2★, 98%, 222 solves; five between lines plus nine renban lines, one given) with one verified break-in tip, first in the catalog. No new mechanics.
 - DONE CR (Dec 19, David; v95): placing a big digit (1–9) or big letter (A–I) in a cell clears any corner and centre pencil marks in that cell. Deleting/erasing the digit or letter later leaves the cell empty — the old pencil marks do not return. Undo right after placing still restores the previous marks. Works for single and multi-cell placement.
 - Bread and Butter (v95): new built-in puzzle Bread and Butter (sujoyku, LMD 000PR5, 1★, 97%, 319 solves; fourteen 2-cell killer cages plus four entropic lines, no givens) with one verified break-in tip, first in the catalog. No new mechanics.

@@ -1,0 +1,24 @@
+SUDOKU v1
+name Mercury Drop
+author Antiknight
+# Author: Antiknight
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000VY6
+# Source: https://sudokupad.app/9afnh3qgsf
+# Stars: 2 (LMD official); Rating: 97%; Solves: 211 (as of 20 Dec 2026)
+# Rules: normal sudoku; digits along a grey thermometer strictly increase from the bulb to the tip; the digits along an arrow sum to the digit in its circle (digits may repeat on an arrow where sudoku allows).
+difficulty 2
+givens .................................................................................
+solution 327569841 591834762 486127953 672345198 834291675 915678324 149753286 768412539 253986417
+thermo r4c3 r4c4 r4c5 r4c6
+thermo r6c3 r6c4 r6c5 r6c6
+thermo r3c4 r3c5 r3c6
+thermo r1c4 r1c5 r1c6
+thermo r7c7 r7c6 r7c5 r7c4
+thermo r9c7 r9c6 r9c5 r9c4
+thermo r3c3 r4c2
+arrow r5c1 r6c2 r5c2 r5c3
+arrow r8c9 r9c8 r8c8 r8c7
+arrow r2c2 r2c3 r2c4
+arrow r2c7 r2c6 r2c5
+arrow r2c8 r3c8 r4c7
+tip Break in with the two arrows whose circles sit at r5c1 and r8c9. Each circle equals the sum of its three shaft cells, and for both arrows the circle and all three shaft cells lie in the same box (box 4 for r5c1, box 9 for r8c9), so those four digits are all different. Three different digits add up to at least 1 + 2 + 3 = 6, so both circled cells are 6, 7, 8 or 9, and each shaft cell is at most 6.

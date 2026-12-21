@@ -1146,22 +1146,22 @@ function near45(sum){
 // v27: Σ button says what the sheet will show.
 const SIGMA_LABEL={cage:'Σ Combos',group:'Σ Combos',set:'Σ Combos',thermo:'Σ Ranges',arrow:'Σ Sums',whisper:'Σ Digits',between:'Σ Range',renban:'Σ Runs',rsl:'Σ Sums',palindrome:'Σ Pairs',entropic:'Σ Bands',quad:'Σ Digits',kropki:'Σ Pairs',xv:'Σ Pairs',odd:'Σ Odd',even:'Σ Even'};
 function selInfoText(){
- if(!sel.size)return numSel?(multi?`${typeof numSel==='string'?'Letter':'Number'} ${numSel} locked (Multi) — tap ${numSel} to clear`:`${typeof numSel==='string'?'Letter':'Number'} ${numSel} — tap ${numSel} again to clear`):(P.kropkiNeg||P.xvNegX||P.xvNegV||P.antiknight||P.diagonal?'Tap a cell · '+[P.diagonal==='both'?'diagonals':P.diagonal?'diagonal':'',P.antiknight?'anti-knight':'',P.kropkiNeg?'all dots given':'', (P.xvNegX&&P.xvNegV)?'all X/V given':P.xvNegX?'all X given':P.xvNegV?'all V given':''].filter(Boolean).join(' · '):'Tap a cell to select');
+ if(!sel.size)return numSel?(multi?`${typeof numSel==='string'?'Letter':'Number'} ${numSel}${multi?' locked (Multi)':''} · tap to clear`:`${typeof numSel==='string'?'Letter':'Number'} ${numSel} · tap to clear`):(P.kropkiNeg||P.xvNegX||P.xvNegV||P.antiknight||P.diagonal?'Tap a cell · '+[P.diagonal==='both'?'diagonals':P.diagonal?'diagonal':'',P.antiknight?'anti-knight':'',P.kropkiNeg?'all dots given':'', (P.xvNegX&&P.xvNegV)?'all X/V given':P.xvNegX?'all X given':P.xvNegV?'all V given':''].filter(Boolean).join(' · '):'Tap a cell');
  const t=selTotal(),T0=calcTarget();
- {const pr=(T0&&(T0.type==='thermo'||T0.type==='rsl')&&!(t.known&&sel.size>1))?thermoRslPair(T0):null;if(pr){const th=P.thermos[pr.tk];return `${th.slow?'Slow thermo':'Thermo'} region (${th.cells.length} cells) — Σ for sums`}}
- if(T0&&T0.type==='thermo'&&!(t.known&&sel.size>1))return `${P.thermos[T0.k].slow?'Slow thermo':'Thermo'} (${P.thermos[T0.k].cells.length} cells) — Σ for ranges`;
- if(T0&&T0.type==='kropki'){const d=P.kropki[T0.k];return `${d.t==='w'?'White':'Black'} dot — Σ for pairs`}
- if(T0&&T0.type==='renban'&&!(t.known&&sel.size>1))return `Renban (${P.renbans[T0.k].cells.length} cells) — Σ for runs`;
- if(T0&&T0.type==='quad'&&!(t.known&&sel.size>1))return `Quadruple ${P.quads[T0.k].ds.join(' ')} — Σ for where they go`;
- if(T0&&T0.type==='entropic'&&!(t.known&&sel.size>1))return `Entropic line (${P.entropics[T0.k].cells.length} cells) — Σ for bands`;
- if(T0&&T0.type==='palindrome'&&!(t.known&&sel.size>1))return `Palindrome (${P.palindromes[T0.k].cells.length} cells) — Σ for pairs`;
- if(T0&&T0.type==='rsl'&&!(t.known&&sel.size>1))return `Region-sum line (${(rslLineOf(T0.k)||P.rsls[T0.k]).cells.length} cells) — Σ for sums`;
- if(T0&&T0.type==='zipper'&&!(t.known&&sel.size>1))return `Zipper line (${P.zippers[T0.k].cells.length} cells) — Σ for sums`;
- if(T0&&T0.type==='between'&&!(t.known&&sel.size>1))return `Between line (${P.betweens[T0.k].cells.length-2} cell${P.betweens[T0.k].cells.length===3?'':'s'} between the circles) — Σ for range`;
- if(T0&&T0.type==='whisper'&&!(t.known&&sel.size>1))return `Whisper (${P.whispers[T0.k].cells.length} cells) — Σ for options`;
- if(T0&&T0.type==='arrow'&&!(t.known&&sel.size>1)){const a=P.arrows[T0.k],shs=arrowShafts(a),shN=shs.reduce((n,s)=>n+s.length,0);return shs.length>1?`Arrow (${shs.length} shafts) — Σ for sums`:`Arrow (circle + ${shN}) — Σ for sums`}
+ {const pr=(T0&&(T0.type==='thermo'||T0.type==='rsl')&&!(t.known&&sel.size>1))?thermoRslPair(T0):null;if(pr){const th=P.thermos[pr.tk];return `${th.slow?'Slow thermo':'Thermo'} + region-sum · ${th.cells.length} cells`}}
+ if(T0&&T0.type==='thermo'&&!(t.known&&sel.size>1))return `${P.thermos[T0.k].slow?'Slow thermo':'Thermo'} · ${P.thermos[T0.k].cells.length} cells`;
+ if(T0&&T0.type==='kropki'){const d=P.kropki[T0.k];return `${d.t==='w'?'White':'Black'} dot`}
+ if(T0&&T0.type==='renban'&&!(t.known&&sel.size>1))return `Renban${P.renbans[T0.k].ooo?' (out of order)':''} · ${P.renbans[T0.k].cells.length} cells`;
+ if(T0&&T0.type==='quad'&&!(t.known&&sel.size>1))return `Quadruple ${P.quads[T0.k].ds.join('')}`;
+ if(T0&&T0.type==='entropic'&&!(t.known&&sel.size>1))return `Entropic · ${P.entropics[T0.k].cells.length} cells`;
+ if(T0&&T0.type==='palindrome'&&!(t.known&&sel.size>1))return `Palindrome · ${P.palindromes[T0.k].cells.length} cells`;
+ if(T0&&T0.type==='rsl'&&!(t.known&&sel.size>1))return `Region-sum · ${(rslLineOf(T0.k)||P.rsls[T0.k]).cells.length} cells`;
+ if(T0&&T0.type==='zipper'&&!(t.known&&sel.size>1))return `Zipper · ${P.zippers[T0.k].cells.length} cells`;
+ if(T0&&T0.type==='between'&&!(t.known&&sel.size>1))return `Between · ${P.betweens[T0.k].cells.length-2} inner`;
+ if(T0&&T0.type==='whisper'&&!(t.known&&sel.size>1))return `Whisper · ${P.whispers[T0.k].cells.length} cells`;
+ if(T0&&T0.type==='arrow'&&!(t.known&&sel.size>1)){const a=P.arrows[T0.k],shs=arrowShafts(a),shN=shs.reduce((n,s)=>n+s.length,0);return shs.length>1?`Arrow · ${shs.length} shafts`:`Arrow · ${shN}-cell shaft`}
  if(t.known)return `Total ${t.sum} (${t.n} cell${t.n>1?'s':''})  ${near45(t.sum)}`;
- if(T0)return `${sel.size} cell${sel.size>1?'s':''} — ${SIGMA_LABEL[T0.type]||'Σ'}`;
+ if(T0)return `${sel.size} cell${sel.size>1?'s':''}`;
  return `${sel.size} cell${sel.size>1?'s':''}`}
 function fitInfo(){const el=$('#infoTxt');el.style.fontSize='';let fs=15;while(el.scrollWidth>el.clientWidth&&fs>11){fs--;el.style.fontSize=fs+'px'}}
 // Number selection (digit highlight): numSel is 1–9 or 0.
@@ -2362,7 +2362,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=96;
+const APP_V=97;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
