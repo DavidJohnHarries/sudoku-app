@@ -246,7 +246,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .cell.sel::after{background:var(--selw)}
 /* v24: selection outline on the grid lines, outer perimeter of each selected region only */
 #selsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-#selPath{fill:none;stroke:#1e3a8a;stroke-width:var(--selsw);stroke-linecap:square}
+#selPath{fill:none;stroke:#2563eb;stroke-width:var(--selsw);stroke-linecap:square}
 /* v24: coloured grid + selection → every unselected cell darkens (stacks with highlight darkening, and with blocked) */
 #grid.sdim .cell:not(.sel)::before{content:'';position:absolute;inset:0;background:var(--sdim);z-index:1}
 #grid.hlon .cell:not(.hl):not(.sel)::after{background:var(--dim)}
@@ -548,11 +548,23 @@ body.upd-ready #pname{display:none}
 .tools.side #bMulti.on .mbx::after{border-color:#f59e0b}
 #selsvg.multi #selPath{stroke:#d97706}
 #pen{z-index:1;width:100%;height:100%;pointer-events:none}
-.penpad{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.6fr 1fr;gap:8px;min-height:calc(var(--kh,54px) * 3 + 12px)}
+.penpad{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px;min-height:calc(var(--kh,54px) * 3 + 12px)}
 @media (min-height:780px){.penpad{--kh:60px}}
 @media (max-height:700px){.penpad{--kh:46px}}
 .penpad .ptool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;border-radius:12px;box-shadow:0 1px 2px #0002;font-size:15px;font-weight:600;color:#374151;padding:8px}
 .penpad .ptool.on{background:#eef2ff;color:#1e3a8a;box-shadow:inset 0 0 0 2.5px #1e3a8a}
-.penpad .ptool.pclear{grid-column:1 / -1;flex-direction:row;font-size:15px;color:#b91c1c}
+.penpad .ptool.pclear{flex-direction:row;font-size:15px;color:#b91c1c}
 .penpad .ptool.pclear:disabled{color:#6b7280}
 .penpad .picon{display:inline-flex;align-items:center;justify-content:center}
+
+/* v99 CR3: selection outline paints above pen/region borders (still under #dots and #ink), brighter blue, thinner. */
+#selsvg{z-index:1}
+#pen{z-index:1}
+/* v99 CR4: green same-region link tool */
+.penpad .pgl{color:#16a34a}
+/* v99 CR6: ✓ Test border/link check flashes */
+.penFx{animation:penFxA 1.5s ease forwards}
+@keyframes penFxA{0%{opacity:1}15%{opacity:.25}30%{opacity:1}45%{opacity:.25}60%{opacity:1}85%{opacity:1}100%{opacity:0}}
+/* v99 CR7: Pen-mode editing visual — coloured ring + glow around the grid, no cell tint */
+#gridWrap.pen-on{box-shadow:0 0 0 3px #0d9488,0 0 12px 3px rgba(13,148,136,.45);border-radius:1px}
+#info.pen-on #infoTxt{color:#0f766e;font-weight:600}

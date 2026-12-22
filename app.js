@@ -90,8 +90,9 @@ function parseEdgeKey(t){const m=/^([hv])-([0-8])-([0-8])$/i.exec(String(t||'').
 function edgeKeyFromCells(a,b){if(a<0||b<0||a>80||b>80)return '';const r1=Math.floor(a/9),c1=a%9,r2=Math.floor(b/9),c2=b%9;if(r1===r2&&Math.abs(c1-c2)===1)return 'v-'+r1+'-'+Math.min(c1,c2);if(c1===c2&&Math.abs(r1-r2)===1)return 'h-'+Math.min(r1,r2)+'-'+c1;return ''}
 function edgeCellsFromKey(k){const m=/^([hv])-(\d)-(\d)$/.exec(k||'');if(!m)return null;const r=+m[2],c=+m[3];return m[1]==='h'?[r*9+c,(r+1)*9+c]:[r*9+c,r*9+c+1]}
 function normBorders(arr){const s=new Set();for(const x of arr||[]){const k=parseEdgeKey(x);if(k)s.add(k)}return [...s].sort()}
-function normPen(x){const b=new Set(),cx=new Set();if(x&&typeof x==='object'){for(const e of x.b||[]){const k=parseEdgeKey(e);if(k)b.add(k)}for(const e of x.x||[]){const k=parseEdgeKey(e);if(k&&!b.has(k))cx.add(k)}}return {b:[...b].sort(),x:[...cx].sort()}}
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
+function normPen(x){const b=new Set(),cx=new Set(),g=new Set();if(x&&typeof x==='object'){for(const e of x.b||[]){const k=parseEdgeKey(e);if(k)b.add(k)}for(const e of x.x||[]){const k=parseEdgeKey(e);if(k&&!b.has(k))cx.add(k)}for(const e of x.g||[]){const k=parseEdgeKey(e);if(k&&!b.has(k)&&!cx.has(k))g.add(k)}}return {b:[...b].sort(),x:[...cx].sort(),g:[...g].sort()}} // v99: g = green same-region links
+function normRegions(t){t=String(t||'').replace(/[\s|]/g,'');return t.length===81&&/^[1-9]+$/.test(t)?t:''}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -185,7 +186,8 @@ function parsePuzzle(text){
     const k=edgeKeyFromCells(parseCell(toks[0]),parseCell(toks[1]));if(!k){errs.push('Line '+ln+': border cells must share an edge');continue}p.borders.push(k)
    }else{let ok=true;for(const t of toks){const k=parseEdgeKey(t);if(!k){ok=false;break}p.borders.push(k)}if(!ok||!toks.length){errs.push('Line '+ln+': expected "border r1c1 r1c2" or "border h-0-0 ..."');continue}}
    p.borders=normBorders(p.borders)}
-  else if(kw==='pen-b'||kw==='penb'||kw==='pen-x'||kw==='penx'){const dst=(kw==='pen-b'||kw==='penb')?'b':'x';for(const t of toks){const k=parseEdgeKey(t);if(k)p.pen[dst].push(k)}p.pen=normPen(p.pen)}
+  else if(kw==='regions'){const t=normRegions(rest);if(t)p.regions=t;else errs.push('Line '+ln+': regions must be 81 digits 1–9')}
+  else if(kw==='pen-b'||kw==='penb'||kw==='pen-x'||kw==='penx'||kw==='pen-g'||kw==='peng'){const dst=(kw==='pen-b'||kw==='penb')?'b':(kw==='pen-x'||kw==='penx')?'x':'g';for(const t of toks){const k=parseEdgeKey(t);if(k)p.pen[dst].push(k)}p.pen=normPen(p.pen)}
   else if(kw==='xv'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
    if(!(t==='x'||t==='v')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "xv x r1c1 r1c2" or "xv v r1c1 r1c2"`);continue}
    if(!orthAdj(a,b)){errs.push(`Line ${ln}: XV cells ${RC(a)} and ${RC(b)} must share an edge`);continue}
@@ -419,6 +421,7 @@ function exportPuzzle(p,state){
  if(p.antiknight)L.push('antiknight');
  if(p.chaos)L.push('chaos');
  for(const k of normBorders(p.borders)){const cs=edgeCellsFromKey(k);if(cs)L.push('border '+RC(cs[0])+' '+RC(cs[1]))}
+ if(normRegions(p.regions))L.push('regions '+normRegions(p.regions));
  if(p.diagonal)L.push(p.diagonal==='both'?'diagonal':'diagonal '+p.diagonal);
  const odd=[],even=[];for(let i=0;i<81;i++){if((p.parity||[])[i]==='o')odd.push(RC(i));if((p.parity||[])[i]==='e')even.push(RC(i))}
  if(odd.length)L.push('odd '+odd.join(' '));if(even.length)L.push('even '+even.join(' '));
@@ -440,7 +443,7 @@ function exportPuzzle(p,state){
   for(let b=0;b<9;b++){const G=groupOf(p,b);if(!G||!G.stored)continue;if(!G.derived&&G.sum)L.push(`groupsum ${G.key} ${G.sum}`);const gt=sumMemToks(G);if(gt.length)L.push(`elim ${G.key} ${gt.join(' ')}`)}
   const ls=p.lineSums||{};for(const ck of Object.keys(ls).sort()){const g=ls[ck],cells=ck.split(',').map(Number);
    if(g.sum)L.push(`linesum ${g.sum} `+cells.map(RC).join(' '));const lt=sumMemToks(g);if(lt.length)L.push(`elim line `+cells.map(RC).join(' ')+' '+lt.join(' '))}
-  const pn=normPen(p.pen);if(pn.b.length)L.push('pen-b '+pn.b.join(' '));if(pn.x.length)L.push('pen-x '+pn.x.join(' '));
+  const pn=normPen(p.pen);if(pn.b.length)L.push('pen-b '+pn.b.join(' '));if(pn.x.length)L.push('pen-x '+pn.x.join(' '));if(pn.g.length)L.push('pen-g '+pn.g.join(' '));
   L.push('time '+Math.floor(p.time));if(p.solved)L.push('solved');
  }
  return L.join('\n')+'\n';
@@ -580,7 +583,7 @@ function applyContrast(){const k=uiK*K_SCALE,st=document.documentElement.style,a
  st.setProperty('--blk',`rgba(17,24,39,${a(.12*k,.35)})`);      // extra darkening where the number can't go
  st.setProperty('--selw',`rgba(255,255,255,${a(.24*k,.6)})`);   // selected: brighter
  st.setProperty('--selbw',(1+k).toFixed(2)+'px');               // selected: navy outline (preview swatch)
- st.setProperty('--selsw',(4.5+2.5*k).toFixed(2));              // selected: outline on the grid lines, in grid units (box lines are 5, cell lines 1.5)
+ st.setProperty('--selsw',(3.2+1.8*k).toFixed(2));              // v99 CR3: selected outline, inset inside the cells and thinner than region borders (7); was 4.5+2.5k on the grid lines
  st.setProperty('--sdim',`rgba(17,24,39,${a(.17*k,.5)})`)}     // a selection darkens every unselected cell
 
 // v42 Visuals pane: sliders 0–200 (100 = v40 default); mark outline opacity 0–100 (60 = v40). Darkness scales both ends of a colour
@@ -944,11 +947,15 @@ function renderPen(){const el=$('#pen');if(!el)return;const pn=normPen(P.pen),bd
   g+='<path d="'+d+'" fill="none" stroke="#111827" stroke-width="7" stroke-linecap="round"/>'};
  for(const k of bd)drawBorder(k);
  for(const k of pn.b)if(!bd.includes(k))drawBorder(k);
+ for(const k of pn.g){const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)continue;const r=+m[2],c=+m[3]; // v99 CR4: short green link across the edge (same region)
+  const mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,L=14;
+  const d=m[1]==='h'?('M'+mx+' '+(my-L)+'V'+(my+L)):('M'+(mx-L)+' '+my+'H'+(mx+L));
+  g+='<path d="'+d+'" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="9" stroke-linecap="round"/><path class="penG" d="'+d+'" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/>'}
  for(const k of pn.x){const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)continue;const r=+m[2],c=+m[3];
   const mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,s=7.5;
   g+='<circle cx="'+mx+'" cy="'+my+'" r="10.5" fill="#fff" opacity="0.92"/><path d="M'+(mx-s)+' '+(my-s)+'L'+(mx+s)+' '+(my+s)+'M'+(mx+s)+' '+(my-s)+'L'+(mx-s)+' '+(my+s)+'" fill="none" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>'}
  el.innerHTML=g;
- const clr=$('#bPenClear');if(clr)clr.disabled=!(pn.b.length||pn.x.length)}
+ const clr=$('#bPenClear');if(clr)clr.disabled=!(pn.b.length||pn.x.length||pn.g.length);renderPenFx()}
 // Kropki: small circles centred on the shared edge, in their own SVG above the cage lines.
 // r=10 of a 100-unit cell, so they stay clear of the central digit and most notes.
 function dotXY(d){return d.b-d.a===1?[COL(d.b)*100,ROW(d.a)*100+50]:[COL(d.a)*100+50,ROW(d.b)*100]}
@@ -1263,20 +1270,29 @@ function renderSel(){
  pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!sel.size);
  if(editing){if(etab==='thermo')renderThermos();if(etab==='arrow')renderArrows();if(etab==='whisper')renderWhispers();if(etab==='between')renderBetweens();if(etab==='renban')renderRenbans();if(etab==='rsl')renderRsl();if(etab==='zipper')renderZippers();if(etab==='palindrome')renderPalindromes();renderLockouts();if(etab==='entropic')renderEntropics();$('#infoTxt').textContent=etab==='info'?'Author and rules text for the rules card':etab==='kropki'?`${(P.kropki||[]).length} dot${(P.kropki||[]).length===1?'':'s'} · ${(P.xv||[]).length} X/V — tap an edge to cycle`:etab==='parity'?'Tap a cell to cycle: none → odd (circle) → even (square)':etab==='thermo'?(sel.size?(editLine>=0?`Editing thermo: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} · bulb ${RC([...sel][0])}`):'Drag from the bulb to the tip'):etab==='renban'?(sel.size?(editLine>=0?`Editing renban: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the renban line'):etab==='between'?(sel.size?(editLine>=0?`Editing between line: ${sel.size} cells — tap cells to extend`:sel.size<3?`Circle ${RC([...sel][0])} — now the line, ending on the other circle`:`Circles ${RC([...sel][0])} and ${RC([...sel].pop())} · ${sel.size-2} between`):'Drag from one circle along the line to the other'):etab==='whisper'?(sel.size?(editLine>=0?`Editing whisper: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the whisper line'):etab==='arrow'?(sel.size?(editLine>=0?`Editing arrow: ${sel.size} cells — tap cells to extend`:sel.size<=arrowB?`Circle ${[...sel].map(RC).join(' ')} — now the shaft`:`Circle ${RC([...sel][0])} · shaft ${sel.size-arrowB}`):'Tap the circle, then the shaft'):etab==='rsl'?(sel.size?(editLine>=0?`Editing region-sum line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the region-sum line'):etab==='zipper'?(sel.size?(editLine>=0?`Editing zipper line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the zipper line'):etab==='quad'?(sel.size===4?(editLine>=0?`Editing quadruple at ${RC([...sel][0])}`:`New quadruple at ${RC([...sel][0])} — type 1–4 digits`):'Tap the top-left cell of the four around the circle'):etab==='entropic'?(sel.size?(editLine>=0?`Editing entropic line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the entropic line'):etab==='palindrome'?(sel.size?(editLine>=0?`Editing palindrome: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the palindrome line'):sel.size?`${sel.size} cell${sel.size>1?'s':''} selected`:'Drag across cells to make a cage';$('#bCalc').classList.add('hidden');$('#bTest').disabled=true;return}
  $('#bCalc').classList.toggle('hidden',!FEATURES.calculator);
- $('#infoTxt').textContent=selInfoText();
+ $('#infoTxt').textContent=mode==='p'?'Pen mode · draw borders, crosses or links':selInfoText(); // v99 CR7
  {const T=calcTarget();$('#bCalc').disabled=!T;$('#bCalc').textContent=SIGMA_LABEL[T?(thermoRslPair(T)?'rsl':T.type):'']||'Σ'}
  $('#bTest').disabled=!canTest();
  fitInfo();
 }
-// v24: the selection outline sits on the grid lines (centred, like a thicker coloured grid line) and is drawn
-// only around the outside of each connected selected region — edges shared by two selected cells are left as normal grid lines.
-// The outer frame line is centred 2.5 units in from the edge, so outline edges on the frame use that too.
-const SL=v=>v===0?2.5:v===900?897.5:v;
-function drawSelOutline(){let d='';for(const i of sel){const r=ROW(i),c=COL(i),x0=c*100,y0=r*100,x=SL(x0),y=SL(y0),X=SL(x0+100),Y=SL(y0+100);
-  if(r===0||!sel.has(i-9))d+=`M${x} ${y}H${X}`;
-  if(r===8||!sel.has(i+9))d+=`M${x} ${Y}H${X}`;
-  if(c===0||!sel.has(i-1))d+=`M${x} ${y}V${Y}`;
-  if(c===8||!sel.has(i+1))d+=`M${X} ${y}V${Y}`}
+// v24: the selection outline is drawn only around the outside of each connected selected region — edges shared by two selected cells are left as normal grid lines.
+// v99 CR3: the outline is inset SEL_IN grid units into the selected cells (just inside the cell edge, hugging a dark region border rather than hidden under it),
+// thinner than region borders and a brighter blue, painted above #pen. Joins: convex/outer corners meet at the inset corner; collinear runs join at the grid line;
+// concave corners extend both segments to the concave inset point.
+const SEL_IN=4;
+function drawSelOutline(){let d='';const I=SEL_IN,S=sel,f=v=>+v.toFixed(2);
+ for(const i of S){const r=ROW(i),c=COL(i),x0=c*100,y0=r*100;
+  const up=r>0&&S.has(i-9),dn=r<8&&S.has(i+9),lf=c>0&&S.has(i-1),rt=c<8&&S.has(i+1);
+  const UL=r>0&&c>0&&S.has(i-10),UR=r>0&&c<8&&S.has(i-8),DL=r<8&&c>0&&S.has(i+8),DR=r<8&&c<8&&S.has(i+10);
+  const endL=above=>!lf?x0+I:(above?UL:DL)?x0-I:x0;
+  const endR=above=>!rt?x0+100-I:(above?UR:DR)?x0+100+I:x0+100;
+  const endT=left=>!up?y0+I:(left?UL:UR)?y0-I:y0;
+  const endB=left=>!dn?y0+100-I:(left?DL:DR)?y0+100+I:y0+100;
+  if(!up){const y=r===0?Math.max(2.5,I):y0+I;d+='M'+f(endL(true))+' '+f(y)+'H'+f(endR(true))}
+  if(!dn){const y=r===8?Math.min(897.5,900-I):y0+100-I;d+='M'+f(endL(false))+' '+f(y)+'H'+f(endR(false))}
+  if(!lf){const x=c===0?Math.max(2.5,I):x0+I;d+='M'+f(x)+' '+f(endT(true))+'V'+f(endB(true))}
+  if(!rt){const x=c===8?Math.min(897.5,900-I):x0+100-I;d+='M'+f(x)+' '+f(endT(false))+'V'+f(endB(false))}
+ }
  const p=$('#selPath');if(p.getAttribute('d')!==d)p.setAttribute('d',d);const sv=$('#selsvg');if(sv)sv.classList.toggle('multi',!!multi&&!editing)}
 
 // v59: a digit button is slightly greyed once all 9 are placed correctly (solution if known; otherwise 9 placed with no house clashes). Visual only.
@@ -1289,19 +1305,22 @@ function digitComplete(d){const placed=[];for(let i=0;i<81;i++)if(valAt(i)===d)p
 // An old saved Letter submode (v67–v87 'sdk_ksub'='l') starts the app with ABC on.
 let abc=false,lastEntry='v';try{abc=localStorage.getItem('sdk_abc')==='1'||localStorage.getItem('sdk_ksub')==='l';if(localStorage.getItem('sdk_ksub')!=null){localStorage.setItem('sdk_abc',abc?'1':'0');localStorage.removeItem('sdk_ksub')}}catch(e){}
 function setAbc(on){abc=!!on;try{localStorage.setItem('sdk_abc',abc?'1':'0')}catch(e){}}
-let penTool='b'; // v98: 'b' = region border, 'x' = red edge cross
+let penTool='b'; // v98/v99: 'b' = region border, 'x' = red edge cross, 'g' = green same-region link
 function renderControls(){
  const inPen=mode==='p';
  if(mode!=='k'&&!inPen)lastEntry=mode;
  const L=abc&&mode!=='k'&&!inPen;
  $$('.modes button[data-m]').forEach(b=>{b.classList.toggle('on',b.dataset.m===mode);b.setAttribute('aria-checked',b.dataset.m===mode?'true':'false')});
  {const I=abc?{v:'A',c:'A B<br>C',m:'AB'}:{v:'1',c:'1 2<br>3',m:'12'};for(const k of ['v','c','m']){const e=$('.modes button[data-m="'+k+'"] .mi');if(e&&e.innerHTML!==I[k])e.innerHTML=I[k]}
-  const b=$('#bAbc');if(b){b.classList.toggle('on',abc&&!inPen);b.disabled=inPen;b.setAttribute('aria-pressed',(abc&&!inPen)?'true':'false')}}
+  const b=$('#bAbc');if(b){b.classList.toggle('on',abc&&!inPen&&mode!=='k');b.disabled=false;b.setAttribute('aria-pressed',(abc&&!inPen&&mode!=='k')?'true':'false')}} // v99 CR2: ABC is never disabled
  pad.classList.toggle('hidden',inPen);
  const pp=$('#penPad');if(pp)pp.classList.toggle('hidden',!inPen);
  if($('#bPenBorder')){$('#bPenBorder').classList.toggle('on',penTool==='b');$('#bPenBorder').setAttribute('aria-pressed',penTool==='b'?'true':'false')}
  if($('#bPenCross')){$('#bPenCross').classList.toggle('on',penTool==='x');$('#bPenCross').setAttribute('aria-pressed',penTool==='x'?'true':'false')}
- const pn=normPen(P&&P.pen);if($('#bPenClear'))$('#bPenClear').disabled=!(pn.b.length||pn.x.length);
+ if($('#bPenLink')){$('#bPenLink').classList.toggle('on',penTool==='g');$('#bPenLink').setAttribute('aria-pressed',penTool==='g'?'true':'false')}
+ const pn=normPen(P&&P.pen);if($('#bPenClear'))$('#bPenClear').disabled=!(pn.b.length||pn.x.length||pn.g.length);
+ // v99 CR7: Pen mode gets a distinct editing frame around the grid and a status-line cue
+ {const gw=$('#gridWrap');if(gw)gw.classList.toggle('pen-on',inPen&&!editing);const inf=$('#info');if(inf)inf.classList.toggle('pen-on',inPen&&!editing)}
  if($('#bMulti'))$('#bMulti').disabled=inPen;
  $('#bErase').disabled=inPen;
  pad.classList.toggle('cmode',mode==='k');pad.classList.toggle('abcmode',L);pad.classList.toggle('nmode',mode==='c'||mode==='m');pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!inPen&&!sel.size);
@@ -1355,9 +1374,24 @@ function toast(m){$$('.toast').forEach(x=>x.remove());const d=document.createEle
 // Enabled only when the puzzle has a solution line and at least one such cell is selected. Does not change state.
 function hasSolution(){return !!(P.sol&&P.sol.some(x=>x))}
 const mnDigits=i=>String(P.mn[i]||'').replace(/[^1-9]/g,''); // v88: centre letters are not candidates for Test
-function canTest(){return !editing&&hasSolution()&&[...sel].some(i=>!valAt(i)&&!(P.bl||[])[i]&&mnDigits(i))}
+function canTest(){return !editing&&hasSolution()&&([...sel].some(i=>!valAt(i)&&!(P.bl||[])[i]&&mnDigits(i))||testEdges().length>0)}
+// v99 CR6: user-drawn pen borders / green same-region links touching any selected cell, checked against the puzzle's solved region map.
+function testEdges(){const R=normRegions(P&&P.regions);if(!R||!sel.size)return [];
+ const pn=normPen(P.pen),out=[];
+ for(const [t,arr] of [['b',pn.b],['g',pn.g]])for(const k of arr){const cs=edgeCellsFromKey(k);if(!cs)continue;if(!sel.has(cs[0])&&!sel.has(cs[1]))continue;
+  const same=R[cs[0]]===R[cs[1]];out.push({k,t,ok:t==='b'?!same:same})}
+ return out}
+let penFx=[];
+function edgePathD(k){const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)return '';const r=+m[2],c=+m[3];return m[1]==='h'?('M'+(c*100)+' '+((r+1)*100)+'H'+((c+1)*100)):('M'+((c+1)*100)+' '+(r*100)+'V'+((r+1)*100))}
+function renderPenFx(){const el=$('#pen');if(!el||!penFx.length)return;let g='';
+ for(const e of penFx){const col=e.ok?'#16a34a':'#dc2626';
+  if(e.t==='b')g+='<path class="penFx" d="'+edgePathD(e.k)+'" fill="none" stroke="'+col+'" stroke-width="9" stroke-linecap="round"/>';
+  else{const m=/^([hv])-(\d)-(\d)$/.exec(e.k),r=+m[2],c=+m[3],mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,L=15;
+   const d=m[1]==='h'?('M'+mx+' '+(my-L)+'V'+(my+L)):('M'+(mx-L)+' '+my+'H'+(mx+L));
+   g+='<path class="penFx" d="'+d+'" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path class="penFx" d="'+d+'" fill="none" stroke="'+col+'" stroke-width="7" stroke-linecap="round"/>'}}
+ el.insertAdjacentHTML('beforeend',g)}
 let testT=0;
-function clearTestFx(){if(testT){clearTimeout(testT);testT=0}$$('.testFx').forEach(x=>x.remove())}
+function clearTestFx(){if(testT){clearTimeout(testT);testT=0}$$('.testFx').forEach(x=>x.remove());if(penFx.length){penFx=[];if(typeof renderPen==='function')renderPen()}}
 function runTest(){
  if(!canTest()){nudge($('#bTest'));return}
  clearTestFx();
@@ -1369,7 +1403,14 @@ function runTest(){
   const m=document.createElement('div');m.className='testFx '+(good?'ok':'bad');m.textContent=good?'✓':'✕';
   cells[i].appendChild(m);
  }
- const msg=cs.length?(miss?`Test: ${ok} ok, ${miss} missing`:`Test: ${ok} ok`):'Test: nothing to check';
+ let msg=cs.length?(miss?`Test: ${ok} ok, ${miss} missing`:`Test: ${ok} ok`):'Test: nothing to check';
+ // v99 CR6: flash checked borders/links green (right) or red (wrong)
+ const E=testEdges();
+ if(E.length){penFx=E;renderPen();
+  const nb=E.filter(e=>e.t==='b'),ng=E.filter(e=>e.t==='g'),wb=nb.filter(e=>!e.ok).length,wg=ng.filter(e=>!e.ok).length;
+  const part=(n,w,one,many)=>n?(w?`${w} of ${n} ${n===1?one:many} wrong`:`All ${n} ${n===1?one:many} right`):'';
+  const bm=[part(nb.length,wb,'border','borders'),part(ng.length,wg,'link','links')].filter(Boolean).join(', ');
+  if(cs.length)msg+=' · '+bm;else{msg=bm;toast(bm)}}
  $('#infoTxt').textContent=msg;fitInfo();
  testT=setTimeout(()=>{const keep=$('#infoTxt').textContent===msg;clearTestFx();if(keep)renderSel()},1500);
 }
@@ -1503,10 +1544,25 @@ const TAP_MS=250;
 // Groups reached by repeated taps on one cell, in order: its cage, then any thermo(s) through it,
 // then (for an uncaged cell) the box's uncaged group, then the whole box. Double-tap = first,
 // triple = second, and so on; extra taps stay on the last. Without thermos this is the old cage/group → box.
+// v99 CR5: the cleanly enclosed region around a cell — flood-fill stopping at the outer grid edge, given borders and user pen borders.
+// Valid only if it is not the whole board and no border edge lies inside it (both sides in the component = a floating/dangling line). Any size is allowed.
+function enclosedRegionOf(i){
+ const pn=normPen(P.pen),walls=new Set([...normBorders(P.borders),...pn.b]);
+ const comp=[i],seen=new Set([i]);
+ for(let q=0;q<comp.length;q++){const j=comp[q],r=ROW(j),c=COL(j);
+  const go=(k,key)=>{if(!walls.has(key)&&!seen.has(k)){seen.add(k);comp.push(k)}};
+  if(r>0)go(j-9,'h-'+(r-1)+'-'+c);
+  if(r<8)go(j+9,'h-'+r+'-'+c);
+  if(c>0)go(j-1,'v-'+r+'-'+(c-1));
+  if(c<8)go(j+1,'v-'+r+'-'+c);}
+ if(comp.length>=81)return null;
+ for(const k of walls){const cs=edgeCellsFromKey(k);if(cs&&seen.has(cs[0])&&seen.has(cs[1]))return null}
+ return comp.sort((a,b)=>a-b)}
 function tapGroups(i){const L=[];
  // v93: a cell with a big letter selects every cell holding that letter first, then cycles cage/mechanics/box as before
  // (except a fully solid-coloured cell in Colour mode, which keeps its colour double-tap).
  const bl=(P.bl||[])[i];if(isLet(bl)&&!(mode==='k'&&fullColour(i)))L.push(cellsOfLetter(bl));
+ if(P&&P.chaos){const E=enclosedRegionOf(i);if(E)L.push(E)} // v99 CR5: Chaos Construction — a cleanly enclosed region comes first, before any thermo/arrow through the cell
  for(const k of cagesOf[i])L.push(P.cages[k].cells);
  for(const k of thermosOf[i])L.push(P.thermos[k].cells);
  for(const k of arrowsOf[i])L.push(arrowAllCells(P.arrows[k]));
@@ -1519,7 +1575,9 @@ function tapGroups(i){const L=[];
  for(const g of rslLinesOf[i]||[])L.push(rslLines[g].cells);
  for(const k of zippersOf[i])L.push(P.zippers[k].cells);
  // v78/v98: for a cell outside every cage the whole box comes first, then the box's uncaged cells (skipped in Chaos Construction).
- if(!(P&&P.chaos)){L.push(BOXCELLS(i));if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length))}const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
+ if(!(P&&P.chaos)){L.push(BOXCELLS(i));if(!cagesOf[i].length)L.push(BOXCELLS(i).filter(j=>!cagesOf[j].length))}
+ if(!(P&&P.chaos)){const E=enclosedRegionOf(i);if(E)L.push(E)} // v99 CR5: standard puzzles — an enclosed drawn region comes after the usual cage/mechanic/box groups
+ const seen=new Set();return L.filter(g=>{const key=[...g].sort((a,b)=>a-b).join(',');if(seen.has(key))return false;seen.add(key);return true})}
 let gp=null,multi=false,tapSeq={cell:-1,t:0,n:0,base:null},dtCycle={cell:-1,idx:0,len:0}; // dtCycle: which group the last double-tap picked on a cell
 const BOXCELLS=i=>HOUSES[BOX(i)*3+2];
 function cellAt(x,y){const r=grid.getBoundingClientRect();const c=Math.floor((x-r.left)/r.width*9),w=Math.floor((y-r.top)/r.height*9);return c<0||c>8||w<0||w>8?-1:w*9+c}
@@ -1555,12 +1613,12 @@ function penEdgeAt(x,y,st){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.
 function applyPenEdge(key,tool,action){
  if(!key||(P.borders||[]).includes(key))return false;
  P.pen=normPen(P.pen);
- const dst=tool==='x'?P.pen.x:P.pen.b,oth=tool==='x'?P.pen.b:P.pen.x;
- const has=dst.includes(key);
+ const T=['b','x','g'].includes(tool)?tool:'b';
+ const dst=P.pen[T],has=dst.includes(key);
  if(action==='draw'){
   let ch=false;
   if(!has){dst.push(key);dst.sort();ch=true}
-  const oi=oth.indexOf(key);if(oi>=0){oth.splice(oi,1);ch=true}
+  for(const o of ['b','x','g'])if(o!==T){const oi=P.pen[o].indexOf(key);if(oi>=0){P.pen[o].splice(oi,1);ch=true}}
   return ch;
  }else{
   if(!has)return false;
@@ -1571,7 +1629,7 @@ function touchPenEdge(st,key){
  if(!key||st.seen.has(key)||(P.borders||[]).includes(key))return;
  st.seen.add(key);
  P.pen=normPen(P.pen);
- if(!st.action){const cur=penTool==='x'?P.pen.x:P.pen.b;st.action=cur.includes(key)?'erase':'draw'}
+ if(!st.action){const cur=P.pen[['b','x','g'].includes(penTool)?penTool:'b'];st.action=cur.includes(key)?'erase':'draw'}
  if(applyPenEdge(key,penTool,st.action))renderPen()}
 
 grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDefault();const ed=edgeAt(e.clientX,e.clientY);if(ed)cycleDot(ed[0],ed[1]);return}
@@ -1632,8 +1690,8 @@ function endGP(e){
     const ix=((tapSeq.i0||0)+tapSeq.n-1)%L.length;dtCycle={cell:i,idx:ix,len:L.length};grp=L[ix]}
    else grp=L[Math.min(tapSeq.n-1,Math.max(0,L.length-1))]}
   // Use tapSeq.base (selection before the first tap): the first tap of a double-tap may already have toggled/deselected the cell.
-  if(multi&&tapSeq.n===1&&tapSeq.base.has(i)){sel=new Set(tapSeq.base);for(const j of grp)sel.delete(j)}
-  else sel=new Set([...(multi?tapSeq.base:[]),...grp]);
+  if(multi&&tapSeq.n===1&&tapSeq.base.has(i)){sel=new Set(tapSeq.base);for(const j of grp||[i])sel.delete(j)}
+  else sel=new Set([...(multi?tapSeq.base:[]),...(grp||[i])]); // v99: no group (e.g. Chaos Construction cell with no enclosed region or line) → keep the cell
   renderSel();return}
  tapSeq.t=Date.now();
  if(g.already){renderSel();return}
@@ -1670,12 +1728,18 @@ $$('.modes button[data-m]').forEach(b=>b.onclick=()=>{
  if(b.dataset.m==='m'){const now=Date.now(),already=mode==='m';
   if(already&&lastMAlready&&now-lastMTap<TAP_MS&&sel.size&&!editing){mergeCornersToCentre();lastMTap=now;lastMAlready=true;return}
   mode='m';renderControls();renderSel();lastMTap=now;lastMAlready=already;return}
- lastMAlready=false;mode=b.dataset.m;if(mode==='p'){sel.clear();colHl=0}renderControls();renderSel()});
+ lastMAlready=false;const m=b.dataset.m;
+ // v99 CR1: tapping the active Colour or Pen button toggles it off, back to Digit
+ if((m==='k'||m==='p')&&mode===m)mode='v';
+ else{if(m==='k'||m==='p')setAbc(false);mode=m} // v99 CR2: Colour/Pen from ABC turns ABC off
+ if(mode==='p'){sel.clear();colHl=0}renderControls();renderSel()});
 if($('#bPenBorder'))$('#bPenBorder').onclick=()=>{penTool='b';renderControls()};
 if($('#bPenCross'))$('#bPenCross').onclick=()=>{penTool='x';renderControls()};
-if($('#bPenClear'))$('#bPenClear').onclick=()=>{const pn=normPen(P.pen);if(!(pn.b.length||pn.x.length))return;act(()=>{P.pen={b:[],x:[]}})};
+if($('#bPenLink'))$('#bPenLink').onclick=()=>{penTool='g';renderControls()};
+if($('#bPenClear'))$('#bPenClear').onclick=()=>{const pn=normPen(P.pen);if(!(pn.b.length||pn.x.length||pn.g.length))return;act(()=>{P.pen={b:[],x:[],g:[]}})};
 // v88 ABC toggle: flips 1–9 ⇄ A–I. From Colour mode it goes back to the last entry mode with A–I on.
-function tapAbc(){if(mode==='p')return;if(mode==='k'){mode=lastEntry||'v';setAbc(true)}else setAbc(!abc);lastMAlready=false;renderControls();renderSel()}
+function tapAbc(){if(mode==='p'){mode='v';setAbc(true)}else if(mode==='k'){mode=lastEntry||'v';setAbc(true)}else setAbc(!abc); // v99: ABC toggles off when on; from Pen it goes straight to Digit with A–I
+ lastMAlready=false;renderControls();renderSel()}
 if($('#bAbc'))$('#bAbc').onclick=tapAbc;
 padBtns.forEach(b=>b.onclick=e=>{
  if(mode==='k'){pressColour(+b.dataset.d,!e.target.closest('.cpm.minus'),b);return}
@@ -2156,8 +2220,8 @@ function go(s){if(s===curScreen)return showScreen(s);cameFrom=curScreen;showScre
 function back(){if(navDepth>0)history.back();else go('home')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModal();showScreen((e.state&&e.state.s)||'home')});
 // v83: no player progress at all (entries, pencil marks, letters, colours, timer).
-function catUntouched(p){const pn=p.pen||{};return !p.solved&&!(p.v||[]).some(x=>x)&&!(p.cn||[]).some(x=>x)&&!(p.mn||[]).some(x=>x)&&!(p.lt||[]).some(x=>x)&&!(p.bl||[]).some(x=>x)&&!(p.col||[]).some(x=>x&&((x.c&&x.c.length)||x.b))&&!((pn.b&&pn.b.length)||(pn.x&&pn.x.length))&&!(p.time>0)}
-const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||(p.pen&&((p.pen.b&&p.pen.b.length)||(p.pen.x&&p.pen.x.length)))||p.time>=60)?'prog':'new';
+function catUntouched(p){const pn=p.pen||{};return !p.solved&&!(p.v||[]).some(x=>x)&&!(p.cn||[]).some(x=>x)&&!(p.mn||[]).some(x=>x)&&!(p.lt||[]).some(x=>x)&&!(p.bl||[]).some(x=>x)&&!(p.col||[]).some(x=>x&&((x.c&&x.c.length)||x.b))&&!((pn.b&&pn.b.length)||(pn.x&&pn.x.length)||(pn.g&&pn.g.length))&&!(p.time>0)}
+const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||(p.pen&&((p.pen.b&&p.pen.b.length)||(p.pen.x&&p.pen.x.length)||(p.pen.g&&p.pen.g.length)))||p.time>=60)?'prog':'new';
 const STATUS_TXT={solved:'Solved ✓',prog:'In progress',new:'Not started'};
 // v73 backdrop: scattered pencil-mark digits (fixed pseudo-random layout so it never jumps), built once.
 function homeBackdrop(){const box=$('#home .hbg-digits');if(!box||box.childElementCount)return;let seed=73;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -2204,7 +2268,7 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
   if(a==='edit'){closeModal();openPuzzle(id);setEditing(true);return}
   if(a==='copy'){closeModal();exportDialog(p);return}
   if(a==='ren'){const n=prompt('Puzzle name',p.name);if(n&&n.trim()){p.name=n.trim();saveNow();closeModal();renderList()}return}
-  if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[]},time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);(p.renbans||[]).forEach(r=>r.elim=[]);(p.kropki||[]).forEach(d=>d.elim=[]);(p.xv||[]).forEach(d=>d.elim=[]);(p.rsls||[]).forEach(r=>{r.elim={};r.total=null});(p.zippers||[]).forEach(z=>{z.elim={};z.total=null});p.groups={};p.lineSums={};p.tipReveal=1;if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
+  if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);(p.renbans||[]).forEach(r=>r.elim=[]);(p.kropki||[]).forEach(d=>d.elim=[]);(p.xv||[]).forEach(d=>d.elim=[]);(p.rsls||[]).forEach(r=>{r.elim={};r.total=null});(p.zippers||[]).forEach(z=>{z.elim={};z.total=null});p.groups={};p.lineSums={};p.tipReveal=1;if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
   if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){if(p.catalog){const h=LS('sdk_catalog_hidden')||[];if(!h.includes(p.catalog)){h.push(p.catalog);SV('sdk_catalog_hidden',h)}}delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
 $('#hCont').onclick=()=>{const p=contPuzzle();if(!p)return;if(p.id!==curId)openPuzzle(p.id);else go('game')};$('#hSel').onclick=()=>go('list');$('#hHelp').onclick=showHelp;
 // Back from Select Puzzle always lands on the main menu (history.back when we came from it, so the back gesture stays tidy).
@@ -2425,8 +2489,8 @@ const HELP_CONTROLS=[
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations; on a line that is also a thermometer, the thermo region sheet filters the totals and sets by the thermo order), a palindrome (the equal pairs), an entropic line (its three band groups), a quadruple's four cells (where each circle digit can go), a zipper line (type the common total and list each pair's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
  {id:'generator',title:'Generate puzzle',body:`<p><b>Select Puzzle → Generate</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
- {id:'pen',title:'Pen tool & Multi mode',body:`<p>Tap the <b>Pen</b> icon in the mode bar to sketch region borders or red edge crosses (×) along interior cell edges. Tap an edge to toggle, or drag smoothly — starting on an empty edge draws the whole stroke, while starting on an existing mark erases. Each stroke is one Undo step, and <b>Clear pen</b> clears all drawn marks.</p><p><b>Multi</b> sits in the right-hand tool column (and changes the selection outline to amber when ON). You can also <b>press and hold</b> any cell to toggle Multi mode without moving your thumb.</p>`},
- {id:'other',title:'Timer, test, edit, menus',body:`<p>Tap the timer to pause. <b>✓</b> in the top-right tests selected cells' centre marks against the solution. <b>☰ → Edit puzzle</b> opens the editor for cages, thermos, arrows, whispers, between lines, renbans (the ⇄ Out of order button switches a renban to out-of-order), region-sum lines, zipper lines, palindromes, entropic lines, quadruples, dots, odd/even, givens and Info (author and rules wording for the rules card). In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The app opens on the main menu: <b>Continue</b> (only when your last puzzle is started and not solved; it shows the name and time and resumes exactly where you left off) and <b>Select Puzzle</b>. Select Puzzle lists every puzzle (newest first; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and has <b>Generate</b>, <b>Paste</b> (a puzzle code) and <b>Create</b> (a blank puzzle in the editor) at the top. <b>☰ → Main menu</b> goes back to it from a game.</p>`},
+ {id:'pen',title:'Pen tool & Multi mode',body:`<p>Tap the <b>Pen</b> icon in the mode bar to sketch region borders, red edge crosses (×) or short <b>green links</b> (━ across an edge, marking two cells in the same region) along interior cell edges. Tapping <b>Pen</b>, <b>Colour</b> or <b>ABC</b> again turns it off, and you can switch straight from any mode to any other. While Pen is on, a teal frame around the grid shows that touching the grid draws. Tap an edge to toggle, or drag smoothly — starting on an empty edge draws the whole stroke, while starting on an existing mark erases. Each stroke is one Undo step, and <b>Clear pen</b> clears all drawn marks.</p><p><b>Multi</b> sits in the right-hand tool column (and changes the selection outline to amber when ON). You can also <b>press and hold</b> any cell to toggle Multi mode without moving your thumb.</p>`},
+ {id:'other',title:'Timer, test, edit, menus',body:`<p>Tap the timer to pause. <b>✓</b> in the top-right tests selected cells' centre marks against the solution, and on Chaos Construction puzzles it also checks your drawn borders and green links touching the selected cells (right ones flash green, wrong ones red). <b>Double-tap</b> a cell inside an area fully enclosed by region borders (given or drawn, any size, with no loose lines inside) to select that whole area. <b>☰ → Edit puzzle</b> opens the editor for cages, thermos, arrows, whispers, between lines, renbans (the ⇄ Out of order button switches a renban to out-of-order), region-sum lines, zipper lines, palindromes, entropic lines, quadruples, dots, odd/even, givens and Info (author and rules wording for the rules card). In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The app opens on the main menu: <b>Continue</b> (only when your last puzzle is started and not solved; it shows the name and time and resumes exactly where you left off) and <b>Select Puzzle</b>. Select Puzzle lists every puzzle (newest first; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and has <b>Generate</b>, <b>Paste</b> (a puzzle code) and <b>Create</b> (a blank puzzle in the editor) at the top. <b>☰ → Main menu</b> goes back to it from a game.</p>`},
 ];
 function showHelp(){
  const sec=h=>`<details class="hs" id="help-${h.id}"><summary>${esc(h.title)}</summary><div class="hb2">${h.body}</div></details>`;
@@ -2455,7 +2519,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=98;
+const APP_V=99;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
@@ -2544,6 +2608,7 @@ async function _syncCatalog(){
    if((got.p.difficulty??null)!==(match.difficulty??null)){match.difficulty=got.p.difficulty??null;changed=true} // v87: built-in difficulty follows the catalog
    if((got.p.rules||'')!==(match.rules||'')){match.rules=got.p.rules||'';changed=true}
    if(got.p.tips&&JSON.stringify(got.p.tips)!==JSON.stringify(match.tips||[])){match.tips=got.p.tips.slice();match.tipReveal=1;changed=true}
+   if(normRegions(got.p.regions)&&normRegions(match.regions)!==normRegions(got.p.regions)){match.regions=normRegions(got.p.regions);changed=true} // v99: solved region map for ✓ border checks follows the catalog
    if(changed){catSave();catRefreshViews()}
    return;
   }

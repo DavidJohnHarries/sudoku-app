@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v98)
+## Next release (v100)
 
 (none yet)
 
@@ -9,6 +9,13 @@
 (none)
 
 ## Done
+- DONE CR (Dec 22, David; v99): **Modebar toggle-off (CR #1):** Tapping Colour, Pen, or ABC while it is active toggles it off (returning to Digit/number mode). (Corner and Centre stay normal radio buttons.)
+- DONE CR (Dec 22, David; v99): **Switch freely between any modes (CR #2):** Allow switching directly from any mode to any other mode (e.g. don't block ABC from Colour/Pen or vice versa).
+- DONE CR (Dec 22, David; v99): **Selection outline vs. pen/region borders (CR #3):** Put selection outline above pen borders, slightly thinner and inset a few px into the cell (overlapping the border rather than buried under it), with a brighter/clearer blue for single-select so it doesn't blend into dark borders (amber Multi stands out well once on top/inset).
+- DONE CR (Dec 22, David; v99): **Green same-region link button in Pen mode (CR #4):** Add a short green line button (works the same as Border and Red Cross — tap/drag edges, mutually exclusive on the same edge, undoable, persisted) drawn across the edge to mark two cells as belonging to the same region.
+- DONE CR (Dec 22, David; v99): **Double-tap enclosed region to select it (CR #5):** Double-tapping a cell inside any cleanly enclosed region of any size (<81 cells, bounded by outer grid edge + given borders + user pen borders, with no floating/dangling border edges that have both sides inside the same component) selects that region.
+- DONE CR (Dec 22, David; v99): **Test (`✓`) checks drawn borders on selected cells (CR #6):** Store the solved region map (`regions`) on Chaos Construction puzzles so `✓` Test also checks any user-drawn pen borders touching the selected cell(s), flashing correct borders green and wrong borders red (and enabling `✓` when selected cells touch a drawn border even without centre marks).
+- DONE CR (Dec 22, David; v99): **Distinct Pen-mode grid visual (CR #7):** When Pen mode is active, visually distinguish the entire grid (e.g. crisp coloured outer ring/glow around `#gridWrap` + subtle background/info-bar cue, without altering cell colours or covering digits/marks) so it's unmistakable that touching the grid draws directly instead of selecting cells.
 - DONE CR (Dec 19, David; v97): status-line messages shortened so they no longer clip next to the info and Σ buttons on 375–390 px screens. Mechanic selections now read e.g. "Between · 3 inner", "Renban · 5 cells", "Thermo · 4 cells", "Arrow · 3-cell shaft", "Cage"-style totals unchanged; the redundant "— Σ for …" suffixes are dropped because the Σ button beside the text already names what it shows. Number/letter highlight text is now "Number 5 · tap to clear" ("… locked (Multi) · tap to clear"), and the empty prompt is "Tap a cell".
 - Mercury Drop (v97): new built-in puzzle Mercury Drop (Antiknight, LMD 000VY6, 2★, 97%, 211 solves; seven thermometers plus five arrows, no givens) with one verified break-in tip, first in the catalog. No new mechanics.
 - Fluid Mosaic (v96): new built-in puzzle Fluid Mosaic (tallcat, LMD 000MTT, 2★, 98%, 222 solves; five between lines plus nine renban lines, one given) with one verified break-in tip, first in the catalog. No new mechanics.
