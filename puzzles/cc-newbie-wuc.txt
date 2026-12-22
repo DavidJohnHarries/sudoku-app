@@ -1,0 +1,66 @@
+SUDOKU v1
+name CC Newbie
+author wuc
+# Author: wuc
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000V4T
+# Source: https://sudokupad.app/47ygaukdng
+# Stars: 1 (LMD official); Rating: 89%; Solves: 155 (as of 22 Dec 2026)
+difficulty 1
+chaos
+rules Chaos Construction: divide the grid into nine orthogonally connected 9-cell regions, and place the digits 1–9 once in every row, column and region. Some region borders are given. Digits along a thermometer strictly increase from bulb to tip and belong to the SAME region. Cells separated by a black dot are in a 2:1 ratio and belong to the SAME region. Cells separated by a white dot are consecutive and belong to DIFFERENT regions.
+givens .................................................................................
+solution 789456321 698321745 547263198 321984567 216738954 975612483 834195276 463579812 152847639
+border r5c2 r5c3
+border r6c2 r6c3
+border r9c8 r9c9
+border r7c5 r8c5
+border r8c5 r8c6
+thermo r4c3 r4c2 r4c1 r3c1 r2c1 r1c1 r1c2 r1c3
+thermo r2c6 r2c5 r2c4 r3c3 r2c3
+thermo r1c9 r1c8 r1c7 r1c6
+thermo r1c9 r2c9 r3c9 r3c8
+thermo r3c7 r4c7 r5c7
+thermo r5c2 r5c1 r6c1
+thermo r9c8 r9c7 r9c6 r8c6
+thermo r8c8 r8c9 r7c9 r7c8 r6c8
+thermo r6c5 r5c5 r4c5 r4c4
+thermo r6c3 r5c3 r5c4
+thermo r8c3 r8c4 r8c5
+kropki w r1c4 r1c5
+kropki w r1c3 r2c3
+kropki w r1c4 r2c4
+kropki w r1c5 r1c6
+kropki w r2c8 r2c9
+kropki w r4c8 r4c9
+kropki w r3c6 r4c6
+kropki w r4c6 r4c7
+kropki w r4c8 r5c8
+kropki w r5c8 r5c9
+kropki w r5c9 r6c9
+kropki w r3c1 r3c2
+kropki w r8c6 r8c7
+kropki w r8c3 r9c3
+kropki w r2c4 r3c4
+kropki w r6c3 r7c3
+kropki w r7c3 r8c3
+kropki w r6c3 r6c4
+kropki w r5c4 r6c4
+kropki w r8c2 r9c2
+kropki w r1c2 r2c2
+kropki w r6c5 r6c6
+kropki w r4c2 r5c2
+kropki w r4c1 r5c1
+kropki b r2c5 r2c6
+kropki b r4c2 r4c3
+kropki b r9c7 r9c8
+kropki b r8c8 r8c9
+kropki b r1c8 r1c9
+kropki b r6c7 r6c8
+kropki b r6c9 r7c9
+kropki b r9c4 r9c5
+kropki b r8c2 r8c3
+kropki b r7c1 r8c1
+kropki b r4c5 r4c6
+kropki b r1c6 r1c7
+kropki b r5c1 r5c2
+tip Start in the top-left corner with the 8-cell thermometer (r4c3→r4c1→r1c1→r1c3) and use the Pen tool! Because every thermometer stays inside one region, those 8 cells already form 8 of a 9-cell region — and the white dots along r1c2–r2c2, r1c3–r2c3, r3c1–r3c2, and r4c1–r5c1 act as region borders. Check which single remaining neighbour can be its 9th cell, then trace the other long thermos the same way.

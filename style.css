@@ -23,7 +23,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
    digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
    under the ink (bulbs stay grey; the halo is the ink stroke). */
 #grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
-#grid,#diag,#renbans,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#dots,#sums{position:absolute;inset:0}
+#grid,#diag,#renbans,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#pen,#dots,#sums{position:absolute;inset:0}
 #diag,#renbans,#arrows,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#parity,#thermo,#whispers{z-index:1}
 #betweens{width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 /* v77: the diagonal rule line sits with the other constraint layers, under #ink, multiplied. */
@@ -534,3 +534,25 @@ body.upd-ready #pname{display:none}
 #gridlines{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 /* v92: cage lines and the selection outline drop below #ink, so no line covers a digit or pencil mark. */
 #lines,#selsvg{z-index:1}
+
+/* v98: header ✓ Test button, full-width 6-button modebar with Pen, Multi in 3rd slot of .tools.side, amber Multi outline, Pen mode keypad & #pen SVG layer */
+#bTest:not(:disabled){color:#1e3a8a;font-weight:700}
+.modes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 42px 42px 44px;gap:2px}
+@media (min-width:390px){.modes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 46px 46px 48px}}
+.modes button[data-m="p"]{padding:0;gap:0}
+.ki.kpen{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:currentColor}
+.modes .abc:disabled{opacity:.35;pointer-events:none}
+.tools.side #bMulti{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+.tools.side #bMulti.on{background:#f59e0b;color:#111827;box-shadow:0 1px 3px #f59e0b55}
+.tools.side #bMulti.on .mbx{background:#111827}
+.tools.side #bMulti.on .mbx::after{border-color:#f59e0b}
+#selsvg.multi #selPath{stroke:#d97706}
+#pen{z-index:1;width:100%;height:100%;pointer-events:none}
+.penpad{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.6fr 1fr;gap:8px;min-height:calc(var(--kh,54px) * 3 + 12px)}
+@media (min-height:780px){.penpad{--kh:60px}}
+@media (max-height:700px){.penpad{--kh:46px}}
+.penpad .ptool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;border-radius:12px;box-shadow:0 1px 2px #0002;font-size:15px;font-weight:600;color:#374151;padding:8px}
+.penpad .ptool.on{background:#eef2ff;color:#1e3a8a;box-shadow:inset 0 0 0 2.5px #1e3a8a}
+.penpad .ptool.pclear{grid-column:1 / -1;flex-direction:row;font-size:15px;color:#b91c1c}
+.penpad .ptool.pclear:disabled{color:#6b7280}
+.penpad .picon{display:inline-flex;align-items:center;justify-content:center}
