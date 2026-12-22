@@ -1,6 +1,6 @@
 # Change requests (batch into next release)
 
-## Next release (v100)
+## Next release (v101)
 
 (none yet)
 
@@ -9,6 +9,8 @@
 (none)
 
 ## Done
+- DONE CR (Dec 22, David; v100): **Press-and-hold Multi keeps the selection:** outside Multi mode, pressing a cell no longer changes the selection until you release. If you press and hold (~0.4 s without moving), Multi turns ON and every previously selected cell stays selected (plus the pressed cell), so you can hold on a selected group and then tap more cells to add them. A quick tap and release still selects just that cell, a double-tap still selects its group/region, and dragging from the pressed cell into another still starts a fresh drag-selection. Multi-ON behaviour and Pen mode are unchanged.
+- Simple Chaos (v100): new built-in puzzle Simple Chaos (Andrewsarchus, LMD 000MSN, 2★, 93%, 71 solves; plain 9×9 Chaos Construction with 25 givens and 24 given border edges), first in the catalog, with one break-in tip. Its digit solution and region map were verified unique; the solved `regions` map lets ✓ Test check drawn pen borders and green links. No new mechanics.
 - DONE CR (Dec 22, David; v99): **Modebar toggle-off (CR #1):** Tapping Colour, Pen, or ABC while it is active toggles it off (returning to Digit/number mode). (Corner and Centre stay normal radio buttons.)
 - DONE CR (Dec 22, David; v99): **Switch freely between any modes (CR #2):** Allow switching directly from any mode to any other mode (e.g. don't block ABC from Colour/Pen or vice versa).
 - DONE CR (Dec 22, David; v99): **Selection outline vs. pen/region borders (CR #3):** Put selection outline above pen borders, slightly thinner and inset a few px into the cell (overlapping the border rather than buried under it), with a brighter/clearer blue for single-select so it doesn't blend into dark borders (amber Multi stands out well once on top/inset).

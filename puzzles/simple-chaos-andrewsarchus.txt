@@ -1,0 +1,38 @@
+SUDOKU v1
+name Simple Chaos
+author Andrewsarchus
+# Author: Andrewsarchus
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000MSN
+# Source: https://sudokupad.app/l1ftk2sa54
+# Stars: 2 (LMD official); Rating: 93%; Solves: 71 (as of 22 Dec 2026)
+difficulty 2
+chaos
+rules Chaos Construction: divide the grid into nine orthogonally connected 9-cell regions, and place the digits 1–9 once in every row, column and region. Some region borders are given.
+givens ...92..43.7.........96.....1...3.5.8.....3.....13..6..5.8.....2.548..2.....4...87
+solution 615928743 873142965 249675831 196234578 487563129 721389654 538796412 354817296 962451387
+border r1c3 r1c4
+border r1c6 r1c7
+border r3c1 r4c1
+border r3c3 r3c4
+border r3c3 r4c3
+border r3c4 r4c4
+border r3c6 r3c7
+border r3c6 r4c6
+border r3c7 r4c7
+border r3c9 r4c9
+border r4c3 r4c4
+border r4c6 r4c7
+border r6c1 r7c1
+border r6c3 r6c4
+border r6c3 r7c3
+border r6c4 r7c4
+border r6c6 r6c7
+border r6c6 r7c6
+border r6c7 r7c7
+border r6c9 r7c9
+border r7c3 r7c4
+border r7c6 r7c7
+border r9c3 r9c4
+border r9c6 r9c7
+regions 111222333111223333111222343555626444566666444556776484955977888959997788999777888
+tip Start with the given border walls and duplicate givens: identical digits can never share a region, and counting to 9 connected cells around the walled corners quickly locks in the top-left region.

@@ -1651,10 +1651,16 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
  // A second tap within TAP_MS of the previous one is still a double-tap (cage/box).
  const already=!editing&&!add&&sel.size===1&&sel.has(i);
  if(!rep)tapSeq={cell:i,t:now,n:0,base:new Set(sel)};
- gp={id:e.pointerId,start:i,last:i,moved:false,wasOnly:sel.size===1&&sel.has(i),wasSel:sel.has(i),add,rep,already,sx:e.clientX,sy:e.clientY,lpTimer:0,longPressed:false};
- if(!editing&&mode!=='p'){const curGp=gp;curGp.lpTimer=setTimeout(()=>{if(gp!==curGp||curGp.moved)return;curGp.lpTimer=0;curGp.longPressed=true;tapSeq.cell=-1;dtCycle.cell=-1;setMulti(!multi);sel.add(curGp.start);renderSel()},LP_MS)}
+ // v100 CR: outside Multi mode a press does not change the selection until release, so press-and-hold can turn Multi on while keeping a group selected.
+ const defer=!editing&&!add&&mode!=='p';
+ gp={id:e.pointerId,start:i,last:i,moved:false,wasOnly:sel.size===1&&sel.has(i),wasSel:sel.has(i),add,rep,already,sx:e.clientX,sy:e.clientY,lpTimer:0,longPressed:false,defer,preSel:new Set(sel),preNum:numSel,preCol:colHl};
+ if(!editing&&mode!=='p'){const curGp=gp;curGp.lpTimer=setTimeout(()=>{if(gp!==curGp||curGp.moved)return;curGp.lpTimer=0;curGp.longPressed=true;tapSeq.cell=-1;dtCycle.cell=-1;const wasMulti=multi;setMulti(!multi);
+   if(curGp.defer&&!wasMulti){sel=new Set(curGp.preSel);sel.add(curGp.start)} // v100: Multi ON keeps every previously selected cell (plus the pressed cell)
+   else sel.add(curGp.start);
+   renderSel()},LP_MS)}
  try{grid.setPointerCapture(e.pointerId)}catch(_){}
  if(rep)return; // upgrade happens on pointerup
+ if(defer)return; // v100: applied on release (or turned into a drag-select on pointermove)
  if(already){const v=bigAt(i);if(v&&numSel!==v){numSel=v;renderSel();return}sel.clear();numSel=0;renderSel();return}
  if(!add){sel=new Set();colHl=0}sel.add(i);
  if(!editing&&!add)numSel=bigAt(i)||0; // selecting a cell that already has a digit (or big letter, v89) turns highlight on
@@ -1666,13 +1672,20 @@ grid.addEventListener('pointermove',e=>{
  if(!gp||e.pointerId!==gp.id)return;
  if(gp.lpTimer&&Math.hypot(e.clientX-gp.sx,e.clientY-gp.sy)>=LP_PX){clearTimeout(gp.lpTimer);gp.lpTimer=0}
  const i=cellAt(e.clientX,e.clientY);
- if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;if(gp.lpTimer){clearTimeout(gp.lpTimer);gp.lpTimer=0}tapSeq.cell=-1;dtCycle.cell=-1}if(!sel.has(i)){sel.add(i);renderSel()}});
+ if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;if(gp.lpTimer){clearTimeout(gp.lpTimer);gp.lpTimer=0}tapSeq.cell=-1;dtCycle.cell=-1;
+   if(gp.defer&&!gp.deferredDrag){gp.deferredDrag=true;const st=gp.start; // v100: dragging out of the pressed cell starts a normal drag-select
+    if(gp.already){const v=bigAt(st);if(v&&gp.preNum!==v){numSel=v}else{sel.clear();numSel=0}}
+    else{if(!gp.add){sel=new Set();colHl=0}sel.add(st);if(!editing&&!gp.add)numSel=bigAt(st)||0}}}
+  if(!sel.has(i)){sel.add(i);renderSel()}});
 function endGP(e){
  if(penStroke&&(!e||e.pointerId==null||e.pointerId===penStroke.id)){const st=penStroke;penStroke=null;
   const after=snap();if(after!==st.before){undoS.push(st.before);if(undoS.length>500)undoS.shift();redoS=[];save()}render();return}
  if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
  if(g.lpTimer){clearTimeout(g.lpTimer);g.lpTimer=0}
  if(g.longPressed){renderSel();return}
+ if(g.defer&&!g.thermo&&!g.rep&&!g.moved){const i=g.start; // v100: quick tap — apply the selection the press used to apply immediately
+  if(g.already){const v=bigAt(i);if(v&&numSel!==v){numSel=v}else{sel.clear();numSel=0}}
+  else{if(!g.add){sel=new Set();colHl=0}sel.add(i);if(!editing&&!g.add)numSel=bigAt(i)||0}}
  if(g.thermo){const i=g.start;
   if(!g.moved){
    const OF=etab==='arrow'?arrowsOf:etab==='whisper'?whispersOf:etab==='between'?betweensOf:etab==='renban'?renbansOf:etab==='rsl'?rslsOf:etab==='zipper'?zippersOf:etab==='palindrome'?palindromesOf:etab==='entropic'?entropicsOf:thermosOf,LST=etab==='arrow'?P.arrows:etab==='whisper'?P.whispers:etab==='between'?P.betweens:etab==='renban'?P.renbans:etab==='rsl'?P.rsls:etab==='zipper'?P.zippers:etab==='palindrome'?P.palindromes:etab==='entropic'?P.entropics:P.thermos;
@@ -2489,7 +2502,7 @@ const HELP_CONTROLS=[
  {id:'sigma',title:'Σ Combos and Total',body:`<p>Σ works on: one cell in a cage (the whole cage), an uncaged box group, 2+ cells all in one cage, row, column or 3×3 box (type their sum; a whole row, column or box is 45), a thermo (ranges), an arrow (circle values and shaft digits), a whisper (each cell's possible digits), a renban (the possible runs), a region-sum line (type the common sum and list each segment's combinations; on a line that is also a thermometer, the thermo region sheet filters the totals and sets by the thermo order), a palindrome (the equal pairs), an entropic line (its three band groups), a quadruple's four cells (where each circle digit can go), a zipper line (type the common total and list each pair's combinations), or the two cells of a kropki dot or an X/V (the possible pairs), or a cell with an odd/even mark (a one-line reminder). Every Σ pane starts with a short description of the mechanic. The Σ button names what it will show (Combos, Ranges, Sums, Digits, Runs, Pairs, Odd, Even), and the status line uses the same label when there isn't already a known total. If a selection exactly matches a mechanic (one odd/even cell, both cells of an X/V, a whole cage or line), that mechanic's pane opens; otherwise the usual priority applies.</p>`},
  {id:'test',title:'Test',body:`<p>For puzzles that come with a solution, select cells with centre marks and press <b>Test</b>: a green ✓ means the right digit is among the marks, a red ✕ means it's missing. Wrong placed digits also show red.</p>`},
  {id:'generator',title:'Generate puzzle',body:`<p><b>Select Puzzle → Generate</b> builds a killer-cage puzzle on your phone from a seed. The same seed and difficulty always give the same puzzle. Difficulty (Easy / Medium / Hard) is a rough guide: it changes typical cage size and how many given digits remain. Type a seed, or tap the dice to fill a new random number. Generated puzzles have a known solution, so Test and the greyed-out completed-digit keys work. This is a first prototype — cages only, no other variants, and no authored tips beyond a line naming the seed.</p>`},
- {id:'pen',title:'Pen tool & Multi mode',body:`<p>Tap the <b>Pen</b> icon in the mode bar to sketch region borders, red edge crosses (×) or short <b>green links</b> (━ across an edge, marking two cells in the same region) along interior cell edges. Tapping <b>Pen</b>, <b>Colour</b> or <b>ABC</b> again turns it off, and you can switch straight from any mode to any other. While Pen is on, a teal frame around the grid shows that touching the grid draws. Tap an edge to toggle, or drag smoothly — starting on an empty edge draws the whole stroke, while starting on an existing mark erases. Each stroke is one Undo step, and <b>Clear pen</b> clears all drawn marks.</p><p><b>Multi</b> sits in the right-hand tool column (and changes the selection outline to amber when ON). You can also <b>press and hold</b> any cell to toggle Multi mode without moving your thumb.</p>`},
+ {id:'pen',title:'Pen tool & Multi mode',body:`<p>Tap the <b>Pen</b> icon in the mode bar to sketch region borders, red edge crosses (×) or short <b>green links</b> (━ across an edge, marking two cells in the same region) along interior cell edges. Tapping <b>Pen</b>, <b>Colour</b> or <b>ABC</b> again turns it off, and you can switch straight from any mode to any other. While Pen is on, a teal frame around the grid shows that touching the grid draws. Tap an edge to toggle, or drag smoothly — starting on an empty edge draws the whole stroke, while starting on an existing mark erases. Each stroke is one Undo step, and <b>Clear pen</b> clears all drawn marks.</p><p><b>Multi</b> sits in the right-hand tool column (and changes the selection outline to amber when ON). You can also <b>press and hold</b> any cell to toggle Multi mode without moving your thumb. When Multi is off, a press doesn't change the selection until you lift your finger, so holding on a cell of a selected group keeps the whole group and turns Multi on — then tap more cells to add them.</p>`},
  {id:'other',title:'Timer, test, edit, menus',body:`<p>Tap the timer to pause. <b>✓</b> in the top-right tests selected cells' centre marks against the solution, and on Chaos Construction puzzles it also checks your drawn borders and green links touching the selected cells (right ones flash green, wrong ones red). <b>Double-tap</b> a cell inside an area fully enclosed by region borders (given or drawn, any size, with no loose lines inside) to select that whole area. <b>☰ → Edit puzzle</b> opens the editor for cages, thermos, arrows, whispers, between lines, renbans (the ⇄ Out of order button switches a renban to out-of-order), region-sum lines, zipper lines, palindromes, entropic lines, quadruples, dots, odd/even, givens and Info (author and rules wording for the rules card). In the Arrows tab, tap the circle then the shaft cells in order; with an arrow selected, <b>Add shaft</b> adds another shaft from the same circle (a fork). In the Dots tab, tap the line between two cells to cycle no mark → white → black → X → V → none.</p><p><b>☰</b> has Visuals, Tips, Help and Main menu. <b>Tips</b> shows the puzzle's hints one at a time, revealed progressively (opening, then middle, then the key breakthrough). Use <b>Reveal next tip</b> when you want the next one; Prev/Next walk through the ones you have already revealed. The button is greyed out when the puzzle has none. In a puzzle code each hint is a line <code>tip your text</code>, in order. The app opens on the main menu: <b>Continue</b> (only when your last puzzle is started and not solved; it shows the name and time and resumes exactly where you left off) and <b>Select Puzzle</b>. Select Puzzle lists every puzzle (newest first; tap one to open; <b>⋯</b> to edit, copy its code, rename, restart or delete) and has <b>Generate</b>, <b>Paste</b> (a puzzle code) and <b>Create</b> (a blank puzzle in the editor) at the top. <b>☰ → Main menu</b> goes back to it from a game.</p>`},
 ];
 function showHelp(){
@@ -2519,7 +2532,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=99;
+const APP_V=100;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
