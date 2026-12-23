@@ -35,6 +35,11 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 #ink .mn span{paint-order:stroke fill;-webkit-text-stroke-width:calc(1.7em / 26 * var(--mn-outline,1));-webkit-text-stroke-color:color-mix(in srgb,#fff var(--outline-a,60%),transparent)}
 #ink .cn span{paint-order:stroke fill;-webkit-text-stroke-width:calc(1.7em / 26 * var(--cn-outline,1));-webkit-text-stroke-color:color-mix(in srgb,#fff var(--outline-a,60%),transparent)}
 #ink .val{paint-order:stroke fill;-webkit-text-stroke-width:calc(1.5em / 66 * var(--val-outline,1));-webkit-text-stroke-color:color-mix(in srgb,#fff var(--outline-a,60%),transparent)}
+/* v101 CR: corner and centre pencil marks on a coloured cell background are 30% darker with a 30% stronger border. */
+#ink .cell.colbg .cn{color:var(--cn-color-col,var(--cn-color,color-mix(in srgb,#222 50%,#374151)))}
+#ink .cell.colbg .mn{color:color-mix(in srgb,var(--mn-dark-col,var(--mn-dark,#222)) calc(100% * clamp(0,(var(--mn-max) - var(--mn-size))/(var(--mn-max) - var(--mn-s6)),1)),var(--mn-light-col,var(--mn-light,#374151)))}
+#ink .cell.colbg .mn span{-webkit-text-stroke-width:calc(1.7em / 26 * var(--mn-outline-col,var(--mn-outline,1)))}
+#ink .cell.colbg .cn span{-webkit-text-stroke-width:calc(1.7em / 26 * var(--cn-outline-col,var(--cn-outline,1)))}
 /* v47: thermos and whispers share z-index 1 with arrows/renbans/rsl; #ink (2) paints the white halo over them.
    v48: #parity (odd circles / even squares) sits with those layers, under the ink, so the white halo cuts the grey shape. */
 #lines,#selsvg,#dots{z-index:4;width:100%;height:100%;pointer-events:none}

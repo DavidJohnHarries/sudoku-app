@@ -92,7 +92,7 @@ function edgeCellsFromKey(k){const m=/^([hv])-(\d)-(\d)$/.exec(k||'');if(!m)retu
 function normBorders(arr){const s=new Set();for(const x of arr||[]){const k=parseEdgeKey(x);if(k)s.add(k)}return [...s].sort()}
 function normPen(x){const b=new Set(),cx=new Set(),g=new Set();if(x&&typeof x==='object'){for(const e of x.b||[]){const k=parseEdgeKey(e);if(k)b.add(k)}for(const e of x.x||[]){const k=parseEdgeKey(e);if(k&&!b.has(k))cx.add(k)}for(const e of x.g||[]){const k=parseEdgeKey(e);if(k&&!b.has(k)&&!cx.has(k))g.add(k)}}return {b:[...b].sort(),x:[...cx].sort(),g:[...g].sort()}} // v99: g = green same-region links
 function normRegions(t){t=String(t||'').replace(/[\s|]/g,'');return t.length===81&&/^[1-9]+$/.test(t)?t:''}
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],circles:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -173,6 +173,9 @@ function parsePuzzle(text){
    const forks=parts.slice(1).map(p=>p.filter(t=>t!=='>').map(parseCell));
    if(!circ.length||circ.length>3||!sh.length||circ.some(c=>c<0)||sh.some(c=>c<0)||forks.some(f=>!f.length||f.some(c=>c<0))){errs.push(`Line ${ln}: expected "arrow CIRCLE r1c2 r1c3 ..." (circle first, then the shaft to the arrowhead; a 2–3 cell circle: "arrow r1c1 r1c2 > r2c3 ..."; extra shafts: " ... | r2c6 r3c6")`);continue}
    const a={cells:[...circ,...sh],b:circ.length,forks,elim:[]},why=arrowProblem(a);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.arrows.push(a)}
+  else if(kw==='circle'||kw==='circles'){const cs=toks.map(parseCell); // v101: standalone circle clues (sight circles), drawn like an arrow bulb
+   if(!cs.length||cs.some(c=>c<0)){errs.push('Line '+ln+': expected "circle r1c1 [r2c3 ...]"');continue}
+   p.circles=p.circles||[];for(const c of cs)if(!p.circles.includes(c))p.circles.push(c)}
   else if(kw==='kropki'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
    if(!(t==='w'||t==='b')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "kropki w r1c1 r1c2" (w = white, b = black)`);continue}
    if(!orthAdj(a,b)){errs.push(`Line ${ln}: kropki cells ${RC(a)} and ${RC(b)} must share an edge`);continue}
@@ -404,6 +407,7 @@ function exportPuzzle(p,state){
  for(const c of p.cages)L.push((c.sum!=null?`cage ${c.sum} `:'cage ')+c.cells.map(RC).join(' '));
  for(const t of p.thermos||[])L.push('thermo '+(t.slow?'slow ':'')+t.cells.map(RC).join(' '));
  for(const a of p.arrows||[])L.push(fmtArrow(a));
+ if((p.circles||[]).length)L.push('circle '+p.circles.map(RC).join(' '));
  for(const w of p.whispers||[])L.push('whisper '+w.cells.map(RC).join(' '));
  for(const b of p.betweens||[])L.push('between '+b.cells.map(RC).join(' '));
  for(const r of p.renbans||[])L.push('renban '+(r.ooo?'ooo ':'')+r.cells.map(RC).join(' '));
@@ -632,8 +636,19 @@ function setOutlineVar(st,name,pct,maxAt200){const m=outlineMult(pct,maxAt200);i
 // Idle constraint-line colour/opacity. At 100, returns the v40 values unchanged (pixel-identical).
 // Below 100, fade opacity. Above 100, opacity rises toward 1; coloured lines saturate, near-grey/dark lines darken toward black with no hue shift.
 function lineStyle(col,op){const vl=remap100(vis.line,70);if(vl===100)return {col,op};const s=vl/100;if(s<=1)return {col,op:op*s};const t=s-1;return {col:(isNeutralLine(col)?darkenNeutralHex:saturateHex)(col,t),op:op+(1-op)*t}}
+// v101 CR: pencil marks on a coloured cell background get +30% darkness and border (David's 100 -> 130),
+// for both corner and centre marks. The boost applies to the slider values, clamped to the 0–200 range.
+const COL_MARK_BOOST=1.3;
+function applyColMarkBoost(){
+ const st=document.documentElement.style,cl=v=>Math.min(200,Math.max(0,v*COL_MARK_BOOST));
+ const mnD=remap100(cl(vis.mnDark),115),cnD=remap100(cl(vis.cnDark),70);
+ st.setProperty('--mn-light-col',shadeHex('#374151',mnD));st.setProperty('--mn-dark-col',shadeHex('#222222',mnD));
+ st.setProperty('--cn-color-col',rgbCss(...shadeRgb([44.5,49.5,57.5],cnD)));
+ const mo=outlineMult(remap100(cl(vis.mnOut),120),5),co=outlineMult(remap100(cl(vis.cnOut),110),5);
+ st.setProperty('--mn-outline-col',String(mo===null?1:mo));st.setProperty('--cn-outline-col',String(co===null?1:co))}
 function applyVisuals(paint){
  const st=document.documentElement.style;
+ applyColMarkBoost();
  // At default, leave the vars unset so the stylesheet is the v40 path (pixel-identical on uncoloured cells).
  setOutlineVar(st,'--mn-outline',remap100(vis.mnOut,120),5);
  setOutlineVar(st,'--cn-outline',remap100(vis.cnOut,110),5);
@@ -998,10 +1013,10 @@ function thermoSVG(cs,col,op,slow){if(!cs.length)return '';const b=cs[0],TW=ther
 // Arrows: SudokuPad-style grey ring (or pill) around the circle and a thin line with an open
 // arrowhead through the shaft cell centres, under the cage outlines, multiplied so digits show through.
 const AR_R=37;
-function arrowSVG(cs,b,col,op,forks){if(!cs.length)return '';const wrap=op!=null&&op<1?o=>`<g opacity="${op}">`+o+'</g>':o=>o;b=Math.min(b||1,cs.length);const X=i=>COL(i)*100+50,Y=i=>ROW(i)*100+50;
+function arrowSVG(cs,b,col,op,forks,noRing){if(!cs.length)return '';const wrap=op!=null&&op<1?o=>`<g opacity="${op}">`+o+'</g>':o=>o;b=Math.min(b||1,cs.length);const X=i=>COL(i)*100+50,Y=i=>ROW(i)*100+50;
  const circ=cs.slice(0,b),shafts=[cs.slice(b),...(forks||[])].filter(sh=>sh&&sh.length);let g='';
  const xs=circ.map(X),ys=circ.map(Y),x0=Math.min(...xs)-AR_R,y0=Math.min(...ys)-AR_R,w=Math.max(...xs)-Math.min(...xs)+2*AR_R,h=Math.max(...ys)-Math.min(...ys)+2*AR_R;
- g+=`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${AR_R}" ry="${AR_R}" fill="none" stroke="${col}" stroke-width="5"/>`;
+ if(!noRing)g+=`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${AR_R}" ry="${AR_R}" fill="none" stroke="${col}" stroke-width="5"/>`;
  for(const sh of shafts){let best=circ[0],bd=1e9;for(const c of circ){const d=Math.hypot(X(c)-X(sh[0]),Y(c)-Y(sh[0]));if(d<bd){bd=d;best=c}}
   const dx=X(sh[0])-X(best),dy=Y(sh[0])-Y(best),L=Math.hypot(dx,dy)||1,sx=X(best)+dx/L*AR_R,sy=Y(best)+dy/L*AR_R;
   const pts=[[sx,sy],...sh.map(i=>[X(i),Y(i)])];
@@ -1090,10 +1105,19 @@ function renderZippers(){const el=$('#zippers');if(!el)return;let g='';
 // HTML, with a background-coloured text-stroke so the gap cannot drift on iOS Safari the way
 // the old SVG <text> mask did. v47: ink sits above arrows, renbans, region-sum lines, thermos
 // and whispers, so the white halo cuts every constraint line.
-function renderArrows(){const el=$('#arrows');if(!el)return;let g='';
- (P.arrows||[]).forEach((a,k)=>{const hot=editing&&etab==='arrow'&&k===editLine,L=lineStyle('#9ca3af',1);g+=arrowSVG(a.cells,a.b,hot?'#3b82f6':arrowBad.has(k)?'#ef4444':L.col,hot||arrowBad.has(k)?1:L.op,a.forks)});
+// v101: each arrow circle is drawn ONCE even when several arrows share it (two identical rings would
+// multiply darker in #arrows), and standalone `circle` clues use the same hollow ring as an arrow bulb.
+function circleRingSVG(i,col,op,cls){const x=COL(i)*100+50,y=ROW(i)*100+50;return `<circle class="${cls||'arcircle'}" data-cell="${i}" cx="${x}" cy="${y}" r="${AR_R}" fill="none" stroke="${col}"${op!=null&&op<1?` opacity="${op}"`:''} stroke-width="5"/>`}
+function sharedCircleCells(){const cnt=new Map();for(const a of P.arrows||[])if((a.b||1)===1&&a.cells.length)cnt.set(a.cells[0],(cnt.get(a.cells[0])||0)+1);const s=new Set(P.circles||[]);for(const [c,n] of cnt)if(n>1)s.add(c);return s}
+function renderArrows(){const el=$('#arrows');if(!el)return;let g='',rings='';
+ const shared=sharedCircleCells(),drawn=new Set(),alone=new Set(P.circles||[]);
+ (P.arrows||[]).forEach((a,k)=>{const hot=editing&&etab==='arrow'&&k===editLine,L=lineStyle('#9ca3af',1),col=hot?'#3b82f6':arrowBad.has(k)?'#ef4444':L.col,op=hot||arrowBad.has(k)?1:L.op;
+  const c0=a.cells[0],once=(a.b||1)===1&&shared.has(c0);
+  g+=arrowSVG(a.cells,a.b,col,op,a.forks,once);
+  if(once&&!drawn.has(c0)){drawn.add(c0);rings+=circleRingSVG(c0,col,op,alone.has(c0)?'sightcircle':'arcircle')}});
+ for(const c of alone)if(!drawn.has(c)){drawn.add(c);const L=lineStyle('#9ca3af',1);rings+=circleRingSVG(c,L.col,L.op,'sightcircle')}
  if(editing&&etab==='arrow'&&sel.size&&editLine<0)g+=arrowSVG([...sel],arrowB,'#3b82f6');
- el.innerHTML=g}
+ el.innerHTML=g+rings}
 function renderThermos(){const el=$('#thermo');if(!el)return;let g='';
  (P.thermos||[]).forEach((t,k)=>{const hot=editing&&etab==='thermo'&&k===editLine,L=lineStyle('#c8ccd2',1);g+=thermoSVG(t.cells,hot?'#93c5fd':thermoBad.has(k)?'#fca5a5':L.col,hot||thermoBad.has(k)?1:L.op,t.slow)});
  if(editing&&etab==='thermo'&&sel.size&&editLine<0)g+=thermoSVG([...sel],'#93c5fd',1,thSlowDraft);
@@ -1139,6 +1163,7 @@ function knockoutShapes(col){
  (P.entropics||[]).forEach(en=>koWhisper(en.cells));
  (P.thermos||[]).forEach(t=>koThermo(t.cells));
  (P.arrows||[]).forEach(a=>koArrow(a.cells,a.b,a.forks));
+ (P.circles||[]).forEach(c=>{if(!(P.arrows||[]).some(a=>(a.b||1)===1&&a.cells[0]===c))bits.push(`<circle cx="${COL(c)*100+50}" cy="${ROW(c)*100+50}" r="${AR_R}" fill="none" stroke="${C}" stroke-width="${W(5)}"/>`)}); // v101 standalone circles
  // v77: between lines (line + rings, merged with arrow bulbs) and the diagonal rule line.
  {const shared=arrowBulbCells();(P.betweens||[]).forEach(b=>{const cs=b.cells;if(!cs.length)return;const P0=cs.map(i=>[COL(i)*100+50,ROW(i)*100+50]),rad=k=>shared.has(cs[k])?AR_R:38;
   for(const k of [0,cs.length-1])if(!shared.has(cs[k]))bits.push(`<circle cx="${P0[k][0]}" cy="${P0[k][1]}" r="${rad(k)}" fill="none" stroke="${C}" stroke-width="${W(5)}"/>`);
@@ -1247,7 +1272,8 @@ function renderInk(){
   inkCells[i].style.setProperty('--halo',haloColor(i));
   inkCells[i].classList.toggle('given',cl.contains('given'));
   inkCells[i].classList.toggle('bad',cl.contains('bad'));
-  inkCells[i].classList.toggle('same',cl.contains('same'));}
+  inkCells[i].classList.toggle('same',cl.contains('same'));
+  inkCells[i].classList.toggle('colbg',normCol(P.col[i]).c.length>0);} // v101 CR: coloured background -> boosted marks
 }
 let paintedNum=-1;
 function renderSel(){
@@ -2532,7 +2558,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=100;
+const APP_V=101;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

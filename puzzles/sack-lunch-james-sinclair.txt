@@ -1,0 +1,28 @@
+SUDOKU v1
+name Sack Lunch
+author James Sinclair
+# Author: James Sinclair
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000LKM
+# Stars: 2 (LMD official); Rating: 98%; Solves: 439 (as of 23 Dec 2026)
+# Rules: Chaos Construction (9 orthogonally connected 9-cell regions); digits along an arrow sum to its circle, and every arrow stays entirely within its circle's region; a digit in any circle (including arrow circles) counts how many cells of its own region it sees orthogonally, including itself (region borders block vision).
+difficulty 2
+chaos
+rules Chaos Construction: divide the grid into nine orthogonally connected 9-cell regions, and place the digits 1–9 once in every row, column and region. Arrows: the digits along an arrow sum to the digit in its circle, and every arrow stays entirely within its circle's region. Circles: a digit in any circle (including arrow circles) counts how many cells of its own region it sees orthogonally, including itself; region borders block vision.
+givens .................................................................................
+solution 921784653 214678935 396541782 168953247 475869321 857432196 583216479 732195864 649327518
+arrow r9c1 r8c2 r8c3 r8c4
+arrow r8c6 r9c5 r9c4
+arrow r8c6 r7c7 r6c7
+arrow r6c2 r5c1 r4c1
+arrow r6c2 r7c3 r7c4
+arrow r6c3 r6c4 r7c5 r6c6
+arrow r6c3 r6c4 r6c5
+arrow r4c5 r4c6 r4c7
+arrow r4c5 r3c5 r3c6
+arrow r8c8 r9c8 r9c7
+arrow r4c9 r3c9 r2c9
+arrow r3c1 r2c1 r2c2
+arrow r1c5 r1c4 r1c3
+circle r4c2 r4c8 r6c9
+regions 122222222111111233145166633445566633445666773845555973844459973888899977888999777
+tip Start with the two-arrow circles (r4c5, r6c2, r6c3, r8c6): every cell on both arrows belongs to the circle's region, which immediately locks in large same-region shapes and combines with each circle's orthogonal sight count.

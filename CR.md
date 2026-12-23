@@ -1,14 +1,16 @@
 # Change requests (batch into next release)
 
-## Next release (v101)
+## Next release
 
 (none yet)
+
+## Done
+- DONE CR (Dec 23, David; v101): **Coloured-cell pencil marks are darker with a stronger border:** when a cell has a coloured background (one or more colours), its corner and centre pencil marks get a +30% boost to darkness and border (outline) — the same as raising those Visuals sliders from 100 to 130. The boost multiplies your current Visuals slider values (clamped to 0–200) and goes away as soon as the cell's colour is cleared. Uncoloured cells are unchanged.
+- Sack Lunch (v101): new built-in puzzle Sack Lunch (James Sinclair, LMD 000LKM, 2★, 98%, 439 solves; Chaos Construction with 13 arrows and 12 circles, no givens), first in the catalog, with one break-in tip. New `circle r4c2 ...` line for standalone circle clues, drawn with the same hollow ring as arrow bulbs; circles shared by two arrows are now drawn once (no doubled ring).
 
 ## Queued for a later release (v84 shipped the puzzle only, no CRs)
 
 (none)
-
-## Done
 - DONE CR (Dec 22, David; v100): **Press-and-hold Multi keeps the selection:** outside Multi mode, pressing a cell no longer changes the selection until you release. If you press and hold (~0.4 s without moving), Multi turns ON and every previously selected cell stays selected (plus the pressed cell), so you can hold on a selected group and then tap more cells to add them. A quick tap and release still selects just that cell, a double-tap still selects its group/region, and dragging from the pressed cell into another still starts a fresh drag-selection. Multi-ON behaviour and Pen mode are unchanged.
 - Simple Chaos (v100): new built-in puzzle Simple Chaos (Andrewsarchus, LMD 000MSN, 2★, 93%, 71 solves; plain 9×9 Chaos Construction with 25 givens and 24 given border edges), first in the catalog, with one break-in tip. Its digit solution and region map were verified unique; the solved `regions` map lets ✓ Test check drawn pen borders and green links. No new mechanics.
 - DONE CR (Dec 22, David; v99): **Modebar toggle-off (CR #1):** Tapping Colour, Pen, or ABC while it is active toggles it off (returning to Digit/number mode). (Corner and Centre stay normal radio buttons.)
