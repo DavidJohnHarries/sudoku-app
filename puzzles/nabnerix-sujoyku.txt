@@ -1,0 +1,27 @@
+SUDOKU v1
+name Nabnerix
+author sujoyku
+# Author: sujoyku
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000K9V
+# Stars: 1 (LMD official); Rating: 96%; Solves: 243 (as of 25 Dec 2026)
+# Rules: Normal sudoku rules apply. Nabner lines: on a golden line there may not be consecutive or repeated digits. X-sums: clues outside the grid indicate the sum of the first X digits in the respective row or column where X is the first digit seen from the clue.
+difficulty 1
+rules Normal sudoku rules apply, i.e. each row, column and 3x3 region has to contain the digits from 1 to 9 once each. Nabner lines: the golden lines are Nabner lines, i.e. on such a line there may not be consecutive or repeated digits. Example: if a 5 lies on a Nabner line, that line may not contain another 5, nor a 4 or a 6. X-sums: an X-sum clue indicates the sum of the first X digits in the respective row or column, where X is the first digit seen from the clue.
+givens .................................................................................
+solution 634719528 795283416 281465793 452896137 169357284 873142659 347921865 518634972 926578341
+nabner r7c9 r8c8 r9c7
+nabner r3c1 r2c2 r1c3 r1c4
+nabner r9c3 r8c2 r7c1 r6c1
+nabner r1c7 r2c8 r3c9 r4c9
+nabner r5c2 r4c3 r3c4 r2c5
+nabner r8c5 r7c6 r6c7 r5c8
+nabner r5c4 r4c5 r3c6
+xsum left 3 10
+xsum right 3 19
+xsum left 7 14
+xsum right 7 22
+xsum top 3 12
+xsum bottom 3 35
+xsum top 7 19
+xsum bottom 7 20
+tip Start with the golden Nabner lines: no two digits anywhere on one line may be equal or next to each other in value, so a 4-cell line needs four digits spaced at least 2 apart, and the 9 and the 1 rule out a lot.

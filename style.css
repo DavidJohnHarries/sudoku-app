@@ -23,7 +23,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
    digit halo cuts every constraint line the same way. Thermo/whisper multiply still applies
    under the ink (bulbs stay grey; the halo is the ink stroke). */
 #grid .mn,#grid .cn,#grid .lets,#grid .val{visibility:hidden}
-#grid,#diag,#renbans,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#pen,#dots,#sums{position:absolute;inset:0}
+#grid,#diag,#renbans,#rsl,#zippers,#lockouts,#palindromes,#entropics,#nabners,#betweens,#arrows,#parity,#ink,#thermo,#whispers,#lines,#selsvg,#pen,#dots,#sums{position:absolute;inset:0}
 #diag,#renbans,#arrows,#rsl,#zippers,#lockouts,#palindromes,#entropics,#betweens,#parity,#thermo,#whispers{z-index:1}
 #betweens{width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 /* v77: the diagonal rule line sits with the other constraint layers, under #ink, multiplied. */
@@ -241,7 +241,7 @@ header{display:flex;align-items:center;gap:6px;height:50px}
 .arow .acb.off{opacity:.3;text-decoration:line-through}
 .arow.off{background:#f3f4f6}.arow.off .av{opacity:.35;text-decoration:line-through}
 /* German whispers (v20): thick translucent green line, multiplied under digits like thermos. */
-#whispers,#palindromes,#entropics{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+#whispers,#palindromes,#entropics,#nabners{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 .wrow .trng{letter-spacing:.06em}
 
 /* ===== v23: one selection / highlight system (colours from JS: applyContrast, ☰ → UI contrast) =====
@@ -567,9 +567,9 @@ body.upd-ready #pname{display:none}
 #pen{z-index:1}
 /* v99 CR4: green same-region link tool */
 .penpad .pgl{color:#16a34a}
-/* v99 CR6: ✓ Test border/link check flashes */
+/* v99 CR6: ✓ Test border/link check. v103 CR: thick line, solid hold then smooth fade, no flash (same 1.5 s total). */
 .penFx{animation:penFxA 1.5s ease forwards}
-@keyframes penFxA{0%{opacity:1}15%{opacity:.25}30%{opacity:1}45%{opacity:.25}60%{opacity:1}85%{opacity:1}100%{opacity:0}}
+@keyframes penFxA{0%,45%{opacity:1}100%{opacity:0}}
 /* v99 CR7: Pen-mode editing visual — coloured ring + glow around the grid, no cell tint */
 #gridWrap.pen-on{box-shadow:0 0 0 3px #0d9488,0 0 12px 3px rgba(13,148,136,.45);border-radius:1px}
 #info.pen-on #infoTxt{color:#0f766e;font-weight:600}

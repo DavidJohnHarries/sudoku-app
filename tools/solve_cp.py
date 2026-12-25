@@ -1,7 +1,7 @@
 # Count solutions (stops at 2) of a SUDOKU v1 killer/thermo/arrow/whisper/between/renban/diagonal/slow-thermo/kropki/zipper/palindrome/entropic/quadruple file with OR-Tools CP-SAT. Usage: python solve_cp.py file.txt
 import sys
 from ortools.sat.python import cp_model
-cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];lockouts=[];entropics=[];quads=[];xsums=[];sandwich=[];lks=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
+cages=[];renbans=[];oooflags=[];thermos=[];arrows=[];whispers=[];betweens=[];zippers=[];palindromes=[];lockouts=[];entropics=[];nabners=[];quads=[];xsums=[];sandwich=[];lks=[];dots=[];rsls=[];xv=[];odd=[];even=[];neg=False;antiknight=False;diagonal=False;xvNegX=False;xvNegV=False;giv=[0]*81;sol=None
 for l in open(sys.argv[1]).read().splitlines():
     t=l.split('#')[0].split()
     if not t:continue
@@ -45,6 +45,7 @@ for l in open(sys.argv[1]).read().splitlines():
     if t[0] in('rsl','regionsum','region-sum','region_sum'):rsls.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('zipper','zippers','zip'):zippers.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('quad','quadruple','quads'):quads.append(((int(t[1][1])-1)*9+int(t[1][3])-1,[int(d) for d in t[2:]]))
+    if t[0] in('nabner','nabners','nabner-line'):nabners.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('entropic','entropy','ent'):entropics.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('lockout','lockouts','lockout-line'):lockouts.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
     if t[0] in('palindrome','palindromes','pal'):palindromes.append([(int(x[1])-1)*9+int(x[3])-1 for x in t[1:]])
@@ -210,6 +211,12 @@ for pl in palindromes:
     n=len(pl)
     for d in range(n//2):
         m.Add(x[pl[d]]==x[pl[n-1-d]])
+# v103 Nabner lines: no two digits anywhere on the line are equal or consecutive.
+for nb in nabners:
+    for a in range(len(nb)):
+        for b in range(a+1,len(nb)):
+            d=m.NewIntVar(0,8,'')
+            m.AddAbsEquality(d,x[nb[a]]-x[nb[b]]);m.Add(d>=2)
 # v81 entropic lines: every three consecutive cells hold one low (1-3), one middle (4-6) and one high (7-9) digit.
 for el in entropics:
     g=[]
