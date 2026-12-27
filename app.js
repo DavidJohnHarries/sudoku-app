@@ -92,7 +92,7 @@ function edgeCellsFromKey(k){const m=/^([hv])-(\d)-(\d)$/.exec(k||'');if(!m)retu
 function normBorders(arr){const s=new Set();for(const x of arr||[]){const k=parseEdgeKey(x);if(k)s.add(k)}return [...s].sort()}
 function normPen(x){const b=new Set(),cx=new Set(),g=new Set();if(x&&typeof x==='object'){for(const e of x.b||[]){const k=parseEdgeKey(e);if(k)b.add(k)}for(const e of x.x||[]){const k=parseEdgeKey(e);if(k&&!b.has(k))cx.add(k)}for(const e of x.g||[]){const k=parseEdgeKey(e);if(k&&!b.has(k)&&!cx.has(k))g.add(k)}}return {b:[...b].sort(),x:[...cx].sort(),g:[...g].sort()}} // v99: g = green same-region links
 function normRegions(t){t=String(t||'').replace(/[\s|]/g,'');return t.length===81&&/^[1-9]+$/.test(t)?t:''}
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],circles:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],nabners:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],circles:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],nabners:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',whisperloop:false,loop:[],xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -193,6 +193,13 @@ function parsePuzzle(text){
    }else{let ok=true;for(const t of toks){const k=parseEdgeKey(t);if(!k){ok=false;break}p.borders.push(k)}if(!ok||!toks.length){errs.push('Line '+ln+': expected "border r1c1 r1c2" or "border h-0-0 ..."');continue}}
    p.borders=normBorders(p.borders)}
   else if(kw==='regions'){const t=normRegions(rest);if(t)p.regions=t;else errs.push('Line '+ln+': regions must be 81 digits 1–9')}
+  else if(kw==='whisperloop'||kw==='whisper-loop'||kw==='whisper_loop')p.whisperloop=true; // v106: Whisper Loop (a single non-orthogonally-touching loop with German whisper steps; circles count their box segment)
+  else if(kw==='loopedges'||kw==='loop-edges'||kw==='loop'){ // v106: the verified loop's edges ('loopedges r1c1 r1c2 r1c1 r2c1 ...' or 'loopedges v-0-0 h-0-0 ...'), used by ✓ Test on drawn Pen green links
+   const ks=[];let ok=true;
+   if(toks.length&&toks.every(t=>/^r[1-9]c[1-9]$/i.test(t))){if(toks.length%2)ok=false;for(let q=0;ok&&q<toks.length;q+=2){const k=edgeKeyFromCells(parseCell(toks[q]),parseCell(toks[q+1]));if(!k)ok=false;else ks.push(k)}}
+   else{for(const t of toks){const k=parseEdgeKey(t);if(!k){ok=false;break}ks.push(k)}}
+   if(!ok||!toks.length){errs.push('Line '+ln+': expected "loopedges r1c1 r1c2 ..." (pairs of cells sharing an edge) or "loopedges v-0-0 h-0-0 ..."');continue}
+   p.loop=[...new Set([...(p.loop||[]),...ks])].sort();p.whisperloop=true}
   else if(kw==='pen-b'||kw==='penb'||kw==='pen-x'||kw==='penx'||kw==='pen-g'||kw==='peng'){const dst=(kw==='pen-b'||kw==='penb')?'b':(kw==='pen-x'||kw==='penx')?'x':'g';for(const t of toks){const k=parseEdgeKey(t);if(k)p.pen[dst].push(k)}p.pen=normPen(p.pen)}
   else if(kw==='xv'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
    if(!(t==='x'||t==='v')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "xv x r1c1 r1c2" or "xv v r1c1 r1c2"`);continue}
@@ -452,6 +459,8 @@ function exportPuzzle(p,state){
  if(p.chaos)L.push('chaos');
  for(const k of normBorders(p.borders)){const cs=edgeCellsFromKey(k);if(cs)L.push('border '+RC(cs[0])+' '+RC(cs[1]))}
  if(normRegions(p.regions))L.push('regions '+normRegions(p.regions));
+ if(p.whisperloop)L.push('whisperloop');
+ if((p.loop||[]).length)L.push('loopedges '+normBorders(p.loop).map(k=>{const cs=edgeCellsFromKey(k);return RC(cs[0])+' '+RC(cs[1])}).join(' '));
  if(p.diagonal)L.push(p.diagonal==='both'?'diagonal':'diagonal '+p.diagonal);
  const odd=[],even=[];for(let i=0;i<81;i++){if((p.parity||[])[i]==='o')odd.push(RC(i));if((p.parity||[])[i]==='e')even.push(RC(i))}
  if(odd.length)L.push('odd '+odd.join(' '));if(even.length)L.push('even '+even.join(' '));
@@ -862,6 +871,7 @@ function rulesSentences(p){p=p||P;const S=[p.chaos?'Chaos Construction rules app
  if((p.lk||[]).length)S.push('Little killer: a number outside the grid is the sum of the digits along the diagonal its arrow points to. Digits may repeat along a diagonal if the other rules allow it.');
  if((p.sandwich||[]).length)S.push('Sandwich: a number outside the grid is the sum of the digits between the 1 and the 9 in that row or column.');
  if((p.xsums||[]).length)S.push('X-sums: a number outside the grid is the sum of the first X digits in that row or column, counted from the side nearest the clue, where X is the first digit seen from that side.');
+ if(p.whisperloop)S.push('Whisper Loop: draw a single loop of orthogonally connected cells that never touches itself orthogonally (diagonal touching is allowed); neighbouring digits along the loop differ by at least 5. Box borders divide the loop into segments, and the digit in each circle (all circles are on the loop) counts the cells in its segment.');
  if((p.nabners||[]).length)S.push('Nabner line: no two digits anywhere on a golden Nabner line may be equal or consecutive in value, even when they are not neighbours on the line.');
  if((p.entropics||[]).length)S.push('Any three consecutive cells along an orange entropic line contain one low digit (1–3), one middle digit (4–6) and one high digit (7–9).');
  const kd=p.kropki||[],hw=kd.some(d=>d.t==='w'),hb=kd.some(d=>d.t==='b');
@@ -1438,7 +1448,11 @@ function hasSolution(){return !!(P.sol&&P.sol.some(x=>x))}
 const mnDigits=i=>String(P.mn[i]||'').replace(/[^1-9]/g,''); // v88: centre letters are not candidates for Test
 function canTest(){return !editing&&hasSolution()&&([...sel].some(i=>!valAt(i)&&!(P.bl||[])[i]&&mnDigits(i))||testEdges().length>0)}
 // v99 CR6: user-drawn pen borders / green same-region links touching any selected cell, checked against the puzzle's solved region map.
-function testEdges(){const R=normRegions(P&&P.regions);if(!R||!sel.size)return [];
+function testEdges(){
+ // v106: Whisper Loop — drawn Pen green links touching a selected cell, checked against the verified loop edges.
+ const LP=P&&(P.loop||[]).length?normBorders(P.loop):null;
+ if(LP){if(!sel.size)return [];const out=[];for(const k of normPen(P.pen).g){const cs=edgeCellsFromKey(k);if(!cs)continue;if(!sel.has(cs[0])&&!sel.has(cs[1]))continue;out.push({k,t:'g',ok:LP.includes(k)})}return out}
+ const R=normRegions(P&&P.regions);if(!R||!sel.size)return [];
  const pn=normPen(P.pen),out=[];
  for(const [t,arr] of [['b',pn.b],['g',pn.g]])for(const k of arr){const cs=edgeCellsFromKey(k);if(!cs)continue;if(!sel.has(cs[0])&&!sel.has(cs[1]))continue;
   const same=R[cs[0]]===R[cs[1]];out.push({k,t,ok:t==='b'?!same:same})}
@@ -2327,7 +2341,7 @@ function displayName(p,all){
 function listRank(p){const s=statusOf(p);return s==='prog'?0:(s==='new'&&p.catalog)?1:s==='new'?2:3}
 function cmpList(a,b){const d=listRank(a)-listRank(b);return d||((b.updated||0)-(a.updated||0))}
 function renderList(){const ps=Object.values(DB).sort(cmpList);const cardErrs=[];
- $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}${diffHTML(p,'card')}</span><span class="s2">${[...((p.xsums||[]).length?[`${p.xsums.length} X-sum${p.xsums.length===1?'':'s'}`]:[]),...((p.sandwich||[]).length?[`${p.sandwich.length} sandwich clue${p.sandwich.length===1?'':'s'}`]:[]),...((p.lk||[]).length?[`${p.lk.length} little killer${p.lk.length===1?'':'s'}`]:[]),...[['cage',p.cages],['thermo',(p.thermos||[]).filter(t=>!t.slow)],['slow thermo',(p.thermos||[]).filter(t=>t.slow)],['arrow',p.arrows],['whisper',p.whispers],['between line',p.betweens],['renban',p.renbans],['region-sum line',rslGroupsOf(p.rsls)],['palindrome',p.palindromes],['lockout line',p.lockouts],['entropic line',p.entropics],['Nabner line',p.nabners],['quadruple',p.quads],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1||n==='X/V'?'':'s'}`),...(p.antiknight?['anti-knight']:[]),...(p.diagonal==='both'?['both diagonals']:p.diagonal?['diagonal']:[])].join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
+ $('#items').innerHTML=ps.map(p=>{try{const st=statusOf(p),title=displayName(p,ps);return `<div class="item${p.id===curId?' cur':''}" data-id="${p.id}"><button class="iopen" data-a="open"><span class="t">${esc(title)}</span><span class="s"><span class="chip ${st}">${STATUS_TXT[st]}</span> ⏱ ${fmtT(p.time)}${p.solved?'':` · ${progress(p)}% filled`}${diffHTML(p,'card')}</span><span class="s2">${[...((p.xsums||[]).length?[`${p.xsums.length} X-sum${p.xsums.length===1?'':'s'}`]:[]),...((p.sandwich||[]).length?[`${p.sandwich.length} sandwich clue${p.sandwich.length===1?'':'s'}`]:[]),...((p.lk||[]).length?[`${p.lk.length} little killer${p.lk.length===1?'':'s'}`]:[]),...[['cage',p.cages],['thermo',(p.thermos||[]).filter(t=>!t.slow)],['slow thermo',(p.thermos||[]).filter(t=>t.slow)],['arrow',p.arrows],['whisper',p.whispers],['between line',p.betweens],['renban',p.renbans],['region-sum line',rslGroupsOf(p.rsls)],['palindrome',p.palindromes],['lockout line',p.lockouts],['entropic line',p.entropics],['Nabner line',p.nabners],['quadruple',p.quads],['zipper',p.zippers],['dot',p.kropki],['X/V',p.xv],['odd/even',(p.parity||[]).filter(Boolean)]].filter(([,x])=>(x||[]).length).map(([n,x])=>`${(x||[]).length} ${n}${(x||[]).length===1||n==='X/V'?'':'s'}`),...(p.whisperloop?['Whisper loop']:[]),...((p.circles||[]).length&&!(p.arrows||[]).length?[`${p.circles.length} circle${p.circles.length===1?'':'s'}`]:[]),...(p.antiknight?['anti-knight']:[]),...(p.diagonal==='both'?['both diagonals']:p.diagonal?['diagonal']:[])].join(' · ')} · ${new Date(p.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button><button class="imore" data-a="more" aria-label="More for ${esc(title)}">⋯</button></div>`}catch(e){cardErrs.push((p&&p.name||'?')+': '+(e&&e.message||e));return ''}}).join('');
  if(cardErrs.length){CAT_STATUS.errs.push(...cardErrs.map(x=>'list: '+x));CAT_STATUS.state='err'}
  if(typeof renderCatStatus==='function')renderCatStatus()}
 $('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;
@@ -2594,7 +2608,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=105;
+const APP_V=106;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
@@ -2684,6 +2698,8 @@ async function _syncCatalog(){
    if((got.p.rules||'')!==(match.rules||'')){match.rules=got.p.rules||'';changed=true}
    if(got.p.tips&&JSON.stringify(got.p.tips)!==JSON.stringify(match.tips||[])){match.tips=got.p.tips.slice();match.tipReveal=1;changed=true}
    if(normRegions(got.p.regions)&&normRegions(match.regions)!==normRegions(got.p.regions)){match.regions=normRegions(got.p.regions);changed=true} // v99: solved region map for ✓ border checks follows the catalog
+   if(got.p.whisperloop&&!match.whisperloop){match.whisperloop=true;changed=true} // v106
+   if((got.p.loop||[]).length&&JSON.stringify(normBorders(match.loop))!==JSON.stringify(normBorders(got.p.loop))){match.loop=normBorders(got.p.loop);changed=true} // v106: verified loop edges for ✓ link checks follow the catalog
    if(changed){catSave();catRefreshViews()}
    return;
   }
