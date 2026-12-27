@@ -1737,7 +1737,8 @@ grid.addEventListener('pointermove',e=>{
  if(gp.lpTimer&&Math.hypot(e.clientX-gp.sx,e.clientY-gp.sy)>=LP_PX){clearTimeout(gp.lpTimer);gp.lpTimer=0}
  const i=cellAt(e.clientX,e.clientY);
  if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;if(gp.lpTimer){clearTimeout(gp.lpTimer);gp.lpTimer=0}tapSeq.cell=-1;dtCycle.cell=-1;
-   if(gp.defer&&!gp.deferredDrag){gp.deferredDrag=true;const st=gp.start; // v100: dragging out of the pressed cell starts a normal drag-select
+   if(gp.defer&&!gp.deferredDrag&&!gp.longPressed){gp.deferredDrag=true; // v105: after a press-and-hold switched Multi, dragging on keeps the held selection instead of starting a fresh drag-select
+    const st=gp.start; // v100: dragging out of the pressed cell starts a normal drag-select
     if(gp.already){const v=bigAt(st);if(v&&gp.preNum!==v){numSel=v}else{sel.clear();numSel=0}}
     else{if(!gp.add){sel=new Set();colHl=0}sel.add(st);if(!editing&&!gp.add)numSel=bigAt(st)||0}}}
   if(!sel.has(i)){sel.add(i);renderSel()}});
@@ -2593,7 +2594,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=104;
+const APP_V=105;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
