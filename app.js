@@ -1720,39 +1720,62 @@ function touchPenEdge(st,key){
  if(applyPenEdge(key,penTool,st.action))renderPen()}
 
 
-// v108: directional Pen sliding. A tap (no real movement) toggles the closest edge on release, as before.
-// Once the finger slides, only edges parallel to its recent movement are drawn/erased:
-//  • borders / crosses are drawn ALONG a cell edge: vertical borders v-* run vertically, horizontal borders h-* run horizontally
-//  • loop lines / green links run CENTRE TO CENTRE across an edge: v-* joins left–right neighbours (horizontal), h-* joins top–bottom neighbours (vertical)
-const PEN_DRAG_PX=7,PEN_LOOKBACK_PX=20,PEN_AXIS_RATIO=1.2,PEN_SLIDE_TOL=0.36;
+// v109: Pen sliding refined from David's iPhone feedback.
+//  • Every edge (border b, cross x, loop/link g) registers at ONE place: the middle of its border.
+//    A touch or a drag registers an edge only within PEN_HIT_R cells of that border midpoint. The segment between
+//    consecutive pointer positions is swept, so a fast swipe straight through a midpoint still catches it, while a
+//    right-angle loop turn through a cell centre (≈0.5 cells from the far midpoint) never marks the edge ahead.
+//  • Pressing on a border midpoint toggles that edge immediately (not on lift); lifting never toggles it again.
+//  • The drag axis is locked/switched only after moving ≥ PEN_AXIS_CELLS cells (and ≥ PEN_AXIS_MIN_PX px) from a trail
+//    anchor with one axis ≥ PEN_AXIS_RATIO× the other, so small jitter never flips it. Until an axis is locked, a drag
+//    adds no further edges.
+//  • borders / crosses are drawn ALONG a cell edge: axis 'v' → vertical borders v-*, axis 'h' → horizontal borders h-*.
+//  • loop lines / green links run CENTRE TO CENTRE across an edge: axis 'h' → v-* edges, axis 'v' → h-* edges.
+const PEN_HIT_R=0.28,PEN_AXIS_CELLS=0.6,PEN_AXIS_MIN_PX=22,PEN_AXIS_RATIO=1.5;
 function penGridPt(x,y){const r=grid.getBoundingClientRect();return [(x-r.left)/r.width*9,(y-r.top)/r.height*9,r.width/9]}
-function penEdgeDir(st,x,y){ // recent movement axis from a trail point ~PEN_LOOKBACK_PX back
- const t=st.trail;let ref=t[0];
- for(let k=t.length-1;k>=0;k--){ref=t[k];if(Math.hypot(x-t[k][0],y-t[k][1])>=PEN_LOOKBACK_PX)break}
+function penMidOf(key){const m=/^([hv])-(\d)-(\d)$/.exec(key);if(!m)return null;const r=+m[2],c=+m[3];return m[1]==='v'?[c+1,r+.5]:[c+.5,r+1]}
+const PEN_EDGES=(()=>{const a=[];for(let r=0;r<9;r++)for(let c=0;c<8;c++)a.push('v-'+r+'-'+c);for(let r=0;r<8;r++)for(let c=0;c<9;c++)a.push('h-'+r+'-'+c);return a})();
+function penMidHit(x,y){ // edge whose border midpoint is within PEN_HIT_R cells of the point (hit zones never overlap)
+ const [fx,fy]=penGridPt(x,y);let best='',bd=PEN_HIT_R;
+ for(const k of PEN_EDGES){const [mx,my]=penMidOf(k),d=Math.hypot(fx-mx,fy-my);if(d<=bd){bd=d;best=k}}
+ return best}
+function penEdgeAllowed(tool,dir,key){const loop=tool==='g',vert=key[0]==='v';
+ return loop?(dir==='h'?vert:!vert):(dir==='v'?vert:!vert)}
+function penSegHits(st,x0,y0,x1,y1,dir){ // aligned edges whose border midpoint lies within PEN_HIT_R of the segment, in travel order
+ const [ax,ay]=penGridPt(x0,y0),[bx,by]=penGridPt(x1,y1),dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy,hits=[];
+ for(const k of PEN_EDGES){if(!penEdgeAllowed(st.tool,dir,k))continue;
+  const [mx,my]=penMidOf(k);let t=L2?((mx-ax)*dx+(my-ay)*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+  if(Math.hypot(mx-(ax+t*dx),my-(ay+t*dy))<=PEN_HIT_R)hits.push([t,k])}
+ hits.sort((p,q)=>p[0]-q[0]);return hits.map(h=>h[1])}
+function penUpdateAxis(st,x,y){ // lock/switch the axis only on a clear move of ≥ threshold from the most recent far-enough trail point
+ const t=st.trail,thr=Math.max(PEN_AXIS_MIN_PX,PEN_AXIS_CELLS*st.cw);let ref=null;
+ for(let k=t.length-1;k>=0;k--){if(Math.hypot(x-t[k][0],y-t[k][1])>=thr){ref=t[k];break}}
+ if(!ref)return st.dir;
  const dx=x-ref[0],dy=y-ref[1];
- if(Math.hypot(dx,dy)<4)return st.dir;
  if(Math.abs(dx)>=Math.abs(dy)*PEN_AXIS_RATIO)return 'h';
  if(Math.abs(dy)>=Math.abs(dx)*PEN_AXIS_RATIO)return 'v';
  return st.dir}
-function penAlignedEdges(st,x0,y0,x1,y1,dir){
- const out=[],loopStyle=st.tool==='g';
- const [ax,ay]=penGridPt(x0,y0),[bx,by,cw]=penGridPt(x1,y1);
- const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/Math.max(2,cw*0.15)));
- const alongV=loopStyle?dir==='v':dir==='h'; // true → pick horizontal grid lines (h-* keys)
- for(let s=0;s<=n;s++){
-  const fx=ax+(bx-ax)*s/n,fy=ay+(by-ay)*s/n;
-  if(fx<-0.05||fx>9.05||fy<-0.05||fy>9.05)continue;
-  let key='';
-  if(alongV){const hy=Math.round(fy);if(hy>=1&&hy<=8&&Math.abs(fy-hy)<=PEN_SLIDE_TOL){const col=Math.max(0,Math.min(8,Math.floor(fx)));key='h-'+(hy-1)+'-'+col}}
-  else{const vx=Math.round(fx);if(vx>=1&&vx<=8&&Math.abs(fx-vx)<=PEN_SLIDE_TOL){const row=Math.max(0,Math.min(8,Math.floor(fy)));key='v-'+row+'-'+(vx-1)}}
-  if(key&&out[out.length-1]!==key)out.push(key)}
- if(loopStyle){ // cell-to-cell crossings: sliding through cell centres crosses the shared edge
-  const cross=[];
-  if(dir==='h'){const lo=Math.min(ax,bx),hi=Math.max(ax,bx);for(let vx=Math.floor(lo)+1;vx<=Math.ceil(hi)-1;vx++){if(vx<1||vx>8||bx===ax)continue;if((ax-vx)*(bx-vx)>0)continue;const fy=ay+(by-ay)*(vx-ax)/(bx-ax);const row=Math.max(0,Math.min(8,Math.floor(fy)));cross.push([Math.abs(vx-ax),'v-'+row+'-'+(vx-1)])}}
-  else{const lo=Math.min(ay,by),hi=Math.max(ay,by);for(let hy=Math.floor(lo)+1;hy<=Math.ceil(hi)-1;hy++){if(hy<1||hy>8||by===ay)continue;if((ay-hy)*(by-hy)>0)continue;const fx=ax+(bx-ax)*(hy-ay)/(by-ay);const col=Math.max(0,Math.min(8,Math.floor(fx)));cross.push([Math.abs(hy-ay),'h-'+(hy-1)+'-'+col])}}
-  cross.sort((p,q)=>p[0]-q[0]);
-  for(const [,k] of cross)if(!out.includes(k))out.push(k)}
- return out}
+const PEN_TURN_CELLS=0.34,PEN_TURN_MIN_PX=12;
+function penTurnCorner(st,x,y){ // index of the corner (farthest point along the locked axis, in the leg's travel direction) if the finger has since moved clearly perpendicular to it, else -1
+ const t=st.trail,a=Math.min(st.leg||0,t.length-1);
+ let sign=st.legSign||0;
+ if(!sign){let fd=0;for(let k=a;k<t.length;k++){const d=st.dir==='h'?t[k][0]-t[a][0]:t[k][1]-t[a][1];if(Math.abs(d)>fd){fd=Math.abs(d);sign=Math.sign(d)}}}
+ if(!sign)return -1;
+ let ci=a,cv=-Infinity;
+ for(let k=a;k<t.length;k++){const v=(st.dir==='h'?t[k][0]:t[k][1])*sign;if(v>=cv){cv=v;ci=k}}
+ const dx=x-t[ci][0],dy=y-t[ci][1],thr=Math.max(PEN_TURN_MIN_PX,PEN_TURN_CELLS*st.cw);
+ if(Math.hypot(dx,dy)<thr)return -1;
+ const along=st.dir==='h'?Math.abs(dx):Math.abs(dy),perp=st.dir==='h'?Math.abs(dy):Math.abs(dx);
+ return perp>=along*PEN_AXIS_RATIO?ci:-1}
+function penStrokeEnd(st){ // on lift: a short slide from a cell centre to the first border midpoint may end before the axis locks — settle the axis from the whole stroke and replay
+ if(st.dir||st.trail.length<2)return;
+ const [x,y]=st.trail[st.trail.length-1],dx=x-st.sx,dy=y-st.sy;
+ if(Math.hypot(dx,dy)<Math.max(PEN_TURN_MIN_PX,PEN_TURN_CELLS*st.cw))return;
+ let dir=null;
+ if(Math.abs(dx)>=Math.abs(dy)*PEN_AXIS_RATIO)dir='h';else if(Math.abs(dy)>=Math.abs(dx)*PEN_AXIS_RATIO)dir='v';
+ if(!dir)return;
+ st.dir=dir;let qx=st.sx,qy=st.sy;
+ for(const [tx,ty] of st.trail.slice(1)){for(const k of penSegHits(st,qx,qy,tx,ty,dir))penApplySlideEdge(st,k);qx=tx;qy=ty}}
 function penApplySlideEdge(st,key){
  if(!key||(P.borders||[]).includes(key))return;
  P.pen=normPen(P.pen);
@@ -1761,20 +1784,26 @@ function penApplySlideEdge(st,key){
  st.seen.add(key);
  if(applyPenEdge(key,st.tool,st.action))renderPen()}
 function penStrokeMove(st,x,y){
- if(!st.drag){
-  if(Math.hypot(x-st.sx,y-st.sy)<PEN_DRAG_PX){st.trail.push([x,y]);return}
-  st.drag=true;
-  const dir=penEdgeDir(st,x,y)||(Math.abs(x-st.sx)>=Math.abs(y-st.sy)?'h':'v');
-  st.dir=dir;
-  // replay from the press point so the first aligned edge (which sets draw vs erase) is included
-  let px=st.sx,py=st.sy;
-  for(const [tx,ty] of st.trail.slice(1)){for(const k of penAlignedEdges(st,px,py,tx,ty,dir))penApplySlideEdge(st,k);px=tx;py=ty}
-  for(const k of penAlignedEdges(st,px,py,x,y,dir))penApplySlideEdge(st,k);
-  st.lx=x;st.ly=y;st.trail.push([x,y]);return}
- const dir=penEdgeDir(st,x,y); if(dir){st.dir=dir;for(const k of penAlignedEdges(st,st.lx,st.ly,x,y,dir))penApplySlideEdge(st,k)}
- st.lx=x;st.ly=y;st.trail.push([x,y]);if(st.trail.length>40)st.trail.shift()}
+ const px=st.lx,py=st.ly;
+ st.trail.push([x,y]);/* keep every point so the replay from the press point stays exact */
+ const was=st.dir;st.dir=penUpdateAxis(st,x,y);
+ let corner=-1;
+ if(was&&st.dir===was){corner=penTurnCorner(st,x,y);if(corner>=0)st.dir=was==='h'?'v':'h'} // v109: a turn is recognised from the corner point, sooner than the lookback threshold
+ if(st.dir){
+  if(!was){ // axis just locked: replay from the press point so earlier aligned midpoints (which set draw vs erase) are included
+   let qx=st.sx,qy=st.sy;
+   for(const [tx,ty] of st.trail.slice(1)){for(const k of penSegHits(st,qx,qy,tx,ty,st.dir))penApplySlideEdge(st,k);qx=tx;qy=ty}
+  }else if(was!==st.dir){ // v109: genuine turn — re-sweep back to the trail anchor with the new axis, so a midpoint passed just before the axis switched is not missed
+   let a=corner;
+   if(a<0){const thr=Math.max(PEN_AXIS_MIN_PX,PEN_AXIS_CELLS*st.cw);a=0;
+   for(let k=st.trail.length-2;k>=0;k--){a=k;if(Math.hypot(x-st.trail[k][0],y-st.trail[k][1])>=thr)break}}
+   for(let k=a;k<st.trail.length-1;k++){const [x0,y0]=st.trail[k],[x1,y1]=st.trail[k+1];for(const key of penSegHits(st,x0,y0,x1,y1,st.dir))penApplySlideEdge(st,key)}
+  }else for(const k of penSegHits(st,px,py,x,y,st.dir))penApplySlideEdge(st,k)}
+ if(was&&st.dir&&was!==st.dir){st.leg=corner>=0?corner:Math.max(0,st.trail.length-2);st.legSign=0} // new leg starts at the corner
+ st.lx=x;st.ly=y}
 grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDefault();const ed=edgeAt(e.clientX,e.clientY);if(ed)cycleDot(ed[0],ed[1]);return}
- if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set(),tool:['b','x','g'].includes(penTool)?penTool:'b',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,trail:[[e.clientX,e.clientY]],dir:null,drag:false,tapKey:penEdgeAt(e.clientX,e.clientY,null)}; // v108: nothing is drawn until release (tap) or until the finger slides (directional drag)
+ if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set(),tool:['b','x','g'].includes(penTool)?penTool:'b',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,trail:[[e.clientX,e.clientY]],dir:null,leg:0,legSign:0,cw:penGridPt(e.clientX,e.clientY)[2]}; // v109: a press on a border midpoint toggles that edge immediately
+   {const k0=penMidHit(e.clientX,e.clientY);if(k0)penApplySlideEdge(penStroke,k0)}
   try{grid.setPointerCapture(e.pointerId)}catch(_){}
   return}
  const i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();
@@ -1822,7 +1851,8 @@ grid.addEventListener('pointermove',e=>{
   if(!sel.has(i)){sel.add(i);renderSel()}});
 function endGP(e){
  if(penStroke&&(!e||e.pointerId==null||e.pointerId===penStroke.id)){const st=penStroke;penStroke=null;
-  if(!st.drag&&st.tapKey)touchPenEdge(st,st.tapKey); // v108: a tap toggles the closest edge on release
+  // v109: the edge was already toggled on press (or while sliding); lifting never toggles again
+  penStrokeEnd(st);
   const after=snap();if(after!==st.before){undoS.push(st.before);if(undoS.length>500)undoS.shift();redoS=[];save()}render();return}
  if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
  if(g.lpTimer){clearTimeout(g.lpTimer);g.lpTimer=0}
@@ -2674,7 +2704,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=108;
+const APP_V=109;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
