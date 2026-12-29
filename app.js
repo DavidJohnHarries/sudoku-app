@@ -199,7 +199,7 @@ function parsePuzzle(text){
    if(toks.length&&toks.every(t=>/^r[1-9]c[1-9]$/i.test(t))){if(toks.length%2)ok=false;for(let q=0;ok&&q<toks.length;q+=2){const k=edgeKeyFromCells(parseCell(toks[q]),parseCell(toks[q+1]));if(!k)ok=false;else ks.push(k)}}
    else{for(const t of toks){const k=parseEdgeKey(t);if(!k){ok=false;break}ks.push(k)}}
    if(!ok||!toks.length){errs.push('Line '+ln+': expected "loopedges r1c1 r1c2 ..." (pairs of cells sharing an edge) or "loopedges v-0-0 h-0-0 ..."');continue}
-   p.loop=[...new Set([...(p.loop||[]),...ks])].sort();p.whisperloop=true}
+   p.loop=[...new Set([...(p.loop||[]),...ks])].sort()} // v107: loopedges alone no longer implies the Whisper Loop rules (e.g. Polarity Loop)
   else if(kw==='pen-b'||kw==='penb'||kw==='pen-x'||kw==='penx'||kw==='pen-g'||kw==='peng'){const dst=(kw==='pen-b'||kw==='penb')?'b':(kw==='pen-x'||kw==='penx')?'x':'g';for(const t of toks){const k=parseEdgeKey(t);if(k)p.pen[dst].push(k)}p.pen=normPen(p.pen)}
   else if(kw==='xv'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
    if(!(t==='x'||t==='v')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "xv x r1c1 r1c2" or "xv v r1c1 r1c2"`);continue}
@@ -992,6 +992,9 @@ function renderLines(){
  let q='';for(let k=1;k<9;k++){const thick=!P.chaos&&k%3===0,w=thick?5:1.5,c=thick?'#111827':'#9ca3af';q+='<path d="M'+(k*S)+' 0V900M0 '+(k*S)+'H900" stroke="'+c+'" stroke-width="'+w+'"/>'}
  q+='<rect x="2.5" y="2.5" width="895" height="895" fill="none" stroke="#111827" stroke-width="5"/>';
  const gl=$('#gridlines');if(gl)gl.innerHTML=q}
+// v107: loop puzzles (Whisper Loop, Polarity Loop, any puzzle with verified loop edges) draw Pen green links centre to centre.
+const isLoopPuzzle=p=>{p=p||P;return !!(p&&(p.whisperloop||(p.loop||[]).length))};
+function loopSegD(k){const cs=edgeCellsFromKey(k);if(!cs)return '';const [a,b]=cs;return 'M'+(COL(a)*100+50)+' '+(ROW(a)*100+50)+'L'+(COL(b)*100+50)+' '+(ROW(b)*100+50)}
 // v98: user-drawn Pen borders + given Chaos Construction borders + red edge crosses in #pen (above #gridlines, below #ink and #dots)
 function renderPen(){const el=$('#pen');if(!el)return;const pn=normPen(P.pen),bd=normBorders(P.borders);let g='';
  const drawBorder=k=>{const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)return;const r=+m[2],c=+m[3];
@@ -999,7 +1002,9 @@ function renderPen(){const el=$('#pen');if(!el)return;const pn=normPen(P.pen),bd
   g+='<path d="'+d+'" fill="none" stroke="#111827" stroke-width="7" stroke-linecap="round"/>'};
  for(const k of bd)drawBorder(k);
  for(const k of pn.b)if(!bd.includes(k))drawBorder(k);
+ const loopP=isLoopPuzzle(); // v107: loop puzzles draw green links as a continuous centre-to-centre loop line
  for(const k of pn.g){const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)continue;const r=+m[2],c=+m[3]; // v99 CR4: short green link across the edge (same region)
+  if(loopP){const d=loopSegD(k);g+='<path class="penG penLoop" d="'+d+'" fill="none" stroke="#16a34a" stroke-opacity="0.8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>';continue}
   const mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,L=14;
   const d=m[1]==='h'?('M'+mx+' '+(my-L)+'V'+(my+L)):('M'+(mx-L)+' '+my+'H'+(mx+L));
   g+='<path d="'+d+'" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="9" stroke-linecap="round"/><path class="penG" d="'+d+'" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/>'}
@@ -1389,6 +1394,8 @@ function renderControls(){
  if($('#bPenBorder')){$('#bPenBorder').classList.toggle('on',penTool==='b');$('#bPenBorder').setAttribute('aria-pressed',penTool==='b'?'true':'false')}
  if($('#bPenCross')){$('#bPenCross').classList.toggle('on',penTool==='x');$('#bPenCross').setAttribute('aria-pressed',penTool==='x'?'true':'false')}
  if($('#bPenLink')){$('#bPenLink').classList.toggle('on',penTool==='g');$('#bPenLink').setAttribute('aria-pressed',penTool==='g'?'true':'false')}
+ // v107: on loop puzzles the green-link tool draws the loop line
+ {const lb=$('#bPenLink');if(lb){const lp=isLoopPuzzle(P),t=lp?'Loop line':'Green same-region link';if(lb.getAttribute('aria-label')!==t){lb.setAttribute('aria-label',t);lb.setAttribute('title',t);const pl=lb.querySelector('.plab');if(pl)pl.innerHTML=lp?'Loop <span class="pgl">━</span>':'Link <span class="pgl">━</span>'}}}
  const pn=normPen(P&&P.pen);if($('#bPenClear'))$('#bPenClear').disabled=!(pn.b.length||pn.x.length||pn.g.length);
  // v99 CR7: Pen mode gets a distinct editing frame around the grid and a status-line cue
  {const gw=$('#gridWrap');if(gw)gw.classList.toggle('pen-on',inPen&&!editing);const inf=$('#info');if(inf)inf.classList.toggle('pen-on',inPen&&!editing)}
@@ -1462,6 +1469,7 @@ function edgePathD(k){const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)return '';const
 function renderPenFx(){const el=$('#pen');if(!el||!penFx.length)return;let g='';
  for(const e of penFx){const col=e.ok?'#16a34a':'#dc2626';
   if(e.t==='b')g+='<path class="penFx" d="'+edgePathD(e.k)+'" fill="none" stroke="'+col+'" stroke-width="20" stroke-linecap="round"/>';
+  else if(isLoopPuzzle()){g+='<path class="penFx penLoopFx" d="'+loopSegD(e.k)+'" fill="none" stroke="'+col+'" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>'} // v107: centre-to-centre feedback covering the drawn loop line
   else{const m=/^([hv])-(\d)-(\d)$/.exec(e.k),r=+m[2],c=+m[3],mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,L=15;
    const d=m[1]==='h'?('M'+mx+' '+(my-L)+'V'+(my+L)):('M'+(mx-L)+' '+my+'H'+(mx+L));
    g+='<path class="penFx" d="'+d+'" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/><path class="penFx" d="'+d+'" fill="none" stroke="'+col+'" stroke-width="18" stroke-linecap="round"/>'}}
@@ -2608,7 +2616,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=106;
+const APP_V=107;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
