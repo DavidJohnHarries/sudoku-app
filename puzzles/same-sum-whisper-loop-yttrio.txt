@@ -1,0 +1,20 @@
+SUDOKU v1
+name Same Sum Whisper Loop
+author yttrio
+# Author: yttrio
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000PM5
+# Source: https://sudokupad.app/yttrio/same-sum-whisper-loop
+# Stars: 2 (LMD official); Rating: 98%; Solves: 222 (as of 29 Dec 2026)
+# Verified unique (digits and loop) with CP-SAT: /workspace/v108/verify_loop.py samesum
+difficulty 2
+rules Normal sudoku rules apply. Draw a single loop through orthogonally connected cells. The loop never touches itself, not even diagonally: two loop cells that sit side by side are joined by the loop, and two loop cells that meet only at a corner are joined through a shared corner cell. Neighbouring digits along the loop differ by at least 5. Every cell of every cage is on the loop. The cages have no totals given, but the digits in each cage add up to the same total, which you have to work out. Digits may repeat within a cage.
+givens ......... ......... ......... ......... ......... ......... ......... ......... ....4....
+solution 573284916 281569374 946173528 357618492 812495637 694732851 128356749 465927183 739841265
+cage r7c2 r7c3 r7c4
+cage r3c8 r4c8 r4c9
+cage r6c9 r7c9 r8c9
+cage r3c3 r3c4 r4c4
+cage r1c6 r2c6
+cagerepeat
+loopedges r1c6 r1c7 r1c6 r2c6 r1c7 r1c8 r1c8 r2c8 r2c1 r2c2 r2c1 r3c1 r2c2 r2c3 r2c3 r3c3 r2c6 r3c6 r2c8 r3c8 r3c1 r4c1 r3c3 r3c4 r3c4 r4c4 r3c6 r4c6 r3c8 r4c8 r4c1 r5c1 r4c4 r4c5 r4c5 r4c6 r4c8 r4c9 r4c9 r5c9 r5c1 r5c2 r5c2 r6c2 r5c9 r6c9 r6c2 r7c2 r6c9 r7c9 r7c2 r7c3 r7c3 r7c4 r7c4 r8c4 r7c9 r8c9 r8c4 r8c5 r8c5 r8c6 r8c6 r8c7 r8c7 r8c8 r8c8 r8c9
+tip Start with the two-cell cage on r1c6 and r2c6. Both of its cells are on the loop, so the loop joins them, and neighbouring digits on the loop differ by at least 5. Every cage has the same total, so whatever r1c6 and r2c6 add up to is also the total of each three-cell cage.

@@ -193,6 +193,7 @@ function parsePuzzle(text){
    }else{let ok=true;for(const t of toks){const k=parseEdgeKey(t);if(!k){ok=false;break}p.borders.push(k)}if(!ok||!toks.length){errs.push('Line '+ln+': expected "border r1c1 r1c2" or "border h-0-0 ..."');continue}}
    p.borders=normBorders(p.borders)}
   else if(kw==='regions'){const t=normRegions(rest);if(t)p.regions=t;else errs.push('Line '+ln+': regions must be 81 digits 1–9')}
+  else if(kw==='cagerepeat')p.cagerepeat=true; // v108: digits may repeat within a cage if normal sudoku rules allow it
   else if(kw==='whisperloop'||kw==='whisper-loop'||kw==='whisper_loop')p.whisperloop=true; // v106: Whisper Loop (a single non-orthogonally-touching loop with German whisper steps; circles count their box segment)
   else if(kw==='loopedges'||kw==='loop-edges'||kw==='loop'){ // v106: the verified loop's edges ('loopedges r1c1 r1c2 r1c1 r2c1 ...' or 'loopedges v-0-0 h-0-0 ...'), used by ✓ Test on drawn Pen green links
    const ks=[];let ok=true;
@@ -459,6 +460,7 @@ function exportPuzzle(p,state){
  if(p.chaos)L.push('chaos');
  for(const k of normBorders(p.borders)){const cs=edgeCellsFromKey(k);if(cs)L.push('border '+RC(cs[0])+' '+RC(cs[1]))}
  if(normRegions(p.regions))L.push('regions '+normRegions(p.regions));
+ if(p.cagerepeat)L.push('cagerepeat');
  if(p.whisperloop)L.push('whisperloop');
  if((p.loop||[]).length)L.push('loopedges '+normBorders(p.loop).map(k=>{const cs=edgeCellsFromKey(k);return RC(cs[0])+' '+RC(cs[1])}).join(' '));
  if(p.diagonal)L.push(p.diagonal==='both'?'diagonal':'diagonal '+p.diagonal);
@@ -602,7 +604,7 @@ const ROW=i=>Math.floor(i/9),COL=i=>i%9,BOX=i=>Math.floor(ROW(i)/3)*3+Math.floor
 const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push([...Array(9)].map((_,j)=>k*9+j));HOUSES.push([...Array(9)].map((_,j)=>j*9+k));HOUSES.push([...Array(9)].map((_,j)=>(Math.floor(k/3)*3+Math.floor(j/3))*9+(k%3)*3+j%3))}
 let nabnersOf=[];let cagesOf=[],thermosOf=[],arrowsOf=[],whispersOf=[],renbansOf=[],rslsOf=[],zippersOf=[],palindromesOf=[],betweensOf=[],entropicsOf=[];function indexCages(){nabnersOf=Array.from({length:81},()=>[]);(P.nabners||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!nabnersOf[i].includes(k))nabnersOf[i].push(k)}));entropicsOf=Array.from({length:81},()=>[]);(P.entropics||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!entropicsOf[i].includes(k))entropicsOf[i].push(k)}));betweensOf=Array.from({length:81},()=>[]);(P.betweens||[]).forEach((b,k)=>b.cells.forEach(i=>{if(!betweensOf[i].includes(k))betweensOf[i].push(k)}));renbansOf=Array.from({length:81},()=>[]);(P.renbans||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!renbansOf[i].includes(k))renbansOf[i].push(k)}));rslsOf=Array.from({length:81},()=>[]);(P.rsls||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!rslsOf[i].includes(k))rslsOf[i].push(k)}));rebuildRslLines();zippersOf=Array.from({length:81},()=>[]);(P.zippers||[]).forEach((z,k)=>z.cells.forEach(i=>{if(!zippersOf[i].includes(k))zippersOf[i].push(k)}));palindromesOf=Array.from({length:81},()=>[]);(P.palindromes||[]).forEach((pl,k)=>pl.cells.forEach(i=>{if(!palindromesOf[i].includes(k))palindromesOf[i].push(k)}));whispersOf=Array.from({length:81},()=>[]);(P.whispers||[]).forEach((w,k)=>w.cells.forEach(i=>{if(!whispersOf[i].includes(k))whispersOf[i].push(k)}));cagesOf=Array.from({length:81},()=>[]);thermosOf=Array.from({length:81},()=>[]);arrowsOf=Array.from({length:81},()=>[]);(P.arrows||[]).forEach((a,k)=>arrowAllCells(a).forEach(i=>{if(!arrowsOf[i].includes(k))arrowsOf[i].push(k)}));P.cages.forEach((c,k)=>c.cells.forEach(i=>cagesOf[i].push(k)));(P.thermos||[]).forEach((t,k)=>t.cells.forEach(i=>{if(!thermosOf[i].includes(k))thermosOf[i].push(k)}))}
 const activeHouses=()=>P&&P.chaos?HOUSES.filter((_,idx)=>idx%3!==2):HOUSES;
-function peers(i){const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||(!(P&&P.chaos)&&BOX(j)===BOX(i))))s.add(j);for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);for(const k of thermosOf[i]||[])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);for(const k of renbansOf[i]||[])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);for(const j of diagPeers(i))s.add(j);return s}
+function peers(i){const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||(!(P&&P.chaos)&&BOX(j)===BOX(i))))s.add(j);if(!P.cagerepeat)for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);for(const k of thermosOf[i]||[])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);for(const k of renbansOf[i]||[])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);for(const j of diagPeers(i))s.add(j);return s}
 const valAt=i=>P.givens[i]||P.v[i];
 
 // ---------- UI state ----------
@@ -856,7 +858,7 @@ function renderBadges(){const el=$('#gBadges');if(!el)return;const act=activeRul
 function bylineOf(p){if(!p)return '';if(p.author)return 'by '+p.author;if(p.generated)return 'Generated';return ''}
 // v79: plain-English rules, one sentence per mechanic present, in the order used by the Help.
 function rulesSentences(p){p=p||P;const S=[p.chaos?'Chaos Construction rules apply. Divide the grid into nine orthogonally connected 9-cell regions, and place the digits 1–9 once in every row, column and region.':'Normal sudoku rules apply. (Place the digits 1–9, once each, in every row, column and 3×3 box.)'];
- const cg=p.cages||[];if(cg.length){const withSum=cg.filter(c=>c.sum!=null).length;S.push(withSum===0?'Digits in a cage do not repeat.':withSum===cg.length?"Digits in a cage do not repeat and sum to the number in the cage's top-left corner.":"Digits in a cage do not repeat and sum to the number in the cage's top-left corner (if given).")}
+ const cg=p.cages||[];if(cg.length&&p.cagerepeat)S.push('Digits may repeat within a cage if the other rules allow it.');else if(cg.length){const withSum=cg.filter(c=>c.sum!=null).length;S.push(withSum===0?'Digits in a cage do not repeat.':withSum===cg.length?"Digits in a cage do not repeat and sum to the number in the cage's top-left corner.":"Digits in a cage do not repeat and sum to the number in the cage's top-left corner (if given).")}
  const th=p.thermos||[];if(th.some(t=>!t.slow))S.push('Digits along a thermometer strictly increase from the bulb end.');
  if(th.some(t=>t.slow))S.push("Digits along a slow thermometer (drawn with a dashed stripe) never decrease from the bulb end; a digit may repeat only in cells that don't share a row, column or box.");
  const ar=p.arrows||[];if(ar.length){let t="Digits along an arrow sum to the digit in that arrow's circle.";const mb=Math.max(...ar.map(a=>a.b||1));if(mb>1)t+=` A circle that covers ${mb===2?'two cells':'two or three cells'} is read as a ${mb===2?'two':'multi'}-digit number, left to right or top to bottom.`;if(ar.some(a=>(a.forks||[]).length))t+=' Each shaft of a forked arrow sums to the circle on its own.';S.push(t)}
@@ -906,7 +908,7 @@ function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();
  (P.kropki||[]).forEach((d,k)=>{const x=valAt(d.a),y=valAt(d.b);if(x&&y&&!dotOK(d.t,x,y)){dotBad.add(k);bad.add(d.a);bad.add(d.b)}});
  if(P.kropkiNeg)for(let i=0;i<81;i++)for(const j of [COL(i)<8?i+1:-1,i<72?i+9:-1]){if(j<0||dotAt(P,i,j)>=0)continue;const x=valAt(i),y=valAt(j);if(x&&y&&dotAny(x,y)){bad.add(i);bad.add(j);negBad.push([i,j])}}
  (P.thermos||[]).forEach((t,k)=>{if(thermoConflicts(t,bad))thermoBad.add(k)});
- const units=activeHouses().concat(P.cages.map(c=>c.cells));
+ const units=activeHouses().concat(P.cagerepeat?[]:P.cages.map(c=>c.cells));
  for(const u of units){const m={};for(const i of u){const v=valAt(i);if(v)(m[v]=m[v]||[]).push(i)}for(const k in m)if(m[k].length>1)m[k].forEach(i=>bad.add(i))}
  P.cages.forEach((c,k)=>{let s=0,f=0;for(const i of c.cells){const v=valAt(i);if(v){s+=v;f++}}if(c.sum!=null&&(s>c.sum||(f===c.cells.length&&s!==c.sum)))cageBad.add(k)})
  xvBad=new Set();xvNegBad=[];
@@ -1291,7 +1293,7 @@ function syncNumSel(){
 function blockedCells(){const s=new Set();if(!numSel)return s;
  for(let i=0;i<81;i++)if(bigAt(i)===numSel){
   for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||(!P.chaos&&BOX(j)===BOX(i))))s.add(j);
-  for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);
+  if(!P.cagerepeat)for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);
   for(const k of thermosOf[i])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);
   for(const k of renbansOf[i])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);
   for(const j of diagPeers(i))s.add(j)}
@@ -1346,7 +1348,7 @@ function renderSel(){
  pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!sel.size);
  if(editing){if(etab==='thermo')renderThermos();if(etab==='arrow')renderArrows();if(etab==='whisper')renderWhispers();if(etab==='between')renderBetweens();if(etab==='renban')renderRenbans();if(etab==='rsl')renderRsl();if(etab==='zipper')renderZippers();if(etab==='palindrome')renderPalindromes();renderLockouts();if(etab==='entropic')renderEntropics();renderNabners();$('#infoTxt').textContent=etab==='info'?'Author and rules text for the rules card':etab==='kropki'?`${(P.kropki||[]).length} dot${(P.kropki||[]).length===1?'':'s'} · ${(P.xv||[]).length} X/V — tap an edge to cycle`:etab==='parity'?'Tap a cell to cycle: none → odd (circle) → even (square)':etab==='thermo'?(sel.size?(editLine>=0?`Editing thermo: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} · bulb ${RC([...sel][0])}`):'Drag from the bulb to the tip'):etab==='renban'?(sel.size?(editLine>=0?`Editing renban: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the renban line'):etab==='between'?(sel.size?(editLine>=0?`Editing between line: ${sel.size} cells — tap cells to extend`:sel.size<3?`Circle ${RC([...sel][0])} — now the line, ending on the other circle`:`Circles ${RC([...sel][0])} and ${RC([...sel].pop())} · ${sel.size-2} between`):'Drag from one circle along the line to the other'):etab==='whisper'?(sel.size?(editLine>=0?`Editing whisper: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the whisper line'):etab==='arrow'?(sel.size?(editLine>=0?`Editing arrow: ${sel.size} cells — tap cells to extend`:sel.size<=arrowB?`Circle ${[...sel].map(RC).join(' ')} — now the shaft`:`Circle ${RC([...sel][0])} · shaft ${sel.size-arrowB}`):'Tap the circle, then the shaft'):etab==='rsl'?(sel.size?(editLine>=0?`Editing region-sum line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the region-sum line'):etab==='zipper'?(sel.size?(editLine>=0?`Editing zipper line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the zipper line'):etab==='quad'?(sel.size===4?(editLine>=0?`Editing quadruple at ${RC([...sel][0])}`:`New quadruple at ${RC([...sel][0])} — type 1–4 digits`):'Tap the top-left cell of the four around the circle'):etab==='entropic'?(sel.size?(editLine>=0?`Editing entropic line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the entropic line'):etab==='palindrome'?(sel.size?(editLine>=0?`Editing palindrome: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the palindrome line'):sel.size?`${sel.size} cell${sel.size>1?'s':''} selected`:'Drag across cells to make a cage';$('#bCalc').classList.add('hidden');$('#bTest').disabled=true;return}
  $('#bCalc').classList.toggle('hidden',!FEATURES.calculator);
- $('#infoTxt').textContent=mode==='p'?'Pen mode · draw borders, crosses or links':selInfoText(); // v99 CR7
+ $('#infoTxt').textContent=mode==='p'?(isLoopPuzzle()?'Pen mode · draw borders, crosses or loop':'Pen mode · draw borders, crosses or links'):selInfoText(); // v99 CR7, v108 loop wording // v99 CR7
  {const T=calcTarget();$('#bCalc').disabled=!T;$('#bCalc').textContent=SIGMA_LABEL[T?(thermoRslPair(T)?'rsl':T.type):'']||'Σ'}
  $('#bTest').disabled=!canTest();
  fitInfo();
@@ -1426,7 +1428,7 @@ function cageWarnings(){const w=[];let caged=0,total=0;
  P.cages.forEach(c=>{if(c.sum!=null)total+=c.sum;const n=c.cells.length,a=RC(c.cells[0]);
   if(!contiguous(c.cells))w.push(`Cage${c.sum!=null?' '+c.sum:''} at ${a} isn't joined up`);
   if(n>9)w.push(`Cage at ${a} has ${n} cells (max 9)`);else if(c.sum!=null&&(c.sum<minSum(n)||c.sum>maxSum(n)))w.push(`Cage at ${a}: ${n} cells can't make ${c.sum} (range ${minSum(n)}–${maxSum(n)})`);
-  const gv=c.cells.map(i=>P.givens[i]).filter(Boolean);if(new Set(gv).size<gv.length)w.push(`Cage${c.sum!=null?' '+c.sum:''} at ${a} repeats a given`)});
+  const gv=c.cells.map(i=>P.givens[i]).filter(Boolean);if(!P.cagerepeat&&new Set(gv).size<gv.length)w.push(`Cage${c.sum!=null?' '+c.sum:''} at ${a} repeats a given`)});
  if(caged===81&&!over.length&&total!==405)w.push(`Cage sums total ${total}, should be 405`);
  (P.kropki||[]).forEach(d=>{const x=P.givens[d.a],y=P.givens[d.b];if(x&&y&&!dotOK(d.t,x,y))w.push(`${d.t==='w'?'White':'Black'} dot ${RC(d.a)}–${RC(d.b)} doesn't fit the givens`)});
  (P.thermos||[]).forEach(t=>{const why=thermoProblem(t.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
@@ -1493,7 +1495,7 @@ function runTest(){
  if(E.length){penFx=E;renderPen();
   const nb=E.filter(e=>e.t==='b'),ng=E.filter(e=>e.t==='g'),wb=nb.filter(e=>!e.ok).length,wg=ng.filter(e=>!e.ok).length;
   const part=(n,w,one,many)=>n?(w?`${w} of ${n} ${n===1?one:many} wrong`:`All ${n} ${n===1?one:many} right`):'';
-  const bm=[part(nb.length,wb,'border','borders'),part(ng.length,wg,'link','links')].filter(Boolean).join(', ');
+  const bm=[part(nb.length,wb,'border','borders'),part(ng.length,wg,isLoopPuzzle()?'loop segment':'link',isLoopPuzzle()?'loop segments':'links')].filter(Boolean).join(', ');
   if(cs.length)msg+=' · '+bm;else{msg=bm;toast(bm)}}
  $('#infoTxt').textContent=msg;fitInfo();
  testT=setTimeout(()=>{const keep=$('#infoTxt').textContent===msg;clearTestFx();if(keep)renderSel()},1500);
@@ -1717,10 +1719,64 @@ function touchPenEdge(st,key){
  if(!st.action){const cur=P.pen[['b','x','g'].includes(penTool)?penTool:'b'];st.action=cur.includes(key)?'erase':'draw'}
  if(applyPenEdge(key,penTool,st.action))renderPen()}
 
+
+// v108: directional Pen sliding. A tap (no real movement) toggles the closest edge on release, as before.
+// Once the finger slides, only edges parallel to its recent movement are drawn/erased:
+//  • borders / crosses are drawn ALONG a cell edge: vertical borders v-* run vertically, horizontal borders h-* run horizontally
+//  • loop lines / green links run CENTRE TO CENTRE across an edge: v-* joins left–right neighbours (horizontal), h-* joins top–bottom neighbours (vertical)
+const PEN_DRAG_PX=7,PEN_LOOKBACK_PX=20,PEN_AXIS_RATIO=1.2,PEN_SLIDE_TOL=0.36;
+function penGridPt(x,y){const r=grid.getBoundingClientRect();return [(x-r.left)/r.width*9,(y-r.top)/r.height*9,r.width/9]}
+function penEdgeDir(st,x,y){ // recent movement axis from a trail point ~PEN_LOOKBACK_PX back
+ const t=st.trail;let ref=t[0];
+ for(let k=t.length-1;k>=0;k--){ref=t[k];if(Math.hypot(x-t[k][0],y-t[k][1])>=PEN_LOOKBACK_PX)break}
+ const dx=x-ref[0],dy=y-ref[1];
+ if(Math.hypot(dx,dy)<4)return st.dir;
+ if(Math.abs(dx)>=Math.abs(dy)*PEN_AXIS_RATIO)return 'h';
+ if(Math.abs(dy)>=Math.abs(dx)*PEN_AXIS_RATIO)return 'v';
+ return st.dir}
+function penAlignedEdges(st,x0,y0,x1,y1,dir){
+ const out=[],loopStyle=st.tool==='g';
+ const [ax,ay]=penGridPt(x0,y0),[bx,by,cw]=penGridPt(x1,y1);
+ const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/Math.max(2,cw*0.15)));
+ const alongV=loopStyle?dir==='v':dir==='h'; // true → pick horizontal grid lines (h-* keys)
+ for(let s=0;s<=n;s++){
+  const fx=ax+(bx-ax)*s/n,fy=ay+(by-ay)*s/n;
+  if(fx<-0.05||fx>9.05||fy<-0.05||fy>9.05)continue;
+  let key='';
+  if(alongV){const hy=Math.round(fy);if(hy>=1&&hy<=8&&Math.abs(fy-hy)<=PEN_SLIDE_TOL){const col=Math.max(0,Math.min(8,Math.floor(fx)));key='h-'+(hy-1)+'-'+col}}
+  else{const vx=Math.round(fx);if(vx>=1&&vx<=8&&Math.abs(fx-vx)<=PEN_SLIDE_TOL){const row=Math.max(0,Math.min(8,Math.floor(fy)));key='v-'+row+'-'+(vx-1)}}
+  if(key&&out[out.length-1]!==key)out.push(key)}
+ if(loopStyle){ // cell-to-cell crossings: sliding through cell centres crosses the shared edge
+  const cross=[];
+  if(dir==='h'){const lo=Math.min(ax,bx),hi=Math.max(ax,bx);for(let vx=Math.floor(lo)+1;vx<=Math.ceil(hi)-1;vx++){if(vx<1||vx>8||bx===ax)continue;if((ax-vx)*(bx-vx)>0)continue;const fy=ay+(by-ay)*(vx-ax)/(bx-ax);const row=Math.max(0,Math.min(8,Math.floor(fy)));cross.push([Math.abs(vx-ax),'v-'+row+'-'+(vx-1)])}}
+  else{const lo=Math.min(ay,by),hi=Math.max(ay,by);for(let hy=Math.floor(lo)+1;hy<=Math.ceil(hi)-1;hy++){if(hy<1||hy>8||by===ay)continue;if((ay-hy)*(by-hy)>0)continue;const fx=ax+(bx-ax)*(hy-ay)/(by-ay);const col=Math.max(0,Math.min(8,Math.floor(fx)));cross.push([Math.abs(hy-ay),'h-'+(hy-1)+'-'+col])}}
+  cross.sort((p,q)=>p[0]-q[0]);
+  for(const [,k] of cross)if(!out.includes(k))out.push(k)}
+ return out}
+function penApplySlideEdge(st,key){
+ if(!key||(P.borders||[]).includes(key))return;
+ P.pen=normPen(P.pen);
+ if(!st.action){st.action=P.pen[st.tool].includes(key)?'erase':'draw'}
+ if(st.seen.has(key))return;
+ st.seen.add(key);
+ if(applyPenEdge(key,st.tool,st.action))renderPen()}
+function penStrokeMove(st,x,y){
+ if(!st.drag){
+  if(Math.hypot(x-st.sx,y-st.sy)<PEN_DRAG_PX){st.trail.push([x,y]);return}
+  st.drag=true;
+  const dir=penEdgeDir(st,x,y)||(Math.abs(x-st.sx)>=Math.abs(y-st.sy)?'h':'v');
+  st.dir=dir;
+  // replay from the press point so the first aligned edge (which sets draw vs erase) is included
+  let px=st.sx,py=st.sy;
+  for(const [tx,ty] of st.trail.slice(1)){for(const k of penAlignedEdges(st,px,py,tx,ty,dir))penApplySlideEdge(st,k);px=tx;py=ty}
+  for(const k of penAlignedEdges(st,px,py,x,y,dir))penApplySlideEdge(st,k);
+  st.lx=x;st.ly=y;st.trail.push([x,y]);return}
+ const dir=penEdgeDir(st,x,y); if(dir){st.dir=dir;for(const k of penAlignedEdges(st,st.lx,st.ly,x,y,dir))penApplySlideEdge(st,k)}
+ st.lx=x;st.ly=y;st.trail.push([x,y]);if(st.trail.length>40)st.trail.shift()}
 grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDefault();const ed=edgeAt(e.clientX,e.clientY);if(ed)cycleDot(ed[0],ed[1]);return}
- if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set()};
+ if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set(),tool:['b','x','g'].includes(penTool)?penTool:'b',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,trail:[[e.clientX,e.clientY]],dir:null,drag:false,tapKey:penEdgeAt(e.clientX,e.clientY,null)}; // v108: nothing is drawn until release (tap) or until the finger slides (directional drag)
   try{grid.setPointerCapture(e.pointerId)}catch(_){}
-  touchPenEdge(penStroke,penEdgeAt(e.clientX,e.clientY,penStroke));return}
+  return}
  const i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();
  if(editing&&etab==='parity'){sel=new Set([i]);cycleParity(i);render();return}
  if(editing&&etab==='quad'){const tl=Math.min(Math.floor(i/9),7)*9+Math.min(i%9,7);sel=new Set([tl,tl+1,tl+9,tl+10]);editLine=quadAt(P,tl);$('#qDigits').value=editLine>=0?P.quads[editLine].ds.join(''):'';render();return}
@@ -1754,7 +1810,7 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
 // Thermo drawing only takes a cell when the finger is near its centre, so a diagonal drag doesn't clip the corner cells.
 function nearCentre(x,y){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.width*9,fy=(y-r.top)/r.height*9;return Math.hypot(fx-Math.floor(fx)-.5,fy-Math.floor(fy)-.5)<.36}
 grid.addEventListener('pointermove',e=>{
- if(penStroke&&e.pointerId===penStroke.id){touchPenEdge(penStroke,penEdgeAt(e.clientX,e.clientY,penStroke));return}
+ if(penStroke&&e.pointerId===penStroke.id){penStrokeMove(penStroke,e.clientX,e.clientY);return}
  if(!gp||e.pointerId!==gp.id)return;
  if(gp.lpTimer&&Math.hypot(e.clientX-gp.sx,e.clientY-gp.sy)>=LP_PX){clearTimeout(gp.lpTimer);gp.lpTimer=0}
  const i=cellAt(e.clientX,e.clientY);
@@ -1766,6 +1822,7 @@ grid.addEventListener('pointermove',e=>{
   if(!sel.has(i)){sel.add(i);renderSel()}});
 function endGP(e){
  if(penStroke&&(!e||e.pointerId==null||e.pointerId===penStroke.id)){const st=penStroke;penStroke=null;
+  if(!st.drag&&st.tapKey)touchPenEdge(st,st.tapKey); // v108: a tap toggles the closest edge on release
   const after=snap();if(after!==st.before){undoS.push(st.before);if(undoS.length>500)undoS.shift();redoS=[];save()}render();return}
  if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
  if(g.lpTimer){clearTimeout(g.lpTimer);g.lpTimer=0}
@@ -1947,6 +2004,7 @@ function openCalc(spec){
  if(step){$('#cSumDn').onclick=()=>{if(spec.sum==null||spec.sum<=1)return;change(()=>spec.setSum(spec.sum-1))};$('#cSumUp').onclick=()=>{if(spec.sum==null||spec.sum>=45)return;change(()=>spec.setSum(spec.sum+1))}}
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;change(()=>spec.toggle(b.dataset.x))}}
 function openCalculator(k){const c=P.cages[k];if(!c)return;
+ if(c.sum==null&&P.cagerepeat){openParityLike('CAGE',`Digits in this cage <b>may repeat</b> if the other rules allow it. Every cage has the same total, which is not given.`,c.cells.map(RC).join(' · '));return}
  if(c.sum==null){openParityLike('CAGE',`Digits in this cage <b>don't repeat</b>. No total is given.`,c.cells.map(RC).join(' · '));return}
  openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.',more:'Every set of different digits that makes the total is listed. Tap a set to cross it out (tap again to restore); crossings are saved with the puzzle. Nothing is crossed out for you.'})}
 function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derived,
@@ -1983,7 +2041,7 @@ $('#bCalc').onclick=()=>{const T=calcTarget();if(!T)return;{const pr=thermoRslPa
 // ARROW sheet: for each circle value, the shaft digit sets that make it. Every cell may hold 1–9 (placed digits and
 // row/column peers are NOT used to prune); shaft cells that see each other (row/column/box/cage) must differ, others may
 // repeat. The only automatic crossing is a circle value already placed in the circle's own box (see openArrowCalc).
-function sees(a,b){return a!==b&&(ROW(a)===ROW(b)||COL(a)===COL(b)||(!(P&&P.chaos)&&BOX(a)===BOX(b))||cagesOf[a].some(k=>cagesOf[b].includes(k))||diagLines().some(L=>L.includes(a)&&L.includes(b)))}
+function sees(a,b){return a!==b&&(ROW(a)===ROW(b)||COL(a)===COL(b)||(!(P&&P.chaos)&&BOX(a)===BOX(b))||(!P.cagerepeat&&cagesOf[a].some(k=>cagesOf[b].includes(k)))||diagLines().some(L=>L.includes(a)&&L.includes(b)))}
 function arrowOptions(a){const b=a.b||1,shafts=arrowShafts(a),cs=[...a.cells.slice(0,b),...shafts.flat()],n=cs.length;
  const cand=cs.map(()=>[1,2,3,4,5,6,7,8,9]);
  const S=cs.map((i,x)=>cs.map((j,y)=>y<x&&sees(i,j)).map((f,y)=>f?y:-1).filter(y=>y>=0));
@@ -2616,7 +2674,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=107;
+const APP_V=108;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

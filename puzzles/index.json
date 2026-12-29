@@ -1,5 +1,9 @@
 [
   {
+    "file": "same-sum-whisper-loop-yttrio.txt",
+    "name": "Same Sum Whisper Loop"
+  },
+  {
     "file": "polarity-loop-brainteaser-artisan.txt",
     "name": "Polarity Loop"
   },
