@@ -524,11 +524,14 @@ function cellsOnLine(cells){return cells.length>=2&&(cells.every(i=>ROW(i)===ROW
 function cellsInHouse(cells){return cellsOnLine(cells)||(!(P&&P.chaos)&&cells.length>=2&&cells.every(i=>BOX(i)===BOX(cells[0])))||(cells.length>=2&&typeof diagLines==='function'&&diagLines().some(L=>cells.every(i=>L.includes(i))))}
 function cageOfCells(cells){if(!cells.length)return -1;const ks=cagesOf[cells[0]]||[];for(const k of ks)if(cells.every(i=>cagesOf[i].includes(k)))return k;return -1}
 function exactCageOfSel(){if(!sel.size)return -1;const k=cageOfCells([...sel]);return k>=0&&P.cages[k].cells.length===sel.size?k:-1}
-function setOfSel(){
- if(sel.size<2)return null;
- const cells=[...sel].sort((a,b)=>a-b);
+// v110: no-sum cages that allow repeats use the normal typed Total pane when the cells share a house.
+function typedRepeatCage(c){return !!(P&&P.cagerepeat&&c&&c.sum==null)}
+function setOfSel(wholeCage){
+ const src=wholeCage||[...sel];
+ if(src.length<2)return null;
+ const cells=[...src].sort((a,b)=>a-b);
  const k=cageOfCells(cells);
- if(k<0&&!cellsInHouse(cells))return null;
+ if((k<0||typedRepeatCage(P.cages[k]))&&!cellsInHouse(cells))return null;
  const ck=cells.join(','),derived=cellsInHouse(cells)&&cells.length===9?45:null,g=P.lineSums&&P.lineSums[ck];
  return {ck,cells,cageK:k,cage:k>=0?P.cages[k]:null,derived:derived!=null,sum:derived!=null?derived:(g&&g.sum!=null?g.sum:null),elim:(g&&g.elim)||[]}}
 function ensureLine(L){P.lineSums=P.lineSums||{};let g=P.lineSums[L.ck];if(!g)g=P.lineSums[L.ck]={sum:null,elim:[]};return g}
@@ -586,9 +589,14 @@ function calcTargetFallback(){
  const L=setOfSel();return L?{type:'set',L}:null}
 function calcTarget(){
  if(!sel.size)return null;
+ let T=null;
  // v49: in non-multi, an exact match (one odd/even cell, both cells of an X/V, a whole cage or line) wins.
- if(!multi){const exact=exactMechanicMatches();if(exact.length)return exact[0]}
- return calcTargetFallback()}
+ if(!multi){const exact=exactMechanicMatches();if(exact.length)T=exact[0]}
+ if(!T)T=calcTargetFallback();
+ if(T&&T.type==='cage'&&typedRepeatCage(P.cages[T.k])){
+  const L=setOfSel(sel.size===1?P.cages[T.k].cells:undefined);
+  return L?{type:'set',L}:null}
+ return T}
 
 // ---------- Storage ----------
 let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
@@ -2034,7 +2042,7 @@ function openCalc(spec){
  if(step){$('#cSumDn').onclick=()=>{if(spec.sum==null||spec.sum<=1)return;change(()=>spec.setSum(spec.sum-1))};$('#cSumUp').onclick=()=>{if(spec.sum==null||spec.sum>=45)return;change(()=>spec.setSum(spec.sum+1))}}
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;change(()=>spec.toggle(b.dataset.x))}}
 function openCalculator(k){const c=P.cages[k];if(!c)return;
- if(c.sum==null&&P.cagerepeat){openParityLike('CAGE',`Digits in this cage <b>may repeat</b> if the other rules allow it. Every cage has the same total, which is not given.`,c.cells.map(RC).join(' · '));return}
+ if(typedRepeatCage(c)){const L=setOfSel(c.cells);if(L)openLineCalc(L);return}
  if(c.sum==null){openParityLike('CAGE',`Digits in this cage <b>don't repeat</b>. No total is given.`,c.cells.map(RC).join(' · '));return}
  openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.',more:'Every set of different digits that makes the total is listed. Tap a set to cross it out (tap again to restore); crossings are saved with the puzzle. Nothing is crossed out for you.'})}
 function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derived,
@@ -2704,7 +2712,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=109;
+const APP_V=110;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
