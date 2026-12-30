@@ -90,9 +90,9 @@ function parseEdgeKey(t){const m=/^([hv])-([0-8])-([0-8])$/i.exec(String(t||'').
 function edgeKeyFromCells(a,b){if(a<0||b<0||a>80||b>80)return '';const r1=Math.floor(a/9),c1=a%9,r2=Math.floor(b/9),c2=b%9;if(r1===r2&&Math.abs(c1-c2)===1)return 'v-'+r1+'-'+Math.min(c1,c2);if(c1===c2&&Math.abs(r1-r2)===1)return 'h-'+Math.min(r1,r2)+'-'+c1;return ''}
 function edgeCellsFromKey(k){const m=/^([hv])-(\d)-(\d)$/.exec(k||'');if(!m)return null;const r=+m[2],c=+m[3];return m[1]==='h'?[r*9+c,(r+1)*9+c]:[r*9+c,r*9+c+1]}
 function normBorders(arr){const s=new Set();for(const x of arr||[]){const k=parseEdgeKey(x);if(k)s.add(k)}return [...s].sort()}
-function normPen(x){const b=new Set(),cx=new Set(),g=new Set();if(x&&typeof x==='object'){for(const e of x.b||[]){const k=parseEdgeKey(e);if(k)b.add(k)}for(const e of x.x||[]){const k=parseEdgeKey(e);if(k&&!b.has(k))cx.add(k)}for(const e of x.g||[]){const k=parseEdgeKey(e);if(k&&!b.has(k)&&!cx.has(k))g.add(k)}}return {b:[...b].sort(),x:[...cx].sort(),g:[...g].sort()}} // v99: g = green same-region links
+function normPen(x){const b=new Set(),cx=new Set(),g=new Set(),dd=new Set();if(x&&typeof x==='object'){for(const e of x.b||[]){const k=parseEdgeKey(e);if(k)b.add(k)}for(const e of x.x||[]){const k=parseEdgeKey(e);if(k&&!b.has(k))cx.add(k)}for(const e of x.g||[]){const k=parseEdgeKey(e);if(k&&!b.has(k)&&!cx.has(k))g.add(k)}for(const e of x.d||[]){const k=parseEdgeKey(e);if(k&&!b.has(k)&&!cx.has(k)&&!g.has(k))dd.add(k)}}return {b:[...b].sort(),x:[...cx].sort(),g:[...g].sort(),d:[...dd].sort()}} // v112: d = dotted (tentative) loop lines // v99: g = green same-region links
 function normRegions(t){t=String(t||'').replace(/[\s|]/g,'');return t.length===81&&/^[1-9]+$/.test(t)?t:''}
-function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],circles:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],nabners:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',whisperloop:false,loop:[],xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
+function blankPuzzle(name){return {id:uid(),name:name||'Untitled',author:'',rules:'',givens:Array(81).fill(0),sol:null,cages:[],thermos:[],arrows:[],circles:[],whispers:[],betweens:[],renbans:[],rsls:[],zippers:[],palindromes:[],lockouts:[],entropics:[],modulars:[],nabners:[],quads:[],xsums:[],sandwich:[],lk:[],kropki:[],kropkiNeg:false,antiknight:false,diagonal:'',chaos:false,borders:[],regions:'',whisperloop:false,loop:[],xv:[],xvNegX:false,xvNegV:false,parity:Array(81).fill(''),tips:[],tipReveal:1,v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[],d:[]},time:0,solved:false,extra:[],groups:{},lineSums:{},updated:Date.now(),added:Date.now()}}
 function parseCell(t){const m=/^r([1-9])c([1-9])$/i.exec(t);return m?(m[1]-1)*9+(m[2]-1):-1}
 function parseGrid81(s){s=s.replace(/[\s|]/g,'');if(s.length!==81||/[^.0-9]/.test(s))return null;return [...s].map(ch=>ch==='.'?0:+ch)}
 function parsePuzzle(text){
@@ -129,9 +129,9 @@ function parsePuzzle(text){
   else if(kw==='between'||kw==='betweens'||kw==='btw'){const cs=toks.map(parseCell);
    if(cs.length<3||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "between r1c1 r1c2 ... r3c3" (3+ cells along the line; the first and last are the circles)`);continue}
    const why=betweenProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.betweens.push({cells:cs})}
-  else if(kw==='renban'){const ooo=/^(ooo|out-of-order)$/i.test(toks[0]||'');const cs=(ooo?toks.slice(1):toks).map(parseCell);
+  else if(kw==='renban'){const ooo=/^(ooo|out-of-order)$/i.test(toks[0]||''),xx=!ooo&&/^(x|cross)$/i.test(toks[0]||'');const cs=(ooo||xx?toks.slice(1):toks).map(parseCell); // v112: 'renban x' = a renban X (two crossing diagonals; all its cells together are consecutive)
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "renban r1c1 r1c2 r2c3 ..." (2+ cells in order along the line)`);continue}
-   const why=renbanProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.renbans.push(ooo?{cells:cs,elim:[],ooo:true}:{cells:cs,elim:[]})}
+   const why=xx?renbanXProblem(cs):renbanProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.renbans.push(ooo?{cells:cs,elim:[],ooo:true}:xx?{cells:cs,elim:[],x:true}:{cells:cs,elim:[]})}
   else if(kw==='zipper'||kw==='zippers'||kw==='zip'){const cs=toks.map(parseCell);
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "zipper r1c1 r1c2 ..."`);continue}
    const why=zipperProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.zippers.push({cells:cs})}
@@ -159,6 +159,9 @@ function parsePuzzle(text){
   else if(kw==='entropic'||kw==='entropy'||kw==='ent'){const cs=toks.map(parseCell);
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "entropic r1c1 r1c2 r1c3 ..." (cells in order along the line)`);continue}
    const why=entropicProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.entropics.push({cells:cs})}
+  else if(kw==='modular'||kw==='modulars'||kw==='modular-line'){const cs=toks.map(parseCell); // v112 modular line
+   if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "modular r1c1 r1c2 r1c3 ..." (cells in order along the line)`);continue}
+   const why=modularProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.modulars=p.modulars||[];p.modulars.push({cells:cs})}
   else if(kw==='nabner'||kw==='nabners'||kw==='nabner-line'){const cs=toks.map(parseCell); // v103 Nabner line: nabner r1c1 r1c2 ... (cells in order along the line)
    if(cs.length<2||cs.some(c=>c<0)){errs.push(`Line ${ln}: expected "nabner r1c1 r1c2 ..." (cells in order along the line)`);continue}
    const why=nabnerProblem(cs);if(why)errs.push(`Line ${ln}: ${why} (kept anyway)`);p.nabners=p.nabners||[];p.nabners.push({cells:cs})}
@@ -201,7 +204,7 @@ function parsePuzzle(text){
    else{for(const t of toks){const k=parseEdgeKey(t);if(!k){ok=false;break}ks.push(k)}}
    if(!ok||!toks.length){errs.push('Line '+ln+': expected "loopedges r1c1 r1c2 ..." (pairs of cells sharing an edge) or "loopedges v-0-0 h-0-0 ..."');continue}
    p.loop=[...new Set([...(p.loop||[]),...ks])].sort()} // v107: loopedges alone no longer implies the Whisper Loop rules (e.g. Polarity Loop)
-  else if(kw==='pen-b'||kw==='penb'||kw==='pen-x'||kw==='penx'||kw==='pen-g'||kw==='peng'){const dst=(kw==='pen-b'||kw==='penb')?'b':(kw==='pen-x'||kw==='penx')?'x':'g';for(const t of toks){const k=parseEdgeKey(t);if(k)p.pen[dst].push(k)}p.pen=normPen(p.pen)}
+  else if(kw==='pen-b'||kw==='penb'||kw==='pen-x'||kw==='penx'||kw==='pen-g'||kw==='peng'||kw==='pen-d'||kw==='pend'){const dst=(kw==='pen-b'||kw==='penb')?'b':(kw==='pen-x'||kw==='penx')?'x':(kw==='pen-d'||kw==='pend')?'d':'g';for(const t of toks){const k=parseEdgeKey(t);if(k)p.pen[dst].push(k)}p.pen=normPen(p.pen)}
   else if(kw==='xv'){const t=(toks[0]||'').toLowerCase(),a=parseCell(toks[1]||''),b=parseCell(toks[2]||'');
    if(!(t==='x'||t==='v')||a<0||b<0||toks.length!==3){errs.push(`Line ${ln}: expected "xv x r1c1 r1c2" or "xv v r1c1 r1c2"`);continue}
    if(!orthAdj(a,b)){errs.push(`Line ${ln}: XV cells ${RC(a)} and ${RC(b)} must share an edge`);continue}
@@ -370,6 +373,25 @@ function nabnerConflicts(nb,out){const cs=nb.cells;let broke=false;
  for(let a=0;a<cs.length;a++)for(let b=a+1;b<cs.length;b++){const va=valAt(cs[a]),vb=valAt(cs[b]);if(va&&vb&&Math.abs(va-vb)<=1){out.add(cs[a]);out.add(cs[b]);broke=true}}
  return broke}
 function entropicGroups(cs){return [0,1,2].map(r=>cs.filter((_,k)=>k%3===r))}
+// v112 modular lines: every three consecutive cells along the line hold one digit from each of {1,4,7}, {2,5,8}, {3,6,9}
+// (all different remainders mod 3). So cells three apart on the line have the same remainder.
+const MOD3=v=>v?v%3:-1;
+function modularProblem(cs){if(cs.length<2)return 'a modular line needs at least 2 cells';if(new Set(cs).size!==cs.length)return `modular line at ${RC(cs[0])} visits a cell twice`;
+ for(let k=1;k<cs.length;k++)if(!kingAdj(cs[k-1],cs[k]))return `modular line at ${RC(cs[0])}: ${RC(cs[k-1])} → ${RC(cs[k])} aren't neighbours`;return ''}
+function modularConflicts(ml,out){const cs=ml.cells;let broke=false;
+ for(let k=0;k+1<cs.length;k++)for(let d=1;d<=2&&k+d<cs.length;d++){const a=cs[k],b=cs[k+d],va=valAt(a),vb=valAt(b);if(va&&vb&&MOD3(va)===MOD3(vb)){out.add(a);out.add(b);broke=true}}
+ return broke}
+// v112 renban X: two crossing diagonals; all cells of the X together form a non-repeating set of consecutive digits.
+function renbanXProblem(cs){if(cs.length<3)return 'a renban X needs at least 3 cells';if(new Set(cs).size!==cs.length)return `renban X at ${RC(cs[0])} lists a cell twice`;return ''}
+function renbanXSegs(cs){ // the two diagonals of an X: [corner, centre, opposite corner]
+ const cnt=new Map();for(const c of cs)cnt.set(c,(cnt.get(c)||0)+1);
+ let ctr=cs.find(c=>cnt.get(c)>1);
+ if(ctr==null){const mr=cs.reduce((a,c)=>a+ROW(c),0)/cs.length,mc=cs.reduce((a,c)=>a+COL(c),0)/cs.length;ctr=cs.find(c=>Math.abs(ROW(c)-mr)<.01&&Math.abs(COL(c)-mc)<.01)}
+ if(ctr==null)return [cs];
+ const cor=[...new Set(cs)].filter(c=>c!==ctr),segs=[],used=new Set();
+ for(const a of cor){if(used.has(a))continue;const o=cor.find(b=>b!==a&&!used.has(b)&&ROW(a)+ROW(b)===2*ROW(ctr)&&COL(a)+COL(b)===2*COL(ctr));
+  used.add(a);if(o!=null){used.add(o);segs.push([a,ctr,o])}else segs.push([a,ctr])}
+ return segs}
 function palindromeConflicts(pl,out){const pairs=palindromePairs(pl.cells);let broke=false;
  for(const [a,b] of pairs){const va=valAt(a),vb=valAt(b);if(va&&vb&&va!==vb){out.add(a);out.add(b);broke=true}}
  return broke}
@@ -443,12 +465,13 @@ function exportPuzzle(p,state){
  if((p.circles||[]).length)L.push('circle '+p.circles.map(RC).join(' '));
  for(const w of p.whispers||[])L.push('whisper '+w.cells.map(RC).join(' '));
  for(const b of p.betweens||[])L.push('between '+b.cells.map(RC).join(' '));
- for(const r of p.renbans||[])L.push('renban '+(r.ooo?'ooo ':'')+r.cells.map(RC).join(' '));
+ for(const r of p.renbans||[])L.push('renban '+(r.ooo?'ooo ':r.x?'x ':'')+r.cells.map(RC).join(' '));
  for(const r of p.rsls||[])L.push('rsl '+r.cells.map(RC).join(' '));
  for(const z of p.zippers||[])L.push('zipper '+z.cells.map(RC).join(' '));
  for(const pl of p.palindromes||[])L.push('palindrome '+pl.cells.map(RC).join(' '));
  for(const lo of p.lockouts||[])L.push('lockout '+lo.cells.map(RC).join(' '));
  for(const el of p.entropics||[])L.push('entropic '+el.cells.map(RC).join(' '));
+ for(const ml of p.modulars||[])L.push('modular '+ml.cells.map(RC).join(' '));
  for(const nb of p.nabners||[])L.push('nabner '+nb.cells.map(RC).join(' '));
  for(const q of p.quads||[])L.push('quad '+RC(q.tl)+' '+q.ds.join(' '));
  for(const x of p.xsums||[])L.push(`xsum ${x.side} ${x.n} ${x.sum}`);
@@ -484,7 +507,7 @@ function exportPuzzle(p,state){
   for(let b=0;b<9;b++){const G=groupOf(p,b);if(!G||!G.stored)continue;if(!G.derived&&G.sum)L.push(`groupsum ${G.key} ${G.sum}`);const gt=sumMemToks(G);if(gt.length)L.push(`elim ${G.key} ${gt.join(' ')}`)}
   const ls=p.lineSums||{};for(const ck of Object.keys(ls).sort()){const g=ls[ck],cells=ck.split(',').map(Number);
    if(g.sum)L.push(`linesum ${g.sum} `+cells.map(RC).join(' '));const lt=sumMemToks(g);if(lt.length)L.push(`elim line `+cells.map(RC).join(' ')+' '+lt.join(' '))}
-  const pn=normPen(p.pen);if(pn.b.length)L.push('pen-b '+pn.b.join(' '));if(pn.x.length)L.push('pen-x '+pn.x.join(' '));if(pn.g.length)L.push('pen-g '+pn.g.join(' '));
+  const pn=normPen(p.pen);if(pn.b.length)L.push('pen-b '+pn.b.join(' '));if(pn.x.length)L.push('pen-x '+pn.x.join(' '));if(pn.g.length)L.push('pen-g '+pn.g.join(' '));if(pn.d.length)L.push('pen-d '+pn.d.join(' '));
   L.push('time '+Math.floor(p.time));if(p.solved)L.push('solved');
  }
  return L.join('\n')+'\n';
@@ -603,7 +626,7 @@ function calcTarget(){
 // ---------- Storage ----------
 let DB=LS('sdk_puzzles')||{};let curId=LS('sdk_cur');
 if(!Object.keys(DB).length){const {p}=parsePuzzle(SAMPLE);DB[p.id]=p;curId=p.id}
-for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.rules=p.rules||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=(p.thermos||[]).map(t=>t.slow?{cells:t.cells,slow:true}:{cells:t.cells});p.whispers=p.whispers||[];p.betweens=(p.betweens||[]).map(b=>({cells:b.cells}));p.renbans=(p.renbans||[]).map(r=>r.ooo?{cells:r.cells,elim:r.elim||[],ooo:true}:{cells:r.cells,elim:r.elim||[]});p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.entropics=(p.entropics||[]).map(e=>({cells:e.cells}));p.nabners=(p.nabners||[]).map(e=>({cells:e.cells}));p.quads=(p.quads||[]).map(q=>({tl:q.tl,ds:(q.ds||[]).slice()}));p.xsums=(p.xsums||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));p.lk=(p.lk||[]).filter(x=>x&&LK_DIRS[x.d]&&x.r>=0&&x.r<=10&&x.c>=0&&x.c<=10).map(x=>({r:+x.r,c:+x.c,d:x.d,sum:+x.sum}));p.sandwich=(p.sandwich||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));if(p.difficulty!=null){const d=+p.difficulty;p.difficulty=(d>=0.5&&d<=5)?Math.round(d*2)/2:null}else p.difficulty=null;p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.diagonal=normDiag(p.diagonal)||'';p.chaos=!!p.chaos;p.borders=normBorders(p.borders);p.pen=normPen(p.pen);p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);migrateLetters(p)}
+for(const p of Object.values(DB)){if(!p.added){const ms=/^[0-9a-z]{9,}$/.test(p.id||'')?parseInt(String(p.id).slice(0,-4),36):0;p.added=(ms>1.5e12&&ms<Date.now()+864e5)?ms:(p.updated||Date.now())}p.author=p.author||'';p.rules=p.rules||'';p.extra=p.extra||[];p.tips=p.tips||[];{const keep=[];for(const x of p.extra){if(/^tip\s/i.test(x))p.tips.push(x.slice(3).trim());else keep.push(x)}p.extra=keep}p.thermos=(p.thermos||[]).map(t=>t.slow?{cells:t.cells,slow:true}:{cells:t.cells});p.whispers=p.whispers||[];p.betweens=(p.betweens||[]).map(b=>({cells:b.cells}));p.renbans=(p.renbans||[]).map(r=>r.ooo?{cells:r.cells,elim:r.elim||[],ooo:true}:r.x?{cells:r.cells,elim:r.elim||[],x:true}:{cells:r.cells,elim:r.elim||[]});p.rsls=(p.rsls||[]).map(r=>{const e=r.elim&&typeof r.elim==='object'&&!Array.isArray(r.elim)?r.elim:{};const neo={};for(const sm of Object.keys(e)){if(e[sm]&&typeof e[sm]==='object'&&!Array.isArray(e[sm]))neo[sm]=e[sm]}return {cells:r.cells,elim:neo,total:r.total||null}});p.zippers=(p.zippers||[]).map(z=>({cells:z.cells,elim:z.elim&&typeof z.elim==='object'&&!Array.isArray(z.elim)?z.elim:{},total:z.total||null}));p.palindromes=p.palindromes||[];p.entropics=(p.entropics||[]).map(e=>({cells:e.cells}));p.modulars=(p.modulars||[]).map(e=>({cells:e.cells}));p.nabners=(p.nabners||[]).map(e=>({cells:e.cells}));p.quads=(p.quads||[]).map(q=>({tl:q.tl,ds:(q.ds||[]).slice()}));p.xsums=(p.xsums||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));p.lk=(p.lk||[]).filter(x=>x&&LK_DIRS[x.d]&&x.r>=0&&x.r<=10&&x.c>=0&&x.c<=10).map(x=>({r:+x.r,c:+x.c,d:x.d,sum:+x.sum}));p.sandwich=(p.sandwich||[]).filter(x=>x&&['left','right','top','bottom'].includes(x.side)).map(x=>({side:x.side,n:+x.n,sum:+x.sum}));if(p.difficulty!=null){const d=+p.difficulty;p.difficulty=(d>=0.5&&d<=5)?Math.round(d*2)/2:null}else p.difficulty=null;p.tipReveal=Math.max(1,p.tipReveal||1);p.arrows=(p.arrows||[]).map(a=>({cells:a.cells,b:a.b||1,forks:(a.forks||[]).map(s=>s.slice()),elim:a.elim||[]}));p.kropki=(p.kropki||[]).map(d=>({...d,elim:d.elim||[]}));p.kropkiNeg=!!p.kropkiNeg;p.diagonal=normDiag(p.diagonal)||'';p.chaos=!!p.chaos;p.borders=normBorders(p.borders);p.pen=normPen(p.pen);p.xv=(p.xv||[]).map(d=>({...d,elim:d.elim||[]}));p.xvNegX=!!p.xvNegX;p.xvNegV=!!p.xvNegV;p.parity=p.parity&&p.parity.length===81?p.parity:Array(81).fill('');p.groups=p.groups||{};p.lineSums=p.lineSums||{};p.sol=p.sol||null;p.cages.forEach(c=>c.elim=c.elim||[]);if(p.col)for(let i=0;i<81;i++)p.col[i]=normCol(p.col[i]);migrateLetters(p)}
 if(!DB[curId])curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;
 let P=DB[curId];
 let saveT=null;const saveNow=()=>{clearTimeout(saveT);saveT=null;SV('sdk_puzzles',DB);SV('sdk_cur',curId)};
@@ -612,7 +635,7 @@ const save=()=>{P.updated=P.played=Date.now();saveNow()};
 // ---------- Geometry / peers ----------
 const ROW=i=>Math.floor(i/9),COL=i=>i%9,BOX=i=>Math.floor(ROW(i)/3)*3+Math.floor(COL(i)/3);
 const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push([...Array(9)].map((_,j)=>k*9+j));HOUSES.push([...Array(9)].map((_,j)=>j*9+k));HOUSES.push([...Array(9)].map((_,j)=>(Math.floor(k/3)*3+Math.floor(j/3))*9+(k%3)*3+j%3))}
-let nabnersOf=[];let cagesOf=[],thermosOf=[],arrowsOf=[],whispersOf=[],renbansOf=[],rslsOf=[],zippersOf=[],palindromesOf=[],betweensOf=[],entropicsOf=[];function indexCages(){nabnersOf=Array.from({length:81},()=>[]);(P.nabners||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!nabnersOf[i].includes(k))nabnersOf[i].push(k)}));entropicsOf=Array.from({length:81},()=>[]);(P.entropics||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!entropicsOf[i].includes(k))entropicsOf[i].push(k)}));betweensOf=Array.from({length:81},()=>[]);(P.betweens||[]).forEach((b,k)=>b.cells.forEach(i=>{if(!betweensOf[i].includes(k))betweensOf[i].push(k)}));renbansOf=Array.from({length:81},()=>[]);(P.renbans||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!renbansOf[i].includes(k))renbansOf[i].push(k)}));rslsOf=Array.from({length:81},()=>[]);(P.rsls||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!rslsOf[i].includes(k))rslsOf[i].push(k)}));rebuildRslLines();zippersOf=Array.from({length:81},()=>[]);(P.zippers||[]).forEach((z,k)=>z.cells.forEach(i=>{if(!zippersOf[i].includes(k))zippersOf[i].push(k)}));palindromesOf=Array.from({length:81},()=>[]);(P.palindromes||[]).forEach((pl,k)=>pl.cells.forEach(i=>{if(!palindromesOf[i].includes(k))palindromesOf[i].push(k)}));whispersOf=Array.from({length:81},()=>[]);(P.whispers||[]).forEach((w,k)=>w.cells.forEach(i=>{if(!whispersOf[i].includes(k))whispersOf[i].push(k)}));cagesOf=Array.from({length:81},()=>[]);thermosOf=Array.from({length:81},()=>[]);arrowsOf=Array.from({length:81},()=>[]);(P.arrows||[]).forEach((a,k)=>arrowAllCells(a).forEach(i=>{if(!arrowsOf[i].includes(k))arrowsOf[i].push(k)}));P.cages.forEach((c,k)=>c.cells.forEach(i=>cagesOf[i].push(k)));(P.thermos||[]).forEach((t,k)=>t.cells.forEach(i=>{if(!thermosOf[i].includes(k))thermosOf[i].push(k)}))}
+let modularsOf=[];let nabnersOf=[];let cagesOf=[],thermosOf=[],arrowsOf=[],whispersOf=[],renbansOf=[],rslsOf=[],zippersOf=[],palindromesOf=[],betweensOf=[],entropicsOf=[];function indexCages(){modularsOf=Array.from({length:81},()=>[]);(P.modulars||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!modularsOf[i].includes(k))modularsOf[i].push(k)}));nabnersOf=Array.from({length:81},()=>[]);(P.nabners||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!nabnersOf[i].includes(k))nabnersOf[i].push(k)}));entropicsOf=Array.from({length:81},()=>[]);(P.entropics||[]).forEach((e,k)=>e.cells.forEach(i=>{if(!entropicsOf[i].includes(k))entropicsOf[i].push(k)}));betweensOf=Array.from({length:81},()=>[]);(P.betweens||[]).forEach((b,k)=>b.cells.forEach(i=>{if(!betweensOf[i].includes(k))betweensOf[i].push(k)}));renbansOf=Array.from({length:81},()=>[]);(P.renbans||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!renbansOf[i].includes(k))renbansOf[i].push(k)}));rslsOf=Array.from({length:81},()=>[]);(P.rsls||[]).forEach((r,k)=>r.cells.forEach(i=>{if(!rslsOf[i].includes(k))rslsOf[i].push(k)}));rebuildRslLines();zippersOf=Array.from({length:81},()=>[]);(P.zippers||[]).forEach((z,k)=>z.cells.forEach(i=>{if(!zippersOf[i].includes(k))zippersOf[i].push(k)}));palindromesOf=Array.from({length:81},()=>[]);(P.palindromes||[]).forEach((pl,k)=>pl.cells.forEach(i=>{if(!palindromesOf[i].includes(k))palindromesOf[i].push(k)}));whispersOf=Array.from({length:81},()=>[]);(P.whispers||[]).forEach((w,k)=>w.cells.forEach(i=>{if(!whispersOf[i].includes(k))whispersOf[i].push(k)}));cagesOf=Array.from({length:81},()=>[]);thermosOf=Array.from({length:81},()=>[]);arrowsOf=Array.from({length:81},()=>[]);(P.arrows||[]).forEach((a,k)=>arrowAllCells(a).forEach(i=>{if(!arrowsOf[i].includes(k))arrowsOf[i].push(k)}));P.cages.forEach((c,k)=>c.cells.forEach(i=>cagesOf[i].push(k)));(P.thermos||[]).forEach((t,k)=>t.cells.forEach(i=>{if(!thermosOf[i].includes(k))thermosOf[i].push(k)}))}
 const activeHouses=()=>P&&P.chaos?HOUSES.filter((_,idx)=>idx%3!==2):HOUSES;
 function peers(i){const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||(!(P&&P.chaos)&&BOX(j)===BOX(i))))s.add(j);if(!P.cagerepeat)for(const k of cagesOf[i])for(const j of P.cages[k].cells)if(j!==i)s.add(j);for(const k of thermosOf[i]||[])for(const j of P.thermos[k].cells)if(j!==i)s.add(j);for(const k of renbansOf[i]||[])for(const j of P.renbans[k].cells)if(j!==i)s.add(j);for(const j of diagPeers(i))s.add(j);return s}
 const valAt=i=>P.givens[i]||P.v[i];
@@ -709,14 +732,14 @@ function applyVisuals(paint){
  if(vis.letSize===100)st.removeProperty('--let-scale');else st.setProperty('--let-scale',String(vis.letSize/100));
  applyContrast();
  if(paint&&typeof renderLines==='function'&&typeof P!=='undefined'&&P){
-  renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderLockouts();renderEntropics();renderNabners();renderBetweens();renderDiag();renderArrows();renderParity();renderDots();if(typeof renderPen==='function')renderPen();if(typeof renderKnockout==='function')renderKnockout()}
+  renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderLockouts();renderEntropics();renderModulars();renderNabners();renderBetweens();renderDiag();renderArrows();renderParity();renderDots();if(typeof renderPen==='function')renderPen();if(typeof renderKnockout==='function')renderKnockout()}
 }
 function saveVis(){SV('sdk_visuals',vis);SV('sdk_contrast',uiK)}
 
 applyContrast();
 applyVisuals(false);
-const snap=()=>JSON.stringify({bt:P.betweens,rb:P.renbans,rs:P.rsls,zp:P.zippers,pl:P.palindromes,lo:P.lockouts,en:P.entropics,nb:P.nabners,qd:P.quads,wh:P.whispers,ar:P.arrows,kd:P.kropki,kn:P.kropkiNeg,ak:!!P.antiknight,dg:P.diagonal||'',ch:!!P.chaos,bd:P.borders||[],pen:normPen(P.pen),xv:P.xv,xnX:P.xvNegX,xnV:P.xvNegV,par:P.parity,th:P.thermos,gr:P.groups,ls:P.lineSums,g:P.givens,c:P.cages,v:P.v,cn:P.cn,mn:P.mn,col:P.col,bl:P.bl,s:P.solved});
-function restore(s){const o=JSON.parse(s);Object.assign(P,{renbans:o.rb||[],rsls:o.rs||[],zippers:'zp' in o?o.zp||[]:(P.zippers||[]),palindromes:'pl' in o?o.pl||[]:(P.palindromes||[]),lockouts:'lo' in o?o.lo||[]:(P.lockouts||[]),entropics:'en' in o?o.en||[]:(P.entropics||[]),nabners:'nb' in o?o.nb||[]:(P.nabners||[]),quads:'qd' in o?o.qd||[]:(P.quads||[]),whispers:o.wh||[],betweens:'bt' in o?o.bt||[]:(P.betweens||[]),arrows:o.ar||[],kropki:o.kd||[],kropkiNeg:!!o.kn,antiknight:'ak' in o?!!o.ak:!!P.antiknight,diagonal:'dg' in o?o.dg||'':(P.diagonal||''),chaos:'ch' in o?!!o.ch:!!P.chaos,borders:'bd' in o?normBorders(o.bd):normBorders(P.borders),pen:'pen' in o?normPen(o.pen):normPen(P.pen),xv:o.xv||[],xvNegX:!!o.xnX,xvNegV:!!o.xnV,parity:o.par&&o.par.length===81?o.par:Array(81).fill(''),thermos:o.th||[],groups:o.gr||{},lineSums:o.ls||{},givens:o.g,cages:o.c,v:o.v,cn:o.cn,mn:o.mn,col:o.col,bl:o.bl,lt:o.lt,solved:o.s});migrateLetters(P)}
+const snap=()=>JSON.stringify({bt:P.betweens,rb:P.renbans,rs:P.rsls,zp:P.zippers,pl:P.palindromes,lo:P.lockouts,en:P.entropics,md:P.modulars,nb:P.nabners,qd:P.quads,wh:P.whispers,ar:P.arrows,kd:P.kropki,kn:P.kropkiNeg,ak:!!P.antiknight,dg:P.diagonal||'',ch:!!P.chaos,bd:P.borders||[],pen:normPen(P.pen),xv:P.xv,xnX:P.xvNegX,xnV:P.xvNegV,par:P.parity,th:P.thermos,gr:P.groups,ls:P.lineSums,g:P.givens,c:P.cages,v:P.v,cn:P.cn,mn:P.mn,col:P.col,bl:P.bl,s:P.solved});
+function restore(s){const o=JSON.parse(s);Object.assign(P,{renbans:o.rb||[],rsls:o.rs||[],zippers:'zp' in o?o.zp||[]:(P.zippers||[]),palindromes:'pl' in o?o.pl||[]:(P.palindromes||[]),lockouts:'lo' in o?o.lo||[]:(P.lockouts||[]),entropics:'en' in o?o.en||[]:(P.entropics||[]),modulars:'md' in o?o.md||[]:(P.modulars||[]),nabners:'nb' in o?o.nb||[]:(P.nabners||[]),quads:'qd' in o?o.qd||[]:(P.quads||[]),whispers:o.wh||[],betweens:'bt' in o?o.bt||[]:(P.betweens||[]),arrows:o.ar||[],kropki:o.kd||[],kropkiNeg:!!o.kn,antiknight:'ak' in o?!!o.ak:!!P.antiknight,diagonal:'dg' in o?o.dg||'':(P.diagonal||''),chaos:'ch' in o?!!o.ch:!!P.chaos,borders:'bd' in o?normBorders(o.bd):normBorders(P.borders),pen:'pen' in o?normPen(o.pen):normPen(P.pen),xv:o.xv||[],xvNegX:!!o.xnX,xvNegV:!!o.xnV,parity:o.par&&o.par.length===81?o.par:Array(81).fill(''),thermos:o.th||[],groups:o.gr||{},lineSums:o.ls||{},givens:o.g,cages:o.c,v:o.v,cn:o.cn,mn:o.mn,col:o.col,bl:o.bl,lt:o.lt,solved:o.s});migrateLetters(P)}
 function act(fn){const before=snap();fn();const after=snap();if(after!==before){undoS.push(before);if(undoS.length>500)undoS.shift();redoS=[];save()}render()}
 function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());save();editCage=-1;editLine=-1;render()}
 function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());save();editCage=-1;editLine=-1;render()}
@@ -803,7 +826,7 @@ function xsState(x){const cs=xsLine(x),v=cs.map(valAt),X=v[0];
   if(x.sum>=lo&&x.sum<=hi)return ''}
  return 'bad'}
 let xsumBad=new Set(),swBad=new Set();
-let bad=new Set(),cageBad=new Set(),thermoBad=new Set(),arrowBad=new Set(),whisperBad=new Set(),betweenBad=new Set(),renbanBad=new Set(),rslBad=new Set(),zipperBad=new Set(),palindromeBad=new Set(),lockoutBad=new Set(),entropicBad=new Set(),nabnerBad=new Set(),quadBad=new Set(),dotBad=new Set(),negBad=[],xvBad=new Set(),xvNegBad=[],parityBad=new Set();
+let bad=new Set(),cageBad=new Set(),thermoBad=new Set(),arrowBad=new Set(),whisperBad=new Set(),betweenBad=new Set(),renbanBad=new Set(),rslBad=new Set(),zipperBad=new Set(),palindromeBad=new Set(),lockoutBad=new Set(),entropicBad=new Set(),modularBad=new Set(),nabnerBad=new Set(),quadBad=new Set(),dotBad=new Set(),negBad=[],xvBad=new Set(),xvNegBad=[],parityBad=new Set();
 // Thermo: digits at positions a<b need v[b]-v[a] >= b-a, and position k (of n) can only hold k+1 .. 9-(n-1-k).
 function thermoConflicts(t,out){const cs=t.cells,n=cs.length;let broke=false;
  if(t.slow){ // v78 slow thermo: digits never decrease from the bulb (equal digits are fine unless the two cells share a row, column or box, which the normal clash check already flags)
@@ -885,6 +908,7 @@ function rulesSentences(p){p=p||P;const S=[p.chaos?'Chaos Construction rules app
  if((p.xsums||[]).length)S.push('X-sums: a number outside the grid is the sum of the first X digits in that row or column, counted from the side nearest the clue, where X is the first digit seen from that side.');
  if(p.whisperloop)S.push('Whisper Loop: draw a single loop of orthogonally connected cells that never touches itself orthogonally (diagonal touching is allowed); neighbouring digits along the loop differ by at least 5. Box borders divide the loop into segments, and the digit in each circle (all circles are on the loop) counts the cells in its segment.');
  if((p.nabners||[]).length)S.push('Nabner line: no two digits anywhere on a golden Nabner line may be equal or consecutive in value, even when they are not neighbours on the line.');
+ if((p.modulars||[]).length)S.push('On a teal modular line, every three cells in a row along the line contain one digit from each of the groups 1-4-7, 2-5-8 and 3-6-9.');
  if((p.entropics||[]).length)S.push('Any three consecutive cells along an orange entropic line contain one low digit (1–3), one middle digit (4–6) and one high digit (7–9).');
  const kd=p.kropki||[],hw=kd.some(d=>d.t==='w'),hb=kd.some(d=>d.t==='b');
  if(hw)S.push('Digits separated by a white dot are consecutive.');if(hb)S.push('Digits separated by a black dot are in a 1:2 ratio (one is double the other).');
@@ -914,7 +938,7 @@ function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();
  (P.arrows||[]).forEach((a,k)=>{if(arrowConflicts(a,bad))arrowBad.add(k)});
  whisperBad=new Set();(P.whispers||[]).forEach((w,k)=>{if(whisperConflicts(w,bad))whisperBad.add(k)});
  betweenBad=new Set();(P.betweens||[]).forEach((b,k)=>{if(betweenConflicts(b,bad))betweenBad.add(k)});
- renbanBad=new Set();(P.renbans||[]).forEach((r,k)=>{if(renbanConflicts(r,bad))renbanBad.add(k)});rslBad=new Set();(P.rsls||[]).forEach((r,k)=>{if(rslConflicts(r,bad))rslBad.add(k)});zipperBad=new Set();(P.zippers||[]).forEach((z,k)=>{if(zipperConflicts(z,bad))zipperBad.add(k)});palindromeBad=new Set();(P.palindromes||[]).forEach((pl,k)=>{if(palindromeConflicts(pl,bad))palindromeBad.add(k)});lockoutBad=new Set();(P.lockouts||[]).forEach((lo,k)=>{if(lockoutConflicts(lo,bad))lockoutBad.add(k)});entropicBad=new Set();(P.entropics||[]).forEach((el,k)=>{if(entropicConflicts(el,bad))entropicBad.add(k)});nabnerBad=new Set();(P.nabners||[]).forEach((nb,k)=>{if(nabnerConflicts(nb,bad))nabnerBad.add(k)});quadBad=new Set();(P.quads||[]).forEach((q,k)=>{if(quadBroken(q))quadBad.add(k)});xsumBad=new Set();(P.xsums||[]).forEach((x,k)=>{if(xsState(x)==='bad'){xsumBad.add(k);const cs=xsLine(x),X=valAt(cs[0]);if(X)cs.slice(0,X).forEach(i=>{if(valAt(i))bad.add(i)});else if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});swBad=new Set();(P.sandwich||[]).forEach((x,k)=>{if(swState(x)==='bad'){swBad.add(k);const cs=swLine(x);if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});dotBad=new Set();negBad=[];
+ renbanBad=new Set();(P.renbans||[]).forEach((r,k)=>{if(renbanConflicts(r,bad))renbanBad.add(k)});modularBad=new Set();(P.modulars||[]).forEach((ml,k)=>{if(modularConflicts(ml,bad))modularBad.add(k)});rslBad=new Set();(P.rsls||[]).forEach((r,k)=>{if(rslConflicts(r,bad))rslBad.add(k)});zipperBad=new Set();(P.zippers||[]).forEach((z,k)=>{if(zipperConflicts(z,bad))zipperBad.add(k)});palindromeBad=new Set();(P.palindromes||[]).forEach((pl,k)=>{if(palindromeConflicts(pl,bad))palindromeBad.add(k)});lockoutBad=new Set();(P.lockouts||[]).forEach((lo,k)=>{if(lockoutConflicts(lo,bad))lockoutBad.add(k)});entropicBad=new Set();(P.entropics||[]).forEach((el,k)=>{if(entropicConflicts(el,bad))entropicBad.add(k)});nabnerBad=new Set();(P.nabners||[]).forEach((nb,k)=>{if(nabnerConflicts(nb,bad))nabnerBad.add(k)});quadBad=new Set();(P.quads||[]).forEach((q,k)=>{if(quadBroken(q))quadBad.add(k)});xsumBad=new Set();(P.xsums||[]).forEach((x,k)=>{if(xsState(x)==='bad'){xsumBad.add(k);const cs=xsLine(x),X=valAt(cs[0]);if(X)cs.slice(0,X).forEach(i=>{if(valAt(i))bad.add(i)});else if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});swBad=new Set();(P.sandwich||[]).forEach((x,k)=>{if(swState(x)==='bad'){swBad.add(k);const cs=swLine(x);if(cs.every(i=>valAt(i)))cs.forEach(i=>bad.add(i))}});dotBad=new Set();negBad=[];
  (P.kropki||[]).forEach((d,k)=>{const x=valAt(d.a),y=valAt(d.b);if(x&&y&&!dotOK(d.t,x,y)){dotBad.add(k);bad.add(d.a);bad.add(d.b)}});
  if(P.kropkiNeg)for(let i=0;i<81;i++)for(const j of [COL(i)<8?i+1:-1,i<72?i+9:-1]){if(j<0||dotAt(P,i,j)>=0)continue;const x=valAt(i),y=valAt(j);if(x&&y&&dotAny(x,y)){bad.add(i);bad.add(j);negBad.push([i,j])}}
  (P.thermos||[]).forEach((t,k)=>{if(thermoConflicts(t,bad))thermoBad.add(k)});
@@ -1015,6 +1039,7 @@ function renderPen(){const el=$('#pen');if(!el)return;const pn=normPen(P.pen),bd
  for(const k of bd)drawBorder(k);
  for(const k of pn.b)if(!bd.includes(k))drawBorder(k);
  const loopP=isLoopPuzzle(); // v107: loop puzzles draw green links as a continuous centre-to-centre loop line
+ if(loopP)for(const k of pn.d){const d=loopSegD(k);if(d)g+='<path class="penD penLoopDot" d="'+d+'" fill="none" stroke="#15803d" stroke-opacity="0.95" stroke-width="12" stroke-linecap="round" stroke-dasharray="0.1 17"/>'} // v112: dotted tentative loop line
  for(const k of pn.g){const m=/^([hv])-(\d)-(\d)$/.exec(k);if(!m)continue;const r=+m[2],c=+m[3]; // v99 CR4: short green link across the edge (same region)
   if(loopP){const d=loopSegD(k);g+='<path class="penG penLoop" d="'+d+'" fill="none" stroke="#16a34a" stroke-opacity="0.8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>';continue}
   const mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,L=14;
@@ -1024,7 +1049,7 @@ function renderPen(){const el=$('#pen');if(!el)return;const pn=normPen(P.pen),bd
   const mx=m[1]==='h'?c*100+50:(c+1)*100,my=m[1]==='h'?(r+1)*100:r*100+50,s=7.5;
   g+='<circle cx="'+mx+'" cy="'+my+'" r="10.5" fill="#fff" opacity="0.92"/><path d="M'+(mx-s)+' '+(my-s)+'L'+(mx+s)+' '+(my+s)+'M'+(mx+s)+' '+(my-s)+'L'+(mx-s)+' '+(my+s)+'" fill="none" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>'}
  el.innerHTML=g;
- const clr=$('#bPenClear');if(clr)clr.disabled=!(pn.b.length||pn.x.length||pn.g.length);renderPenFx()}
+ const clr=$('#bPenClear');if(clr)clr.disabled=!(pn.b.length||pn.x.length||pn.g.length||pn.d.length);renderPenFx()}
 // Kropki: small circles centred on the shared edge, in their own SVG above the cage lines.
 // r=10 of a 100-unit cell, so they stay clear of the central digit and most notes.
 function dotXY(d){return d.b-d.a===1?[COL(d.b)*100,ROW(d.a)*100+50]:[COL(d.a)*100+50,ROW(d.b)*100]}
@@ -1116,7 +1141,7 @@ function renderWhispers(){const el=$('#whispers');if(!el)return;let g='';
 // centre, so it reads as "renban, with a twist" without covering digits (ink sits above it).
 function oooStripeSVG(cs){return `<path class="ooo" d="${thermoPath(cs)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="6" stroke-dasharray="10 14" stroke-linecap="round" stroke-linejoin="round"/>`}
 function renderRenbans(){const el=$('#renbans');if(!el)return;let g='';
- (P.renbans||[]).forEach((r,k)=>{const hot=editing&&etab==='renban'&&k===editLine,L=lineStyle('#dd9ff3',.8);g+=whisperSVG(r.cells,hot?'#60a5fa':renbanBad.has(k)?'#f87171':L.col,hot?.9:L.op);if(r.ooo&&r.cells.length>1)g+=oooStripeSVG(r.cells)});
+ (P.renbans||[]).forEach((r,k)=>{const hot=editing&&etab==='renban'&&k===editLine,L=lineStyle('#dd9ff3',.8);if(r.x){for(const sg of renbanXSegs(r.cells))g+=whisperSVG(sg,hot?'#60a5fa':renbanBad.has(k)?'#f87171':L.col,hot?.9:L.op);return}g+=whisperSVG(r.cells,hot?'#60a5fa':renbanBad.has(k)?'#f87171':L.col,hot?.9:L.op);if(r.ooo&&r.cells.length>1)g+=oooStripeSVG(r.cells)});
  if(editing&&etab==='renban'&&sel.size&&editLine<0)g+=whisperSVG([...sel],'#60a5fa',.9);
  el.innerHTML=g}
 function renderRsl(){const el=$('#rsl');if(!el)return;let g='';
@@ -1133,6 +1158,11 @@ function zipperSVG(cs,col,op){if(!cs||cs.length<1)return '';
   g+=`<circle cx="${cx}" cy="${cy}" r="15" fill="${col}" fill-opacity="${op}"/>`}
  return g}
 function palindromeSVG(cs,col,op){return whisperSVG(cs,col,op)}
+// v112 modular lines: a thick teal line, drawn like a whisper, in its own layer under #ink.
+const MODULAR_COL='#2bb5a8';
+function renderModulars(){const el=$('#modulars');if(!el)return;let g='';
+ (P.modulars||[]).forEach((ml,k)=>{const L=lineStyle(MODULAR_COL,.8);g+=whisperSVG(ml.cells,modularBad.has(k)?'#f87171':L.col,L.op)});
+ el.innerHTML=g}
 // v81 entropic lines: a thick orange line (SudokuPad / f-puzzles orange), drawn like a whisper.
 const ENTROPIC_COL='#fb9a3c';
 function renderEntropics(){const el=$('#entropics');if(!el)return;let g='';
@@ -1215,12 +1245,13 @@ function knockoutShapes(col,halo){
    const hp=s=>[ex-hl*Math.cos(ang+s*sp),ey-hl*Math.sin(ang+s*sp)];const [ax,ay]=hp(1),[bx,by]=hp(-1);
    stroke(`M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex} ${ey}L${bx.toFixed(1)} ${by.toFixed(1)}`,halo?5+ARROW_HALO:5)}};
  (P.whispers||[]).forEach(w=>koWhisper(w.cells));
- (P.renbans||[]).forEach(r=>koWhisper(r.cells));
+ (P.renbans||[]).forEach(r=>{if(r.x){for(const sg of renbanXSegs(r.cells))koWhisper(sg)}else koWhisper(r.cells)});
  (P.rsls||[]).forEach(r=>{if(!rslHiddenByPal(r.cells))koWhisper(r.cells)});
  (P.zippers||[]).forEach(z=>koZipper(z.cells));
  (P.palindromes||[]).forEach(pl=>koWhisper(pl.cells));
  (P.lockouts||[]).forEach(lo=>{stroke(thermoPath(lo.cells),22);for(const i of [lo.cells[0],lo.cells[lo.cells.length-1]]){const x=COL(i)*100+50,y=ROW(i)*100+50,R=W(LOCKOUT_DIA+3);bits.push(`<polygon points="${x},${y-R} ${x+R},${y} ${x},${y+R} ${x-R},${y}" fill="${C}"/>`)}});
  (P.entropics||[]).forEach(en=>koWhisper(en.cells));
+ (P.modulars||[]).forEach(ml=>koWhisper(ml.cells));
  (P.nabners||[]).forEach(nb=>koWhisper(nb.cells));
  (P.thermos||[]).forEach(t=>koThermo(t.cells));
  (P.arrows||[]).forEach(a=>koArrow(a.cells,a.b,a.forks));
@@ -1356,7 +1387,7 @@ function renderSel(){
  renderInk();
  drawSelOutline();
  pad.classList.toggle('hlmode',!editing&&mode!=='k'&&!sel.size);
- if(editing){if(etab==='thermo')renderThermos();if(etab==='arrow')renderArrows();if(etab==='whisper')renderWhispers();if(etab==='between')renderBetweens();if(etab==='renban')renderRenbans();if(etab==='rsl')renderRsl();if(etab==='zipper')renderZippers();if(etab==='palindrome')renderPalindromes();renderLockouts();if(etab==='entropic')renderEntropics();renderNabners();$('#infoTxt').textContent=etab==='info'?'Author and rules text for the rules card':etab==='kropki'?`${(P.kropki||[]).length} dot${(P.kropki||[]).length===1?'':'s'} · ${(P.xv||[]).length} X/V — tap an edge to cycle`:etab==='parity'?'Tap a cell to cycle: none → odd (circle) → even (square)':etab==='thermo'?(sel.size?(editLine>=0?`Editing thermo: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} · bulb ${RC([...sel][0])}`):'Drag from the bulb to the tip'):etab==='renban'?(sel.size?(editLine>=0?`Editing renban: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the renban line'):etab==='between'?(sel.size?(editLine>=0?`Editing between line: ${sel.size} cells — tap cells to extend`:sel.size<3?`Circle ${RC([...sel][0])} — now the line, ending on the other circle`:`Circles ${RC([...sel][0])} and ${RC([...sel].pop())} · ${sel.size-2} between`):'Drag from one circle along the line to the other'):etab==='whisper'?(sel.size?(editLine>=0?`Editing whisper: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the whisper line'):etab==='arrow'?(sel.size?(editLine>=0?`Editing arrow: ${sel.size} cells — tap cells to extend`:sel.size<=arrowB?`Circle ${[...sel].map(RC).join(' ')} — now the shaft`:`Circle ${RC([...sel][0])} · shaft ${sel.size-arrowB}`):'Tap the circle, then the shaft'):etab==='rsl'?(sel.size?(editLine>=0?`Editing region-sum line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the region-sum line'):etab==='zipper'?(sel.size?(editLine>=0?`Editing zipper line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the zipper line'):etab==='quad'?(sel.size===4?(editLine>=0?`Editing quadruple at ${RC([...sel][0])}`:`New quadruple at ${RC([...sel][0])} — type 1–4 digits`):'Tap the top-left cell of the four around the circle'):etab==='entropic'?(sel.size?(editLine>=0?`Editing entropic line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the entropic line'):etab==='palindrome'?(sel.size?(editLine>=0?`Editing palindrome: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the palindrome line'):sel.size?`${sel.size} cell${sel.size>1?'s':''} selected`:'Drag across cells to make a cage';$('#bCalc').classList.add('hidden');$('#bTest').disabled=true;return}
+ if(editing){if(etab==='thermo')renderThermos();if(etab==='arrow')renderArrows();if(etab==='whisper')renderWhispers();if(etab==='between')renderBetweens();if(etab==='renban')renderRenbans();if(etab==='rsl')renderRsl();if(etab==='zipper')renderZippers();if(etab==='palindrome')renderPalindromes();renderLockouts();if(etab==='entropic')renderEntropics();renderModulars();renderNabners();$('#infoTxt').textContent=etab==='info'?'Author and rules text for the rules card':etab==='kropki'?`${(P.kropki||[]).length} dot${(P.kropki||[]).length===1?'':'s'} · ${(P.xv||[]).length} X/V — tap an edge to cycle`:etab==='parity'?'Tap a cell to cycle: none → odd (circle) → even (square)':etab==='thermo'?(sel.size?(editLine>=0?`Editing thermo: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} · bulb ${RC([...sel][0])}`):'Drag from the bulb to the tip'):etab==='renban'?(sel.size?(editLine>=0?`Editing renban: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the renban line'):etab==='between'?(sel.size?(editLine>=0?`Editing between line: ${sel.size} cells — tap cells to extend`:sel.size<3?`Circle ${RC([...sel][0])} — now the line, ending on the other circle`:`Circles ${RC([...sel][0])} and ${RC([...sel].pop())} · ${sel.size-2} between`):'Drag from one circle along the line to the other'):etab==='whisper'?(sel.size?(editLine>=0?`Editing whisper: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the whisper line'):etab==='arrow'?(sel.size?(editLine>=0?`Editing arrow: ${sel.size} cells — tap cells to extend`:sel.size<=arrowB?`Circle ${[...sel].map(RC).join(' ')} — now the shaft`:`Circle ${RC([...sel][0])} · shaft ${sel.size-arrowB}`):'Tap the circle, then the shaft'):etab==='rsl'?(sel.size?(editLine>=0?`Editing region-sum line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the region-sum line'):etab==='zipper'?(sel.size?(editLine>=0?`Editing zipper line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the zipper line'):etab==='quad'?(sel.size===4?(editLine>=0?`Editing quadruple at ${RC([...sel][0])}`:`New quadruple at ${RC([...sel][0])} — type 1–4 digits`):'Tap the top-left cell of the four around the circle'):etab==='entropic'?(sel.size?(editLine>=0?`Editing entropic line: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the entropic line'):etab==='palindrome'?(sel.size?(editLine>=0?`Editing palindrome: ${sel.size} cells — tap cells to extend`:`${sel.size} cell${sel.size>1?'s':''} on the line`):'Drag along the palindrome line'):sel.size?`${sel.size} cell${sel.size>1?'s':''} selected`:'Drag across cells to make a cage';$('#bCalc').classList.add('hidden');$('#bTest').disabled=true;return}
  $('#bCalc').classList.toggle('hidden',!FEATURES.calculator);
  $('#infoTxt').textContent=mode==='p'?(isLoopPuzzle()?'Pen mode · draw borders, crosses or loop':'Pen mode · draw borders, crosses or links'):selInfoText(); // v99 CR7, v108 loop wording // v99 CR7
  {const T=calcTarget();$('#bCalc').disabled=!T;$('#bCalc').textContent=SIGMA_LABEL[T?(thermoRslPair(T)?'rsl':T.type):'']||'Σ'}
@@ -1393,7 +1424,8 @@ function digitComplete(d){const placed=[];for(let i=0;i<81;i++)if(valAt(i)===d)p
 // An old saved Letter submode (v67–v87 'sdk_ksub'='l') starts the app with ABC on.
 let abc=false,lastEntry='v';try{abc=localStorage.getItem('sdk_abc')==='1'||localStorage.getItem('sdk_ksub')==='l';if(localStorage.getItem('sdk_ksub')!=null){localStorage.setItem('sdk_abc',abc?'1':'0');localStorage.removeItem('sdk_ksub')}}catch(e){}
 function setAbc(on){abc=!!on;try{localStorage.setItem('sdk_abc',abc?'1':'0')}catch(e){}}
-let penTool='b'; // v98/v99: 'b' = region border, 'x' = red edge cross, 'g' = green same-region link
+let penTool='b'; // v98/v99: 'b' = region border, 'x' = red edge cross, 'g' = green same-region link; v112: 'd' = dotted loop line
+const PEN_TOOLS=['b','x','g','d'],isLoopTool=t=>t==='g'||t==='d';
 function renderControls(){
  const inPen=mode==='p';
  if(mode!=='k'&&!inPen)lastEntry=mode;
@@ -1406,9 +1438,13 @@ function renderControls(){
  if($('#bPenBorder')){$('#bPenBorder').classList.toggle('on',penTool==='b');$('#bPenBorder').setAttribute('aria-pressed',penTool==='b'?'true':'false')}
  if($('#bPenCross')){$('#bPenCross').classList.toggle('on',penTool==='x');$('#bPenCross').setAttribute('aria-pressed',penTool==='x'?'true':'false')}
  if($('#bPenLink')){$('#bPenLink').classList.toggle('on',penTool==='g');$('#bPenLink').setAttribute('aria-pressed',penTool==='g'?'true':'false')}
+ // v112: dotted loop tool only on loop puzzles; compact 3-column layout there
+ {const lp=isLoopPuzzle(P),db=$('#bPenDot'),pp2=$('#penPad');if(db)db.classList.toggle('hidden',!lp);if(pp2)pp2.classList.toggle('looppad',lp);
+  if(!lp&&penTool==='d')penTool='g';
+  if(db){db.classList.toggle('on',penTool==='d');db.setAttribute('aria-pressed',penTool==='d'?'true':'false')}}
  // v107: on loop puzzles the green-link tool draws the loop line
  {const lb=$('#bPenLink');if(lb){const lp=isLoopPuzzle(P),t=lp?'Loop line':'Green same-region link';if(lb.getAttribute('aria-label')!==t){lb.setAttribute('aria-label',t);lb.setAttribute('title',t);const pl=lb.querySelector('.plab');if(pl)pl.innerHTML=lp?'Loop <span class="pgl">━</span>':'Link <span class="pgl">━</span>'}}}
- const pn=normPen(P&&P.pen);if($('#bPenClear'))$('#bPenClear').disabled=!(pn.b.length||pn.x.length||pn.g.length);
+ const pn=normPen(P&&P.pen);if($('#bPenClear'))$('#bPenClear').disabled=!(pn.b.length||pn.x.length||pn.g.length||pn.d.length);
  // v99 CR7: Pen mode gets a distinct editing frame around the grid and a status-line cue
  {const gw=$('#gridWrap');if(gw)gw.classList.toggle('pen-on',inPen&&!editing);const inf=$('#info');if(inf)inf.classList.toggle('pen-on',inPen&&!editing)}
  if($('#bMulti'))$('#bMulti').disabled=inPen;
@@ -1427,7 +1463,7 @@ function renderControls(){
  $('#bUndo').disabled=$('#eUndo').disabled=!undoS.length;$('#bRedo').disabled=$('#eRedo').disabled=!redoS.length;
  $('#pname').textContent=displayName(P);fitTitle();
 }
-function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderLockouts();renderEntropics();renderNabners();renderBetweens();renderDiag();renderArrows();renderParity();renderDots();renderPen();renderXsums();renderKnockout();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
+function render(){indexCages();syncNumSel();renderCells();paintedNum=numSel;renderLines();renderThermos();renderWhispers();renderRenbans();renderRsl();renderZippers();renderPalindromes();renderLockouts();renderEntropics();renderModulars();renderNabners();renderBetweens();renderDiag();renderArrows();renderParity();renderDots();renderPen();renderXsums();renderKnockout();renderSel();renderControls();if(editing)renderWarn();checkSolved()}
 
 // ---------- Cage validation ----------
 const minSum=n=>n*(n+1)/2,maxSum=n=>n*(19-n)/2;
@@ -1448,6 +1484,7 @@ function cageWarnings(){const w=[];let caged=0,total=0;
  (P.rsls||[]).forEach(x=>{const why=rslProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
  (P.zippers||[]).forEach(x=>{const why=zipperProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
  (P.palindromes||[]).forEach(x=>{const why=palindromeProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
+ (P.modulars||[]).forEach(x=>{const why=modularProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
  (P.entropics||[]).forEach(x=>{const why=entropicProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
  (P.nabners||[]).forEach(x=>{const why=nabnerProblem(x.cells);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
  (P.arrows||[]).forEach(a=>{const why=arrowProblem(a);if(why)w.push(why[0].toUpperCase()+why.slice(1))});
@@ -1710,12 +1747,13 @@ function penEdgeAt(x,y,st){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.
 function applyPenEdge(key,tool,action){
  if(!key||(P.borders||[]).includes(key))return false;
  P.pen=normPen(P.pen);
- const T=['b','x','g'].includes(tool)?tool:'b';
+ const T=PEN_TOOLS.includes(tool)?tool:'b';
  const dst=P.pen[T],has=dst.includes(key);
  if(action==='draw'){
   let ch=false;
+  if(T==='d'&&P.pen.g.includes(key))return false; // v112: a dotted line never overwrites a confirmed solid loop line
   if(!has){dst.push(key);dst.sort();ch=true}
-  for(const o of ['b','x','g'])if(o!==T){const oi=P.pen[o].indexOf(key);if(oi>=0){P.pen[o].splice(oi,1);ch=true}}
+  for(const o of PEN_TOOLS)if(o!==T){const oi=P.pen[o].indexOf(key);if(oi>=0){P.pen[o].splice(oi,1);ch=true}} // v112: a solid loop line replaces a dotted one on the same edge
   return ch;
  }else{
   if(!has)return false;
@@ -1726,7 +1764,7 @@ function touchPenEdge(st,key){
  if(!key||st.seen.has(key)||(P.borders||[]).includes(key))return;
  st.seen.add(key);
  P.pen=normPen(P.pen);
- if(!st.action){const cur=P.pen[['b','x','g'].includes(penTool)?penTool:'b'];st.action=cur.includes(key)?'erase':'draw'}
+ if(!st.action){const cur=P.pen[PEN_TOOLS.includes(penTool)?penTool:'b'];st.action=cur.includes(key)?'erase':'draw'}
  if(applyPenEdge(key,penTool,st.action))renderPen()}
 
 
@@ -1749,7 +1787,7 @@ function penMidHit(x,y){ // edge whose border midpoint is within PEN_HIT_R cells
  const [fx,fy]=penGridPt(x,y);let best='',bd=PEN_HIT_R;
  for(const k of PEN_EDGES){const [mx,my]=penMidOf(k),d=Math.hypot(fx-mx,fy-my);if(d<=bd){bd=d;best=k}}
  return best}
-function penEdgeAllowed(tool,dir,key){const loop=tool==='g',vert=key[0]==='v';
+function penEdgeAllowed(tool,dir,key){const loop=isLoopTool(tool),vert=key[0]==='v';
  return loop?(dir==='h'?vert:!vert):(dir==='v'?vert:!vert)}
 function penSegHits(st,x0,y0,x1,y1,dir){ // aligned edges whose border midpoint lies within PEN_HIT_R of the segment, in travel order
  const [ax,ay]=penGridPt(x0,y0),[bx,by]=penGridPt(x1,y1),dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy,hits=[];
@@ -1789,7 +1827,7 @@ function penStrokeEnd(st){ // on lift: a short slide from a cell centre to the f
 function penApplySlideEdge(st,key){
  if(!key||(P.borders||[]).includes(key))return;
  P.pen=normPen(P.pen);
- if(!st.action){st.action=P.pen[st.tool].includes(key)?'erase':'draw'}
+ if(!st.action){st.action=(P.pen[st.tool].includes(key)||(st.tool==='d'&&P.pen.g.includes(key)))?'erase':'draw'} // v112: pressing on a solid line with the dotted tool never starts a dotted draw
  if(st.seen.has(key))return;
  st.seen.add(key);
  if(applyPenEdge(key,st.tool,st.action))renderPen()}
@@ -1818,7 +1856,7 @@ function loopCentreTap(c){
  const pn=normPen(P.pen);
  const degree=i=>pn.g.filter(k=>{const cs=edgeCellsFromKey(k);return cs&&(cs[0]===i||cs[1]===i)});
  const own=degree(c);
- if(own.length){P.pen={b:pn.b,x:pn.x,g:pn.g.filter(k=>!own.includes(k))};return}
+ if(own.length){P.pen={b:pn.b,x:pn.x,g:pn.g.filter(k=>!own.includes(k)),d:pn.d};return} // v112: keep dotted lines
  const r=ROW(c),col=COL(c),ns=[];
  if(r>0)ns.push([c-9,'h-'+(r-1)+'-'+col]);
  if(r<8)ns.push([c+9,'h-'+r+'-'+col]);
@@ -1826,10 +1864,24 @@ function loopCentreTap(c){
  if(col<8)ns.push([c+1,'v-'+r+'-'+col]);
  for(const [n,k] of ns)if(degree(n).length===1)applyPenEdge(k,'g','draw');
 }
+// v112: dotted-loop cell-centre tap. If the cell has dotted lines entering it, remove those (solid lines stay);
+// otherwise connect it with dotted lines to every orthogonally adjacent open end (combined solid+dotted degree 1).
+function dotCentreTap(c){
+ const pn=normPen(P.pen),touch=(arr,i)=>arr.filter(k=>{const cs=edgeCellsFromKey(k);return cs&&(cs[0]===i||cs[1]===i)});
+ const own=touch(pn.d,c);
+ if(own.length){P.pen={b:pn.b,x:pn.x,g:pn.g,d:pn.d.filter(k=>!own.includes(k))};return}
+ const deg=i=>touch(pn.g,i).length+touch(pn.d,i).length;
+ const r=ROW(c),col=COL(c),ns=[];
+ if(r>0)ns.push([c-9,'h-'+(r-1)+'-'+col]);
+ if(r<8)ns.push([c+9,'h-'+r+'-'+col]);
+ if(col>0)ns.push([c-1,'v-'+r+'-'+(col-1)]);
+ if(col<8)ns.push([c+1,'v-'+r+'-'+col]);
+ for(const [n,k] of ns)if(deg(n)===1)applyPenEdge(k,'d','draw');
+}
 function trackLoopTap(st,x,y){if(st.centreTap&&Math.hypot(x-st.sx,y-st.sy)>=LOOP_TAP_PX)st.centreTap.moved=true}
 grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDefault();const ed=edgeAt(e.clientX,e.clientY);if(ed)cycleDot(ed[0],ed[1]);return}
- if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set(),tool:['b','x','g'].includes(penTool)?penTool:'b',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,trail:[[e.clientX,e.clientY]],dir:null,leg:0,legSign:0,cw:penGridPt(e.clientX,e.clientY)[2]}; // v109: a press on a border midpoint toggles that edge immediately
-   {const k0=penMidHit(e.clientX,e.clientY);if(k0)penApplySlideEdge(penStroke,k0);else if(penStroke.tool==='g'&&isLoopPuzzle(P)&&e.isPrimary!==false&&(e.pointerType!=='mouse'||e.button===0))penStroke.centreTap={c:cellAt(e.clientX,e.clientY),t:Date.now(),moved:false,p:P}}
+ if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set(),tool:PEN_TOOLS.includes(penTool)?penTool:'b',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,trail:[[e.clientX,e.clientY]],dir:null,leg:0,legSign:0,cw:penGridPt(e.clientX,e.clientY)[2]}; // v109: a press on a border midpoint toggles that edge immediately
+   {const k0=penMidHit(e.clientX,e.clientY);if(k0)penApplySlideEdge(penStroke,k0);else if(isLoopTool(penStroke.tool)&&isLoopPuzzle(P)&&e.isPrimary!==false&&(e.pointerType!=='mouse'||e.button===0))penStroke.centreTap={c:cellAt(e.clientX,e.clientY),t:Date.now(),moved:false,p:P}}
   try{grid.setPointerCapture(e.pointerId)}catch(_){}
   return}
  const i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();
@@ -1880,7 +1932,7 @@ function endGP(e){
   // v109: the edge was already toggled on press (or while sliding); lifting never toggles again
   penStrokeEnd(st);
   if(st.centreTap&&e&&e.type==='pointerup'){const q=st.centreTap;trackLoopTap(st,e.clientX,e.clientY);
-   if(q.c>=0&&!q.moved&&!st.dir&&!st.seen.size&&Date.now()-q.t<=LOOP_TAP_MS&&q.p===P&&!editing&&mode==='p'&&penTool==='g'&&isLoopPuzzle(P))loopCentreTap(q.c)}
+   if(q.c>=0&&!q.moved&&!st.dir&&!st.seen.size&&Date.now()-q.t<=LOOP_TAP_MS&&q.p===P&&!editing&&mode==='p'&&isLoopTool(penTool)&&isLoopPuzzle(P)){if(penTool==='d')dotCentreTap(q.c);else loopCentreTap(q.c)}}
   const after=snap();if(after!==st.before){undoS.push(st.before);if(undoS.length>500)undoS.shift();redoS=[];save()}render();return}
  if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
  if(g.lpTimer){clearTimeout(g.lpTimer);g.lpTimer=0}
@@ -1951,7 +2003,8 @@ $$('.modes button[data-m]').forEach(b=>b.onclick=()=>{
 if($('#bPenBorder'))$('#bPenBorder').onclick=()=>{penTool='b';renderControls()};
 if($('#bPenCross'))$('#bPenCross').onclick=()=>{penTool='x';renderControls()};
 if($('#bPenLink'))$('#bPenLink').onclick=()=>{penTool='g';renderControls()};
-if($('#bPenClear'))$('#bPenClear').onclick=()=>{const pn=normPen(P.pen);if(!(pn.b.length||pn.x.length||pn.g.length))return;act(()=>{P.pen={b:[],x:[],g:[]}})};
+if($('#bPenDot'))$('#bPenDot').onclick=()=>{penTool='d';renderControls()};
+if($('#bPenClear'))$('#bPenClear').onclick=()=>{const pn=normPen(P.pen);if(!(pn.b.length||pn.x.length||pn.g.length||pn.d.length))return;act(()=>{P.pen={b:[],x:[],g:[],d:[]}})};
 // v88 ABC toggle: flips 1–9 ⇄ A–I. From Colour mode it goes back to the last entry mode with A–I on.
 function tapAbc(){if(mode==='p'){mode='v';setAbc(true)}else if(mode==='k'){mode=lastEntry||'v';setAbc(true)}else setAbc(!abc); // v99: ABC toggles off when on; from Pen it goes straight to Digit with A–I
  lastMAlready=false;renderControls();renderSel()}
@@ -2431,8 +2484,8 @@ function go(s){if(s===curScreen)return showScreen(s);cameFrom=curScreen;showScre
 function back(){if(navDepth>0)history.back();else go('home')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeModal();showScreen((e.state&&e.state.s)||'home')});
 // v83: no player progress at all (entries, pencil marks, letters, colours, timer).
-function catUntouched(p){const pn=p.pen||{};return !p.solved&&!(p.v||[]).some(x=>x)&&!(p.cn||[]).some(x=>x)&&!(p.mn||[]).some(x=>x)&&!(p.lt||[]).some(x=>x)&&!(p.bl||[]).some(x=>x)&&!(p.col||[]).some(x=>x&&((x.c&&x.c.length)||x.b))&&!((pn.b&&pn.b.length)||(pn.x&&pn.x.length)||(pn.g&&pn.g.length))&&!(p.time>0)}
-const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||(p.pen&&((p.pen.b&&p.pen.b.length)||(p.pen.x&&p.pen.x.length)||(p.pen.g&&p.pen.g.length)))||p.time>=60)?'prog':'new';
+function catUntouched(p){const pn=p.pen||{};return !p.solved&&!(p.v||[]).some(x=>x)&&!(p.cn||[]).some(x=>x)&&!(p.mn||[]).some(x=>x)&&!(p.lt||[]).some(x=>x)&&!(p.bl||[]).some(x=>x)&&!(p.col||[]).some(x=>x&&((x.c&&x.c.length)||x.b))&&!((pn.b&&pn.b.length)||(pn.x&&pn.x.length)||(pn.g&&pn.g.length)||(pn.d&&pn.d.length))&&!(p.time>0)}
+const statusOf=p=>p.solved?'solved':(p.v.some(x=>x)||p.cn.some(x=>x)||p.mn.some(x=>x)||(p.pen&&((p.pen.b&&p.pen.b.length)||(p.pen.x&&p.pen.x.length)||(p.pen.g&&p.pen.g.length)||(p.pen.d&&p.pen.d.length)))||p.time>=60)?'prog':'new';
 const STATUS_TXT={solved:'Solved ✓',prog:'In progress',new:'Not started'};
 // v73 backdrop: scattered pencil-mark digits (fixed pseudo-random layout so it never jumps), built once.
 function homeBackdrop(){const box=$('#home .hbg-digits');if(!box||box.childElementCount)return;let seed=73;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -2450,7 +2503,7 @@ function puzzleFingerprint(p){
  if(!p)return '';
  const cells=x=>(x&&x.cells?x.cells:x||[]).join(',');
  const pack=(arr,fn)=>(arr||[]).map(fn).sort();
- return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,t=>(t.slow?'s:':'')+cells(t)),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,r=>(r.ooo?'o:':'')+cells(r)),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),...((p.lockouts||[]).length?{lo:pack(p.lockouts,cells)}:{}),...((p.entropics||[]).length?{en:pack(p.entropics,cells)}:{}),...((p.sandwich||[]).length?{sw:(p.sandwich||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.lk||[]).length?{lk:(p.lk||[]).map(x=>x.r+','+x.c+x.d+':'+x.sum).sort()}:{}),...((p.xsums||[]).length?{xs:(p.xsums||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.quads||[]).length?{qd:(p.quads||[]).map(q=>q.tl+':'+q.ds.join('')).sort().join('|')}:{}),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV,...(p.antiknight?{ak:1}:{}),...(p.diagonal?{dg:p.diagonal}:{}),...(p.chaos?{ch:1}:{}),...((p.borders||[]).length?{bd:normBorders(p.borders)}:{}),...((p.betweens||[]).length?{bt:pack(p.betweens,cells)}:{})});
+ return JSON.stringify({g:(p.givens||[]).map(x=>+x||0).join(''),cages:pack(p.cages,c=>(c.sum==null?'':c.sum)+':'+cells(c)),thermos:pack(p.thermos,t=>(t.slow?'s:':'')+cells(t)),arrows:pack(p.arrows,a=>(a.b||1)+':'+cells(a)+':'+(a.forks||[]).map(f=>(f||[]).join(',')).join('|')),whispers:pack(p.whispers,cells),renbans:pack(p.renbans,r=>(r.ooo?'o:':r.x?'x:':'')+cells(r)),rsls:pack(p.rsls,cells),zippers:pack(p.zippers,cells),palindromes:pack(p.palindromes,cells),...((p.lockouts||[]).length?{lo:pack(p.lockouts,cells)}:{}),...((p.entropics||[]).length?{en:pack(p.entropics,cells)}:{}),...((p.modulars||[]).length?{md:pack(p.modulars,cells)}:{}),...((p.sandwich||[]).length?{sw:(p.sandwich||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.lk||[]).length?{lk:(p.lk||[]).map(x=>x.r+','+x.c+x.d+':'+x.sum).sort()}:{}),...((p.xsums||[]).length?{xs:(p.xsums||[]).map(x=>x.side[0]+x.n+':'+x.sum).sort()}:{}),...((p.quads||[]).length?{qd:(p.quads||[]).map(q=>q.tl+':'+q.ds.join('')).sort().join('|')}:{}),kropki:pack(p.kropki,d=>(d.t||'')+':'+d.a+':'+d.b),xv:pack(p.xv,d=>(d.t||'')+':'+d.a+':'+d.b),parity:(p.parity||[]).map(x=>x||'').join(''),kn:!!p.kropkiNeg,xnX:!!p.xvNegX,xnV:!!p.xvNegV,...(p.antiknight?{ak:1}:{}),...(p.diagonal?{dg:p.diagonal}:{}),...(p.chaos?{ch:1}:{}),...((p.borders||[]).length?{bd:normBorders(p.borders)}:{}),...((p.betweens||[]).length?{bt:pack(p.betweens,cells)}:{})});
 }
 // v64: puzzles that share a name are numbered by when they were added: "Name", "Name #2", "Name #3".
 function addedAt(p){return (p&&(p.added||p.updated))||0}
@@ -2479,7 +2532,7 @@ function puzzleSheet(id){const p=DB[id];if(!p)return;const st=statusOf(p);
   if(a==='edit'){closeModal();openPuzzle(id);setEditing(true);return}
   if(a==='copy'){closeModal();exportDialog(p);return}
   if(a==='ren'){const n=prompt('Puzzle name',p.name);if(n&&n.trim()){p.name=n.trim();saveNow();closeModal();renderList()}return}
-  if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[]},time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);(p.renbans||[]).forEach(r=>r.elim=[]);(p.kropki||[]).forEach(d=>d.elim=[]);(p.xv||[]).forEach(d=>d.elim=[]);(p.rsls||[]).forEach(r=>{r.elim={};r.total=null});(p.zippers||[]).forEach(z=>{z.elim={};z.total=null});p.groups={};p.lineSums={};p.tipReveal=1;if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
+  if(a==='restart'){if(confirm(`Restart "${p.name}"? Your digits, notes, colours, letters, ruled-out combos and time will be cleared.`)){Object.assign(p,{v:Array(81).fill(0),cn:Array(81).fill(''),mn:Array(81).fill(''),col:Array.from({length:81},()=>({c:[],b:0})),lt:Array(81).fill(''),bl:Array(81).fill(''),pen:{b:[],x:[],g:[],d:[]},time:0,solved:false});p.cages.forEach(c=>c.elim=[]);(p.arrows||[]).forEach(a=>a.elim=[]);(p.renbans||[]).forEach(r=>r.elim=[]);(p.kropki||[]).forEach(d=>d.elim=[]);(p.xv||[]).forEach(d=>d.elim=[]);(p.rsls||[]).forEach(r=>{r.elim={};r.total=null});(p.zippers||[]).forEach(z=>{z.elim={};z.total=null});p.groups={};p.lineSums={};p.tipReveal=1;if(id===curId){undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}
   if(a==='del'){if(confirm(`Delete "${p.name}"? This can't be undone.`)){if(p.catalog){const h=LS('sdk_catalog_hidden')||[];if(!h.includes(p.catalog)){h.push(p.catalog);SV('sdk_catalog_hidden',h)}}delete DB[id];if(!Object.keys(DB).length){const n=blankPuzzle('Untitled');DB[n.id]=n}if(id===curId){curId=Object.values(DB).sort((a,b)=>b.updated-a.updated)[0].id;P=DB[curId];undoS=[];redoS=[];cellCache=Array(81).fill(null)}saveNow();closeModal();renderList()}return}}}
 $('#hCont').onclick=()=>{const p=contPuzzle();if(!p)return;if(p.id!==curId)openPuzzle(p.id);else go('game')};$('#hSel').onclick=()=>go('list');$('#hHelp').onclick=showHelp;
 // Back from Select Puzzle always lands on the main menu (history.back when we came from it, so the back gesture stays tidy).
@@ -2731,7 +2784,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=111;
+const APP_V=112;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){

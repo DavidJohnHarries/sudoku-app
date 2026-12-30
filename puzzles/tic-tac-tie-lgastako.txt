@@ -1,0 +1,35 @@
+SUDOKU v1
+name Tic Tac Tie
+author lgastako
+# Author: lgastako
+# Source: https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000VQK
+# Source: https://sudokupad.app/egf2t3r8ix
+# Stars: 1 (LMD official); Rating: 96%; Solves: 228 (as of 30 Dec 2026)
+# Verified unique with CP-SAT: /workspace/v112/verify.py tictactie.txt
+difficulty 1
+rules Normal sudoku rules apply. Each purple X is a renban: the five cells of the X together hold five different digits that are consecutive in value, in any order. Each teal line is a modular line: every three cells in a row along the line contain one digit from each of the groups 1-4-7, 2-5-8 and 3-6-9. Cells separated by an X sum to 10, and cells separated by a V sum to 5.
+givens ......... ......... ......... ......... ......... ......... ......... ......... .........
+solution 456312897 891756243 732984615 163548972 928173456 574629381 387465129 219837564 645291738
+renban x r1c7 r1c9 r3c7 r3c9 r2c8
+renban x r4c4 r4c6 r6c4 r6c6 r5c5
+renban x r4c1 r4c3 r6c1 r6c3 r5c2
+renban x r7c4 r7c6 r9c4 r9c6 r8c5
+xv x r1c9 r2c9
+xv v r2c8 r3c8
+xv x r1c7 r2c7
+xv x r6c8 r7c8
+xv x r5c2 r5c3
+xv x r2c2 r2c3
+xv x r8c2 r8c3
+xv x r5c5 r5c6
+xv x r8c5 r8c6
+xv x r8c8 r8c9
+xv v r3c3 r4c3
+xv v r7c1 r8c1
+xv v r8c2 r9c2
+modular r4c7 r4c8 r4c9 r5c9 r6c9 r6c8 r6c7 r5c7
+modular r7c7 r7c8 r7c9 r8c9 r9c9 r9c8 r9c7 r8c7
+modular r1c4 r1c5 r1c6 r2c6 r3c6 r3c5 r3c4 r2c4
+modular r1c1 r1c2 r1c3 r2c3 r3c3 r3c2 r3c1 r2c1
+modular r7c1 r7c2 r7c3 r8c3 r9c3 r9c2 r9c1 r8c1
+tip Start with the purple X in the centre box. Its five cells are five different consecutive digits, and the centre cell r5c5 shares its row, column and box with the other four, so it cannot repeat any of them. That leaves only a few possibilities for the five digits of the X, and each possibility pins down what r5c5 can be.
