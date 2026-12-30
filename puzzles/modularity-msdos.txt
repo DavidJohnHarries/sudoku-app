@@ -1,0 +1,46 @@
+SUDOKU v1
+name #modularity
+author MSDOS (Matt Tressel)
+rules Normal sudoku rules apply (1–9 once in every row, column and 3×3 box). Teal lines are modular lines: every three consecutive cells along a line must contain one digit from {1,4,7}, one from {2,5,8}, and one from {3,6,9}. Digits separated by a white dot are consecutive; digits separated by a black dot are in a 1:2 ratio; digits separated by a V sum to 5; digits separated by an X sum to 10. In addition, digits separated by any dot, X or V must come from different mod-3 groups ({1,4,7}, {2,5,8}, {3,6,9}).
+tip Start with the "different mod-3 groups" rule on the edge clues: it immediately forces every V to be a 2–3 pair (ruling out 1–4), rules out 3–6 on every black dot (so no 3, 6 or 9 can sit on a black dot), and rules out 2–8 on every X.
+givens
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+solution
+738612954
+241597836
+569483712
+495138267
+672954381
+813276549
+386721495
+924365178
+157849623
+modular r4c1 r4c2 r4c3 r4c4 r4c5 r5c5 r6c5 r6c6 r6c7 r6c8 r6c9
+modular r1c4 r2c4 r3c4
+modular r1c6 r2c6 r3c6 r4c6 r5c6
+modular r5c4 r6c4 r7c4 r8c4 r9c4
+modular r7c6 r8c6 r9c6
+modular r4c7 r4c8 r4c9
+modular r6c3 r6c2 r6c1
+kropki b r1c5 r1c6
+kropki b r3c4 r3c5
+kropki b r7c5 r7c6
+kropki b r9c4 r9c5
+kropki w r8c8 r8c9
+xv x r1c1 r1c2
+xv x r1c9 r2c9
+xv x r4c1 r5c1
+xv x r5c9 r6c9
+xv x r8c1 r9c1
+xv v r4c7 r5c7
+xv v r5c3 r6c3
+xv v r9c8 r9c9
+mod3-edges

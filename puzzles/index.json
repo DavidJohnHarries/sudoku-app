@@ -1,5 +1,9 @@
 [
   {
+    "file": "modularity-msdos.txt",
+    "name": "#modularity"
+  },
+  {
     "file": "tic-tac-tie-lgastako.txt",
     "name": "Tic Tac Tie"
   },

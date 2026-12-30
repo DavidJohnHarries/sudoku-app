@@ -581,3 +581,10 @@ body.upd-ready #pname{display:none}
 .penpad.looppad{grid-template-columns:repeat(3,minmax(0,1fr))}
 .penpad .picon svg{max-width:100%;height:auto}
 .penpad .pdl{color:#16a34a}
+
+/* v113 CR: fading selection border after placing valid digit(s) (sits in #selsvg under #dots and #ink). */
+#fadePath{fill:none;stroke:#2563eb;stroke-width:var(--selsw);stroke-linecap:square;opacity:0}
+#fadePath.multi{stroke:#d97706}
+#fadePath.fade{animation:placeFade 2s ease-out forwards}
+@keyframes placeFade{0%{opacity:.92}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#fadePath.fade{animation:none;opacity:0}}
