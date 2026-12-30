@@ -526,6 +526,8 @@ function cageOfCells(cells){if(!cells.length)return -1;const ks=cagesOf[cells[0]
 function exactCageOfSel(){if(!sel.size)return -1;const k=cageOfCells([...sel]);return k>=0&&P.cages[k].cells.length===sel.size?k:-1}
 // v110: no-sum cages that allow repeats use the normal typed Total pane when the cells share a house.
 function typedRepeatCage(c){return !!(P&&P.cagerepeat&&c&&c.sum==null)}
+// v111: every no-sum cage uses the typed Total pane; no-repeat cages are distinct even across boxes.
+function typedNoSumCage(c){return !!(P&&c&&c.sum==null)}
 function setOfSel(wholeCage){
  const src=wholeCage||[...sel];
  if(src.length<2)return null;
@@ -593,7 +595,7 @@ function calcTarget(){
  // v49: in non-multi, an exact match (one odd/even cell, both cells of an X/V, a whole cage or line) wins.
  if(!multi){const exact=exactMechanicMatches();if(exact.length)T=exact[0]}
  if(!T)T=calcTargetFallback();
- if(T&&T.type==='cage'&&typedRepeatCage(P.cages[T.k])){
+ if(T&&T.type==='cage'&&typedNoSumCage(P.cages[T.k])){
   const L=setOfSel(sel.size===1?P.cages[T.k].cells:undefined);
   return L?{type:'set',L}:null}
  return T}
@@ -1809,9 +1811,25 @@ function penStrokeMove(st,x,y){
   }else for(const k of penSegHits(st,px,py,x,y,st.dir))penApplySlideEdge(st,k)}
  if(was&&st.dir&&was!==st.dir){st.leg=corner>=0?corner:Math.max(0,st.trail.length-2);st.legSign=0} // new leg starts at the corner
  st.lx=x;st.ly=y}
+// v111: a quick tap in a cell centre on a loop puzzle clears that cell's loop lines,
+// or, if the cell is empty, connects it to every orthogonally adjacent open end (degree 1).
+const LOOP_TAP_MS=350,LOOP_TAP_PX=10;
+function loopCentreTap(c){
+ const pn=normPen(P.pen);
+ const degree=i=>pn.g.filter(k=>{const cs=edgeCellsFromKey(k);return cs&&(cs[0]===i||cs[1]===i)});
+ const own=degree(c);
+ if(own.length){P.pen={b:pn.b,x:pn.x,g:pn.g.filter(k=>!own.includes(k))};return}
+ const r=ROW(c),col=COL(c),ns=[];
+ if(r>0)ns.push([c-9,'h-'+(r-1)+'-'+col]);
+ if(r<8)ns.push([c+9,'h-'+r+'-'+col]);
+ if(col>0)ns.push([c-1,'v-'+r+'-'+(col-1)]);
+ if(col<8)ns.push([c+1,'v-'+r+'-'+col]);
+ for(const [n,k] of ns)if(degree(n).length===1)applyPenEdge(k,'g','draw');
+}
+function trackLoopTap(st,x,y){if(st.centreTap&&Math.hypot(x-st.sx,y-st.sy)>=LOOP_TAP_PX)st.centreTap.moved=true}
 grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDefault();const ed=edgeAt(e.clientX,e.clientY);if(ed)cycleDot(ed[0],ed[1]);return}
  if(!editing&&mode==='p'){e.preventDefault();penStroke={id:e.pointerId,before:snap(),action:null,seen:new Set(),tool:['b','x','g'].includes(penTool)?penTool:'b',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,trail:[[e.clientX,e.clientY]],dir:null,leg:0,legSign:0,cw:penGridPt(e.clientX,e.clientY)[2]}; // v109: a press on a border midpoint toggles that edge immediately
-   {const k0=penMidHit(e.clientX,e.clientY);if(k0)penApplySlideEdge(penStroke,k0)}
+   {const k0=penMidHit(e.clientX,e.clientY);if(k0)penApplySlideEdge(penStroke,k0);else if(penStroke.tool==='g'&&isLoopPuzzle(P)&&e.isPrimary!==false&&(e.pointerType!=='mouse'||e.button===0))penStroke.centreTap={c:cellAt(e.clientX,e.clientY),t:Date.now(),moved:false,p:P}}
   try{grid.setPointerCapture(e.pointerId)}catch(_){}
   return}
  const i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();
@@ -1847,7 +1865,7 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
 // Thermo drawing only takes a cell when the finger is near its centre, so a diagonal drag doesn't clip the corner cells.
 function nearCentre(x,y){const r=grid.getBoundingClientRect(),fx=(x-r.left)/r.width*9,fy=(y-r.top)/r.height*9;return Math.hypot(fx-Math.floor(fx)-.5,fy-Math.floor(fy)-.5)<.36}
 grid.addEventListener('pointermove',e=>{
- if(penStroke&&e.pointerId===penStroke.id){penStrokeMove(penStroke,e.clientX,e.clientY);return}
+ if(penStroke&&e.pointerId===penStroke.id){trackLoopTap(penStroke,e.clientX,e.clientY);penStrokeMove(penStroke,e.clientX,e.clientY);return}
  if(!gp||e.pointerId!==gp.id)return;
  if(gp.lpTimer&&Math.hypot(e.clientX-gp.sx,e.clientY-gp.sy)>=LP_PX){clearTimeout(gp.lpTimer);gp.lpTimer=0}
  const i=cellAt(e.clientX,e.clientY);
@@ -1861,6 +1879,8 @@ function endGP(e){
  if(penStroke&&(!e||e.pointerId==null||e.pointerId===penStroke.id)){const st=penStroke;penStroke=null;
   // v109: the edge was already toggled on press (or while sliding); lifting never toggles again
   penStrokeEnd(st);
+  if(st.centreTap&&e&&e.type==='pointerup'){const q=st.centreTap;trackLoopTap(st,e.clientX,e.clientY);
+   if(q.c>=0&&!q.moved&&!st.dir&&!st.seen.size&&Date.now()-q.t<=LOOP_TAP_MS&&q.p===P&&!editing&&mode==='p'&&penTool==='g'&&isLoopPuzzle(P))loopCentreTap(q.c)}
   const after=snap();if(after!==st.before){undoS.push(st.before);if(undoS.length>500)undoS.shift();redoS=[];save()}render();return}
  if(!gp||(e&&e.pointerId!=null&&e.pointerId!==gp.id))return;const g=gp;gp=null;
  if(g.lpTimer){clearTimeout(g.lpTimer);g.lpTimer=0}
@@ -2042,8 +2062,7 @@ function openCalc(spec){
  if(step){$('#cSumDn').onclick=()=>{if(spec.sum==null||spec.sum<=1)return;change(()=>spec.setSum(spec.sum-1))};$('#cSumUp').onclick=()=>{if(spec.sum==null||spec.sum>=45)return;change(()=>spec.setSum(spec.sum+1))}}
  $('#cList').onclick=e=>{const b=e.target.closest('.combo');if(!b)return;change(()=>spec.toggle(b.dataset.x))}}
 function openCalculator(k){const c=P.cages[k];if(!c)return;
- if(typedRepeatCage(c)){const L=setOfSel(c.cells);if(L)openLineCalc(L);return}
- if(c.sum==null){openParityLike('CAGE',`Digits in this cage <b>don't repeat</b>. No total is given.`,c.cells.map(RC).join(' · '));return}
+ if(typedNoSumCage(c)){const L=setOfSel(c.cells);if(L)openLineCalc(L);return}
  openCalc({cells:c.cells,sum:c.sum,editable:false,elim:()=>c.elim,toggle:x=>{c.elim.includes(x)?c.elim.splice(c.elim.indexOf(x),1):c.elim.push(x)},blurb:'Digits in a cage <b>don\'t repeat</b> and sum to the total.',more:'Every set of different digits that makes the total is listed. Tap a set to cross it out (tap again to restore); crossings are saved with the puzzle. Nothing is crossed out for you.'})}
 function openGroupCalc(G){const spec={cells:G.cells,sum:G.sum,editable:!G.derived,
  blurb:G.derived?'The box\'s leftover cells make 45 minus the cages inside it.':'The box\'s leftover cells. Type their sum above.',
@@ -2712,7 +2731,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=110;
+const APP_V=111;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
