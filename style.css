@@ -588,3 +588,19 @@ body.upd-ready #pname{display:none}
 #fadePath.fade{animation:placeFade 2s ease-out forwards}
 @keyframes placeFade{0%{opacity:.92}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#fadePath.fade{animation:none;opacity:0}}
+
+/* v114 CR: Options bottom sheet (mirrors #visuals so the grid stays visible for live error feedback). */
+#options{position:fixed;inset:0;z-index:26}
+.opop .vgrp{padding:6px 0}
+.opop .vlab{font-size:14px}
+.oseg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:5px;padding:3px;background:#e5e7eb;border-radius:10px}
+.oseg button{height:32px;min-height:auto;border:0;border-radius:8px;background:transparent;color:#374151;font-size:14px;font-weight:600;padding:0 6px}
+.oseg button.on{background:#1e3a8a;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.onote{font-size:11.5px;line-height:1.25;color:#6b7280;margin-top:3px}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.olabel{flex:1;min-width:0}
+.olabel>span{display:block;font-weight:600;font-size:15px;color:#111827}
+.osw{position:relative;flex:none;width:50px;height:30px;min-height:auto;padding:0;border:0;border-radius:15px;background:#d1d5db;transition:background .15s}
+.osw.on{background:#1e3a8a}
+.oswk{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.osw.on .oswk{transform:translateX(20px)}

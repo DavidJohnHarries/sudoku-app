@@ -1,0 +1,36 @@
+SUDOKU v1
+name Supreme (like the pizza)
+author zetamath
+rules Normal sudoku rules apply (1–9 once in every row, column and 3×3 box). Killer cage: digits in the dashed cage do not repeat and sum to 19. German whisper (green): adjacent digits along the green line differ by at least 5. Region sum line (blue): digits along the blue line have the same sum in each 3×3 box it enters. Entropic line (peach): every three consecutive cells along the peach line contain one low (1–3), one middle (4–6) and one high (7–9) digit. Arrow: digits along the arrow stem sum to the digit in its circle. Quadruple: the four cells around the circle in box 1 contain 1, 2, 3 and 4. White dot: consecutive digits. Black dot: 1:2 ratio. X: digits sum to 10. V: digits sum to 5. Odd circle: the shaded circle contains an odd digit.
+tip Start with the blue region sum line in box 5: because 5 is already given in box 5, the five blue cells in box 5 must sum to at least 16 (1+2+3+4+6), which forces mostly low digits there and high digits in the three blue cells in box 2.
+givens
+.........
+.........
+.........
+.........
+.....5...
+.........
+.........
+.........
+.........
+solution
+427851693
+319267548
+865934721
+254378169
+673195482
+198642357
+582413976
+736529814
+941786235
+cage 19 r3c7 r3c8 r3c9 r4c9
+whisper r2c8 r1c8 r1c9 r2c9
+rsl r6c6 r6c5 r6c4 r5c4 r4c4 r3c4 r3c5 r3c6
+entropic r6c7 r6c8 r6c9 r5c9 r4c8
+arrow r9c6 r9c7 r9c8 r8c8
+quad r1c1 1 2 3 4
+kropki w r2c5 r2c6
+kropki b r8c2 r8c3
+xv x r6c1 r6c2
+xv v r9c2 r9c3
+odd r5c3

@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f4f6"><title>Sudoku</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=113">
+<link rel="stylesheet" href="style.css?v=114">
 </head><body>
 <div id="topstrip" aria-hidden="true"></div>
 <div id="game">
@@ -123,8 +123,29 @@
   <button type="button" class="mitem" id="mTips">Tips</button>
   <button type="button" class="mitem" id="mHelp">Help</button>
   <button type="button" class="mitem" id="mHome">Main menu</button>
+  <button type="button" class="mitem" id="mOptions">Options</button>
   <button type="button" class="mitem" id="mVisuals">Visuals</button>
   <button type="button" class="mitem" id="mEdit">✎ Edit puzzle</button>
+ </div>
+</div></div>
+<div id="options" class="hidden"><div class="vpop opop" role="dialog" aria-label="Options" aria-modal="true">
+ <div class="vhead"><h2>Options</h2><div class="vhead-actions"><button type="button" class="vdone" id="oDone">Done</button></div></div>
+ <div class="vscroll">
+  <div class="vgrp">
+   <div class="vlab"><span>Check placed numbers</span></div>
+   <div class="oseg" id="oCheckSeg" role="radiogroup" aria-label="Check placed numbers">
+    <button type="button" data-chk="off" role="radio" aria-checked="false">Off</button>
+    <button type="button" data-chk="rules" role="radio" aria-checked="false">Rules</button>
+    <button type="button" data-chk="solution" role="radio" aria-checked="true" class="on">Solution</button>
+   </div>
+   <div class="onote" id="oCheckNote"></div>
+  </div>
+  <div class="vgrp">
+   <div class="orow">
+    <div class="olabel"><span>Auto-unselect after placing</span><div class="onote" id="oAutoNote"></div></div>
+    <button type="button" class="osw on" id="oAutoUnsel" role="switch" aria-checked="true" aria-label="Auto-unselect after placing"><span class="oswk"></span></button>
+   </div>
+  </div>
  </div>
 </div></div>
 <div id="visuals" class="hidden"><div class="vpop" role="dialog" aria-label="Visuals" aria-modal="true">
@@ -185,4 +206,4 @@
   </div>
  </div>
 </div>
-<script src="tools/gen_killer.js?v=113"></script><script src="puzzles/catalog.js?v=113"></script><script src="app.js?v=113"></script></body></html>
+<script src="tools/gen_killer.js?v=114"></script><script src="puzzles/catalog.js?v=114"></script><script src="app.js?v=114"></script></body></html>

@@ -645,6 +645,12 @@ const valAt=i=>P.givens[i]||P.v[i];
 // ---------- UI state ----------
 let colHl=0; // v23: Colour-mode highlight — cells containing any of this colour
 let sel=new Set(),mode='v',editing=false,etab='cage',sumBuf='',editCage=-1,editLine=-1,arrowB=1,paused=false,numSel=0;let lastDotEdge=null;
+// v114 CR: Options (persisted) + post-placement single-cell tap-to-unselect state.
+let optCheck='solution',optAutoUnsel=true,postPlaceCell=-1;
+try{const c=localStorage.getItem('sdk_opt_check');if(c==='off'||c==='rules'||c==='solution')optCheck=c;const a=localStorage.getItem('sdk_opt_autounsel');if(a==='0'||a==='1')optAutoUnsel=a==='1'}catch(e){}
+function setOptCheck(v){if(v!=='off'&&v!=='rules'&&v!=='solution')return;optCheck=v;try{localStorage.setItem('sdk_opt_check',v)}catch(e){}syncOptionsUI();render()}
+function setOptAutoUnsel(on){optAutoUnsel=!!on;try{localStorage.setItem('sdk_opt_autounsel',optAutoUnsel?'1':'0')}catch(e){}syncOptionsUI()}
+function effectiveCheckMode(){if(optCheck==='off')return 'off';if(optCheck==='rules')return 'rules';return hasSolution()?'solution':'rules'}
 let undoS=[],redoS=[];
 // v23 UI contrast (☰ menu slider, saved per device): one factor k scales how strongly
 // non-highlighted cells darken and how strong the selection border / brightening is.
@@ -743,8 +749,8 @@ applyVisuals(false);
 const snap=()=>JSON.stringify({bt:P.betweens,rb:P.renbans,rs:P.rsls,zp:P.zippers,pl:P.palindromes,lo:P.lockouts,en:P.entropics,md:P.modulars,nb:P.nabners,qd:P.quads,wh:P.whispers,ar:P.arrows,kd:P.kropki,kn:P.kropkiNeg,ak:!!P.antiknight,dg:P.diagonal||'',ch:!!P.chaos,bd:P.borders||[],pen:normPen(P.pen),xv:P.xv,xnX:P.xvNegX,xnV:P.xvNegV,par:P.parity,th:P.thermos,gr:P.groups,ls:P.lineSums,g:P.givens,c:P.cages,v:P.v,cn:P.cn,mn:P.mn,col:P.col,bl:P.bl,s:P.solved});
 function restore(s){const o=JSON.parse(s);Object.assign(P,{renbans:o.rb||[],rsls:o.rs||[],zippers:'zp' in o?o.zp||[]:(P.zippers||[]),palindromes:'pl' in o?o.pl||[]:(P.palindromes||[]),lockouts:'lo' in o?o.lo||[]:(P.lockouts||[]),entropics:'en' in o?o.en||[]:(P.entropics||[]),modulars:'md' in o?o.md||[]:(P.modulars||[]),nabners:'nb' in o?o.nb||[]:(P.nabners||[]),quads:'qd' in o?o.qd||[]:(P.quads||[]),whispers:o.wh||[],betweens:'bt' in o?o.bt||[]:(P.betweens||[]),arrows:o.ar||[],kropki:o.kd||[],kropkiNeg:!!o.kn,antiknight:'ak' in o?!!o.ak:!!P.antiknight,diagonal:'dg' in o?o.dg||'':(P.diagonal||''),chaos:'ch' in o?!!o.ch:!!P.chaos,borders:'bd' in o?normBorders(o.bd):normBorders(P.borders),pen:'pen' in o?normPen(o.pen):normPen(P.pen),xv:o.xv||[],xvNegX:!!o.xnX,xvNegV:!!o.xnV,parity:o.par&&o.par.length===81?o.par:Array(81).fill(''),thermos:o.th||[],groups:o.gr||{},lineSums:o.ls||{},givens:o.g,cages:o.c,v:o.v,cn:o.cn,mn:o.mn,col:o.col,bl:o.bl,lt:o.lt,solved:o.s});migrateLetters(P)}
 function act(fn){const before=snap();fn();const after=snap();if(after!==before){undoS.push(before);if(undoS.length>500)undoS.shift();redoS=[];save()}render()}
-function undo(){if(!undoS.length)return;clearPlaceFade();redoS.push(snap());restore(undoS.pop());save();editCage=-1;editLine=-1;render()}
-function redo(){if(!redoS.length)return;clearPlaceFade();undoS.push(snap());restore(redoS.pop());save();editCage=-1;editLine=-1;render()}
+function undo(){if(!undoS.length)return;clearPlaceFade();postPlaceCell=-1;redoS.push(snap());restore(undoS.pop());save();editCage=-1;editLine=-1;render()}
+function redo(){if(!redoS.length)return;clearPlaceFade();postPlaceCell=-1;undoS.push(snap());restore(redoS.pop());save();editCage=-1;editLine=-1;render()}
 
 // ---------- Build static DOM (never rebuilt mid-tap) ----------
 const grid=$('#grid'),ink=$('#ink'),sumLayer=$('#sums'),cellcol=$('#cellcol'),cells=[],inkCells=[],sumCells=[],colCells=[];
@@ -936,7 +942,8 @@ function diagLines(p){const d=(p||P)&&(p||P).diagonal;return d==='both'?[DIAG_DO
 function diagPeers(i){const o=[];for(const L of diagLines())if(L.includes(i))for(const j of L)if(j!==i&&!o.includes(j))o.push(j);return o}
 let dgBad=[];
 let akBad=[];
-function computeConflicts(){bad=new Set();cageBad=new Set();thermoBad=new Set();arrowBad=new Set();
+function computeConflicts(force){bad=new Set();cageBad=new Set();thermoBad=new Set();arrowBad=new Set();
+ if(!force&&!editing&&optCheck==='off'){whisperBad=new Set();betweenBad=new Set();renbanBad=new Set();modularBad=new Set();rslBad=new Set();zipperBad=new Set();palindromeBad=new Set();lockoutBad=new Set();entropicBad=new Set();nabnerBad=new Set();quadBad=new Set();xsumBad=new Set();swBad=new Set();dotBad=new Set();negBad=[];xvBad=new Set();xvNegBad=[];dgBad=[];akBad=[];parityBad=new Set();return}
  (P.arrows||[]).forEach((a,k)=>{if(arrowConflicts(a,bad))arrowBad.add(k)});
  whisperBad=new Set();(P.whispers||[]).forEach((w,k)=>{if(whisperConflicts(w,bad))whisperBad.add(k)});
  betweenBad=new Set();(P.betweens||[]).forEach((b,k)=>{if(betweenConflicts(b,bad))betweenBad.add(k)});
@@ -1013,7 +1020,7 @@ const solWrong=i=>!!(P.sol&&P.v[i]&&P.sol[i]&&P.v[i]!==P.sol[i]);
 function renderColors(){
  for(let i=0;i<81;i++){const bg=normCol(P.col[i]).c.length?pie(P.col[i]):'';if(colCache[i]===bg)continue;colCache[i]=bg;colCells[i].style.background=bg||''}
 }
-function renderCells(){computeConflicts();renderBadges();renderColors();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',bad.has(i)||solWrong(i));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
+function renderCells(){computeConflicts();renderBadges();renderColors();for(let i=0;i<81;i++){const h=cellHTML(i);if(cellCache[i]!==h){cells[i].innerHTML=h;cellCache[i]=h}cells[i].classList.toggle('given',!!P.givens[i]);cells[i].classList.toggle('bad',(!editing&&optCheck==='off')?false:(bad.has(i)||(effectiveCheckMode()==='solution'&&solWrong(i))));const sh=sumHTML(i);if(sumCache[i]!==sh){sumCells[i].innerHTML=sh;sumCache[i]=sh}}}
 function renderLines(){
  const S=100,d=7;let g='';
  P.cages.forEach((c,k)=>{const set=new Set(c.cells);const IN=(r,cc)=>r>=0&&r<9&&cc>=0&&cc<9&&set.has(r*9+cc);let p='';
@@ -1569,21 +1576,32 @@ function pressDigit(d,el){
   if(mode==='v'&&L){const all=cs.every(i=>P.bl[i]===key);
    if(!all)lastPlace=cs[cs.length-1];
    for(const i of cs){if(all)P.bl[i]='';else{P.bl[i]=key;P.v[i]=0;P.cn[i]='';P.mn[i]='';for(const j of peers(i)){P.cn[j]=P.cn[j].replace(key,'');P.mn[j]=P.mn[j].replace(key,'')}}}
-   if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1}
+   postPlaceCell=-1;if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1}
   else if(mode==='v'){const all=cs.every(i=>P.v[i]===d);
    if(!all)lastPlace=cs[cs.length-1];
    for(const i of cs){if(all)P.v[i]=0;else{P.v[i]=d;P.bl[i]='';P.cn[i]='';P.mn[i]='';for(const j of peers(i)){P.cn[j]=P.cn[j].replace(String(d),'');P.mn[j]=P.mn[j].replace(String(d),'')}}}
-   if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1;
-   // v113 CR: if placing digit(s) (not clearing) and every placed cell is rule-valid (no live conflicts), unselect so highlight buttons are active and show a fading border.
-   if(!editing&&!all){computeConflicts();if(cs.every(i=>!cellRuleInvalid(i))){sel.clear();if(!multi)numSel=0;placedValid=cs.slice()}else clearPlaceFade()}}
+   postPlaceCell=-1;if(!multi)numSel=0;tapSeq.cell=-1;dtCycle.cell=-1;
+   // v114 CR: placement validity under Check placed numbers (Off | Rules | Solution) + Auto-unselect toggle + Multi exit + post-placement single-tap unselect.
+   if(!editing&&!all){
+    const eff=effectiveCheckMode();
+    if(eff!=='off')computeConflicts();
+    const allValid=eff==='off'?true:eff==='solution'?cs.every(i=>!solWrong(i)):cs.every(i=>!cellRuleInvalid(i));
+    if(optAutoUnsel&&allValid){
+     sel.clear();if(multi)setMulti(false);numSel=0;placedValid=cs.slice();
+    }else{
+     clearPlaceFade();
+     if(!multi&&sel.size===1){numSel=0;postPlaceCell=[...sel][0]}
+    }
+   }}
   else if(mode==='c'||mode==='m'){const A=mode==='c'?P.cn:P.mn,t=cs.filter(i=>!P.v[i]&&!P.bl[i]);if(!t.length)return;const all=t.every(i=>A[i].includes(key));
    for(const i of t){const s=new Set(A[i]);all?s.delete(key):s.add(key);A[i]=normMarks([...s].join(''))}
-   tapSeq.cell=-1;dtCycle.cell=-1}
+   postPlaceCell=-1;tapSeq.cell=-1;dtCycle.cell=-1}
  });
  if(placedValid)triggerPlaceFade(placedValid)}
 // Colour pad: '+' adds a new colour (unboosted) or boosts one already in the cell (moving any existing boost).
 // '+' on an already-boosted colour does nothing. '−' un-boosts a boosted colour, or removes an unboosted one.
 function pressColour(d,add,el){
+ postPlaceCell=-1;
  if(!sel.size){if(el)nudge(el);return}
  act(()=>{
   let full=0;
@@ -1602,14 +1620,14 @@ function pressColour(d,add,el){
   if(full)toast(`Max ${MAXCOL} colours per cell`);
  })
 }
-function erase(){if(mode==='p')return;const cs=editable();if(mode==='k'){clearColours();return}
+function erase(){postPlaceCell=-1;if(mode==='p')return;const cs=editable();if(mode==='k'){clearColours();return}
  if(!P.bl||P.bl.length!==81)P.bl=Array(81).fill('');
  // v88: a big digit or big letter goes first, then corner/centre marks (digits and letters), then colours
  act(()=>{if(cs.some(i=>P.v[i]||P.bl[i]))cs.forEach(i=>{P.v[i]=0;P.bl[i]=''});else if(cs.some(i=>P.cn[i]||P.mn[i]))cs.forEach(i=>{P.cn[i]='';P.mn[i]=''});else [...sel].forEach(i=>P.col[i]={c:[],b:0})})}
 function clearColours(){act(()=>[...sel].forEach(i=>P.col[i]={c:[],b:0}))}
 let lastPlace=40,celebT=0,celebRAF=0;
 function reducedMotion(){return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches}
-function checkSolved(){if(P.solved||editing)return;for(let i=0;i<81;i++)if(!valAt(i)||solWrong(i))return;if(bad.size||cageBad.size)return;P.solved=true;save();celebrate()}
+function checkSolved(){if(P.solved||editing)return;for(let i=0;i<81;i++)if(!valAt(i)||solWrong(i))return;if(optCheck==='off'){computeConflicts(true);const ok=!bad.size&&!cageBad.size;computeConflicts();if(!ok)return}else if(bad.size||cageBad.size)return;P.solved=true;save();celebrate()}
 function endCeleb(){
  clearTimeout(celebT);if(celebRAF)cancelAnimationFrame(celebRAF);celebRAF=0;
  grid.classList.remove('celeb-wave');ink.classList.remove('celeb-wave');cells.forEach(c=>c.style.removeProperty('--wave'));inkCells.forEach(c=>c.style.removeProperty('--wave'));
@@ -1913,7 +1931,7 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
  if(!rep)tapSeq={cell:i,t:now,n:0,base:new Set(sel)};
  // v100 CR: outside Multi mode a press does not change the selection until release, so press-and-hold can turn Multi on while keeping a group selected.
  const defer=!editing&&!add&&mode!=='p';
- gp={id:e.pointerId,start:i,last:i,moved:false,wasOnly:sel.size===1&&sel.has(i),wasSel:sel.has(i),add,rep,already,sx:e.clientX,sy:e.clientY,lpTimer:0,longPressed:false,defer,preSel:new Set(sel),preNum:numSel,preCol:colHl};
+ gp={id:e.pointerId,start:i,last:i,moved:false,wasOnly:sel.size===1&&sel.has(i),wasSel:sel.has(i),add,rep,already,postPlace:already&&postPlaceCell===i,sx:e.clientX,sy:e.clientY,lpTimer:0,longPressed:false,defer,preSel:new Set(sel),preNum:numSel,preCol:colHl};
  if(!editing&&mode!=='p'){const curGp=gp;curGp.lpTimer=setTimeout(()=>{if(gp!==curGp||curGp.moved)return;curGp.lpTimer=0;curGp.longPressed=true;tapSeq.cell=-1;dtCycle.cell=-1;const wasMulti=multi;setMulti(!multi);
    if(curGp.defer&&!wasMulti){sel=new Set(curGp.preSel);sel.add(curGp.start)} // v100: Multi ON keeps every previously selected cell (plus the pressed cell)
    else if(wasMulti)sel=new Set([curGp.start]); // v104 CR: leaving Multi by press-and-hold keeps only the held cell
@@ -1922,8 +1940,8 @@ grid.addEventListener('pointerdown',e=>{if(editing&&etab==='kropki'){e.preventDe
  try{grid.setPointerCapture(e.pointerId)}catch(_){}
  if(rep)return; // upgrade happens on pointerup
  if(defer)return; // v100: applied on release (or turned into a drag-select on pointermove)
- if(already){const v=bigAt(i);if(v&&numSel!==v){numSel=v;renderSel();return}sel.clear();numSel=0;renderSel();return}
- if(!add){sel=new Set();colHl=0}sel.add(i);
+ if(already){const v=bigAt(i);if(postPlaceCell===i){postPlaceCell=-1;sel.clear();numSel=0;renderSel();return}if(v&&numSel!==v){numSel=v;renderSel();return}sel.clear();numSel=0;renderSel();return}
+ postPlaceCell=-1;if(!add){sel=new Set();colHl=0}sel.add(i);
  if(!editing&&!add)numSel=bigAt(i)||0; // selecting a cell that already has a digit (or big letter, v89) turns highlight on
  renderSel()});
 // Thermo drawing only takes a cell when the finger is near its centre, so a diagonal drag doesn't clip the corner cells.
@@ -1936,8 +1954,8 @@ grid.addEventListener('pointermove',e=>{
  if(gp.thermo){if(i<0||i===gp.last||!nearCentre(e.clientX,e.clientY))return;gp.last=i;gp.moved=true;if(!sel.has(i)){sel.add(i);renderSel()}return}if(i<0||i===gp.last)return;gp.last=i;if(i!==gp.start){gp.moved=true;if(gp.lpTimer){clearTimeout(gp.lpTimer);gp.lpTimer=0}tapSeq.cell=-1;dtCycle.cell=-1;
    if(gp.defer&&!gp.deferredDrag&&!gp.longPressed){gp.deferredDrag=true; // v105: after a press-and-hold switched Multi, dragging on keeps the held selection instead of starting a fresh drag-select
     const st=gp.start; // v100: dragging out of the pressed cell starts a normal drag-select
-    if(gp.already){const v=bigAt(st);if(v&&gp.preNum!==v){numSel=v}else{sel.clear();numSel=0}}
-    else{if(!gp.add){sel=new Set();colHl=0}sel.add(st);if(!editing&&!gp.add)numSel=bigAt(st)||0}}}
+    if(gp.already){const v=bigAt(st);if(gp.postPlace){postPlaceCell=-1;sel.clear();numSel=0}else if(v&&gp.preNum!==v){numSel=v}else{sel.clear();numSel=0}}
+    else{postPlaceCell=-1;if(!gp.add){sel=new Set();colHl=0}sel.add(st);if(!editing&&!gp.add)numSel=bigAt(st)||0}}}
   if(!sel.has(i)){sel.add(i);renderSel()}});
 function endGP(e){
  if(penStroke&&(!e||e.pointerId==null||e.pointerId===penStroke.id)){const st=penStroke;penStroke=null;
@@ -1950,8 +1968,8 @@ function endGP(e){
  if(g.lpTimer){clearTimeout(g.lpTimer);g.lpTimer=0}
  if(g.longPressed){renderSel();return}
  if(g.defer&&!g.thermo&&!g.rep&&!g.moved){const i=g.start; // v100: quick tap — apply the selection the press used to apply immediately
-  if(g.already){const v=bigAt(i);if(v&&numSel!==v){numSel=v}else{sel.clear();numSel=0}}
-  else{if(!g.add){sel=new Set();colHl=0}sel.add(i);if(!editing&&!g.add)numSel=bigAt(i)||0}}
+  if(g.already){const v=bigAt(i);if(g.postPlace){postPlaceCell=-1;sel.clear();numSel=0}else if(v&&numSel!==v){numSel=v}else{sel.clear();numSel=0}}
+  else{postPlaceCell=-1;if(!g.add){sel=new Set();colHl=0}sel.add(i);if(!editing&&!g.add)numSel=bigAt(i)||0}}
  if(g.thermo){const i=g.start;
   if(!g.moved){
    const OF=etab==='arrow'?arrowsOf:etab==='whisper'?whispersOf:etab==='between'?betweensOf:etab==='renban'?renbansOf:etab==='rsl'?rslsOf:etab==='zipper'?zippersOf:etab==='palindrome'?palindromesOf:etab==='entropic'?entropicsOf:thermosOf,LST=etab==='arrow'?P.arrows:etab==='whisper'?P.whispers:etab==='between'?P.betweens:etab==='renban'?P.renbans:etab==='rsl'?P.rsls:etab==='zipper'?P.zippers:etab==='palindrome'?P.palindromes:etab==='entropic'?P.entropics:P.thermos;
@@ -1989,7 +2007,7 @@ let lastTE=0;document.addEventListener('touchend',e=>{const now=Date.now();
  lastTE=now},{passive:false});
 
 // ---------- Multi-select + select-by-colour ----------
-function setMulti(on){multi=!!on;const b=$('#bMulti');if(b){b.classList.toggle('on',multi);b.setAttribute('aria-pressed',multi?'true':'false')}const sv=$('#selsvg');if(sv)sv.classList.toggle('multi',multi&&!editing)}
+function setMulti(on){postPlaceCell=-1;multi=!!on;const b=$('#bMulti');if(b){b.classList.toggle('on',multi);b.setAttribute('aria-pressed',multi?'true':'false')}const sv=$('#selsvg');if(sv)sv.classList.toggle('multi',multi&&!editing)}
 $('#bMulti').onclick=()=>setMulti(!multi);
 // v79: editor Info tab — author byline and optional rules wording (saved as you type; not part of undo).
 $('#eAuthor').addEventListener('input',()=>{P.author=$('#eAuthor').value.trim();save()});
@@ -2011,7 +2029,7 @@ $$('.modes button[data-m]').forEach(b=>b.onclick=()=>{
  // v99 CR1: tapping the active Colour or Pen button toggles it off, back to Digit
  if((m==='k'||m==='p')&&mode===m)mode='v';
  else{if(m==='k'||m==='p')setAbc(false);mode=m} // v99 CR2: Colour/Pen from ABC turns ABC off
- if(mode==='p'){sel.clear();colHl=0}renderControls();renderSel()});
+ postPlaceCell=-1;if(mode==='p'){sel.clear();colHl=0}renderControls();renderSel()});
 if($('#bPenBorder'))$('#bPenBorder').onclick=()=>{penTool='b';renderControls()};
 if($('#bPenCross'))$('#bPenCross').onclick=()=>{penTool='x';renderControls()};
 if($('#bPenLink'))$('#bPenLink').onclick=()=>{penTool='g';renderControls()};
@@ -2026,7 +2044,7 @@ padBtns.forEach(b=>b.onclick=e=>{
  pressDigit(+b.dataset.d,b)});
 $('#bErase').onclick=erase;$('#bTest').onclick=runTest;$('#bUndo').onclick=$('#eUndo').onclick=undo;$('#bRedo').onclick=$('#eRedo').onclick=redo;
 if($('#bEdit'))$('#bEdit').onclick=()=>setEditing(!editing);$('#bDone').onclick=()=>setEditing(false);
-function setEditing(on){editing=on;lastDotEdge=null;editCage=-1;editLine=-1;sumBuf='';if(on)sel.clear();render()}
+function setEditing(on){postPlaceCell=-1;editing=on;lastDotEdge=null;editCage=-1;editLine=-1;sumBuf='';if(on)sel.clear();render()}
 $('#bKNeg').onclick=()=>act(()=>{P.kropkiNeg=!P.kropkiNeg;P.solved=false});
 if($('#bAK'))$('#bAK').onclick=()=>act(()=>{P.antiknight=!P.antiknight;P.solved=false});
 // v77: the Diagonal button cycles off → ↘ r1c1–r9c9 → ↗ r9c1–r1c9 → both → off.
@@ -2480,7 +2498,7 @@ $('#timer').onclick=()=>{paused=!paused;$('#timer').classList.toggle('paused',pa
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow();lastTick=Date.now()});
 
 // ---------- Puzzle list, import / export ----------
-function openPuzzle(id){saveNow();curId=id;P=DB[id];undoS=[];redoS=[];sel.clear();numSel=0;colHl=0;editing=false;editCage=-1;paused=false;cellCache=Array(81).fill(null);SV('sdk_cur',curId);go('game');render()}
+function openPuzzle(id){saveNow();curId=id;P=DB[id];undoS=[];redoS=[];sel.clear();numSel=0;postPlaceCell=-1;colHl=0;editing=false;editCage=-1;paused=false;cellCache=Array(81).fill(null);SV('sdk_cur',curId);go('game');render()}
 // v77 CR: % complete counts only the cells the solver fills — filled non-given cells over non-given
 // cells. Givens are left out of both sides, so an untouched puzzle reads 0% however many givens it has.
 // Computed from p.givens and p.v on every render (nothing stored), so older saves read correctly too.
@@ -2673,6 +2691,26 @@ function openTips(n){const T=P.tips||[];if(!T.length)return;
  else if(canReveal)$('#tNext').onclick=()=>{P.tipReveal=Math.min(T.length,(P.tipReveal||1)+1);save();openTips(P.tipReveal-1)}}
 function closeMenu(){$('#menu').classList.add('hidden');$('#bMenu').setAttribute('aria-expanded','false')}
 function visOpen(){return !$('#visuals').classList.contains('hidden')}
+function optOpen(){return $('#options')&&!$('#options').classList.contains('hidden')}
+function syncOptionsUI(){
+ $$('#oCheckSeg button').forEach(b=>{const on=b.dataset.chk===optCheck;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false')});
+ const cn=$('#oCheckNote');
+ if(cn){
+  if(optCheck==='off')cn.textContent='No error flagging — any placed digit acts as valid.';
+  else if(optCheck==='rules')cn.textContent='Flags digits that break row, column, box or variant rules.';
+  else cn.textContent=hasSolution()?'Checks placed digits against the puzzle’s solution.':'Checks placed digits against the solution (falls back to Rules when a puzzle has no stored solution).';
+ }
+ const sw=$('#oAutoUnsel');
+ if(sw){sw.classList.toggle('on',optAutoUnsel);sw.setAttribute('aria-checked',optAutoUnsel?'true':'false')}
+ const an=$('#oAutoNote');
+ if(an)an.textContent=optAutoUnsel?'Unselects valid placed digits (and exits Multi) so highlight buttons are ready.':'Keeps placed digits selected without highlighting — tap once to unselect.';
+}
+function openOptions(){
+ closeMenu();syncOptionsUI();
+ const gr=$('#gridWrap').getBoundingClientRect(),gap=8;
+ document.documentElement.style.setProperty('--vis-top',Math.round(gr.bottom+gap)+'px');
+ $('#options').classList.remove('hidden')}
+function closeOptions(){if($('#options'))$('#options').classList.add('hidden')}
 function syncVisSliders(){
  $('#vCnDark').value=vis.cnDark;$('#vCnDarkVal').textContent=vis.cnDark;
  $('#vCnOut').value=vis.cnOut;$('#vCnOutVal').textContent=vis.cnOut;
@@ -2691,7 +2729,12 @@ function openVisuals(){
  document.documentElement.style.setProperty('--vis-top',Math.round(grid.bottom+gap)+'px');
  $('#visuals').classList.remove('hidden')}
 function closeVisuals(){$('#visuals').classList.add('hidden')}
-$('#bMenu').onclick=()=>{if(visOpen())closeVisuals();else if($('#menu').classList.contains('hidden'))openMenu();else closeMenu()};
+$('#bMenu').onclick=()=>{if(visOpen())closeVisuals();else if(optOpen())closeOptions();else if($('#menu').classList.contains('hidden'))openMenu();else closeMenu()};
+if($('#options'))$('#options').addEventListener('click',e=>{if(e.target.id==='options')closeOptions()});
+if($('#mOptions'))$('#mOptions').onclick=openOptions;
+if($('#oDone'))$('#oDone').onclick=closeOptions;
+$$('#oCheckSeg button').forEach(b=>b.onclick=()=>setOptCheck(b.dataset.chk));
+if($('#oAutoUnsel'))$('#oAutoUnsel').onclick=()=>setOptAutoUnsel(!optAutoUnsel);
 $('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu()});
 $('#visuals').addEventListener('click',e=>{if(e.target.id==='visuals')closeVisuals()});
 $('#mVisuals').onclick=openVisuals;
@@ -2775,14 +2818,14 @@ function showHelp(){
  $('#mbox').classList.add('help');showModal();$('#hClose').onclick=closeModal}
 
 // ---------- Keyboard (handy on a Mac/iPad keyboard) ----------
-document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidden')){if(e.key==='Escape'){e.preventDefault();endCeleb()}return}if(e.key==='Escape'&&visOpen()){e.preventDefault();closeVisuals();return}if(e.key==='Escape'&&!$('#menu').classList.contains('hidden')){e.preventDefault();closeMenu();return}if(!$('#modal').classList.contains('hidden')||curScreen!=='game'||!$('#menu').classList.contains('hidden')||visOpen())return;
+document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidden')){if(e.key==='Escape'){e.preventDefault();endCeleb()}return}if(e.key==='Escape'&&visOpen()){e.preventDefault();closeVisuals();return}if(e.key==='Escape'&&optOpen()){e.preventDefault();closeOptions();return}if(e.key==='Escape'&&!$('#menu').classList.contains('hidden')){e.preventDefault();closeMenu();return}if(!$('#modal').classList.contains('hidden')||curScreen!=='game'||!$('#menu').classList.contains('hidden')||visOpen()||optOpen())return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
  if(e.key==='Escape'&&!editing){e.preventDefault();sel.clear();numSel=0;render();return}
  if(/^[1-9]$/.test(e.key)&&!editing){pressDigit(+e.key);return}
  if((e.key==='Backspace'||e.key==='Delete')&&!editing){erase();return}
  const m={z:'v',x:'c',c:'m',v:'k',p:'p'}[e.key];if(m&&!editing){mode=m;if(mode==='p'){sel.clear();colHl=0}renderControls();renderSel();return}
  if(e.key==='b'&&!editing){tapAbc();return}
- const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;sel=new Set([i]);renderSel()}});
+ const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv&&sel.size){e.preventDefault();let i=[...sel].pop()+mv;if(i<0||i>80)return;postPlaceCell=-1;sel=new Set([i]);renderSel()}});
 
 
 // ---------- Built-in catalog (v53; v63 name-dedupe + sort) ----------
@@ -2796,7 +2839,7 @@ document.addEventListener('keydown',e=>{if(!$('#celeb').classList.contains('hidd
 // previously-imported puzzle of the same name is left alone, and the new built-in appears as its
 // own card, labelled with the author if the name clashes. Unplayed built-ins sit near the top of
 // Select puzzle, after anything in progress. The status line is "v63 · 9 built-in · N total".
-const APP_V=113;
+const APP_V=114;
 const CAT_FILE=f=>new URL('puzzles/'+f+'?v='+APP_V,document.baseURI||location.href).href;
 const CAT_STATUS={v:APP_V,t:0,state:'idle',expect:0,have:0,added:0,hidden:[],errs:[],src:''};
 async function catGet(url,json){
